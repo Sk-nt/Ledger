@@ -92,7 +92,7 @@ export function SubtaskSection({
       )}
       {!(readOnly && children.length === 0) && (
         <div className="flex items-center gap-2">
-          <h2 id={headingId} className="text-sm font-medium text-ink">
+          <h2 id={headingId} className={cx('text-sm text-ink', readOnly && 'font-medium')}>
             サブタスク
           </h2>
           <ProgressBadge progress={children.length > 0 ? { done, total: children.length } : null} />

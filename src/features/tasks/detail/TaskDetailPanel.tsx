@@ -20,7 +20,7 @@ import {
   wantsEditOnOpen,
 } from '../../../state/taskPanel';
 import { deleteTaskWithUndo, saveTaskPatch } from '../taskActions';
-import { MarkdownField } from './MarkdownField';
+import { MemoField } from './MemoField';
 import { RelatedNotes } from './RelatedNotes';
 import { SubtaskSection } from './SubtaskSection';
 import { TaskProperties } from './TaskProperties';
@@ -152,7 +152,8 @@ function TaskDetail({
       className="flex min-h-0 flex-col"
     >
       <Dialog.Title className={EDIT_DIALOG_TITLE_CLASS}>タスクを編集</Dialog.Title>
-      <div className="-mx-1 min-h-0 flex-1 space-y-6 overflow-y-auto px-1 pb-1">
+      {/* 追加の画面と同じ形・同じ並び（2026-12-21 の依頼）：タイトル → 項目 → サブタスク → メモ → 関連ノート */}
+      <div className="-mx-1 min-h-0 flex-1 space-y-4 overflow-y-auto px-1 pb-1">
         {/* タイトルの欄は予定の小窓と同じ形。色はタイトルの左の丸から選ぶ（2026-12-21 の依頼） */}
         <div className="flex items-end gap-2">
           <ColorPicker
@@ -184,18 +185,11 @@ function TaskDetail({
           />
         </div>
         <section aria-label="タスクの設定">
-          {/* サブタスクの追加欄はタグの下に置く（2026-12-18 の依頼） */}
-          <TaskProperties
-            task={view}
-            statuses={statuses}
-            tags={tags}
-            onChange={change}
-            editing
-            afterTags={<SubtaskSection task={task} allTasks={allTasks} statuses={statuses} />}
-          />
+          <TaskProperties task={view} statuses={statuses} tags={tags} onChange={change} />
         </section>
-        <MarkdownField
-          task={task}
+        <SubtaskSection task={task} allTasks={allTasks} statuses={statuses} />
+        <MemoField
+          value={view.body}
           onChange={(body) => {
             change({ body });
           }}

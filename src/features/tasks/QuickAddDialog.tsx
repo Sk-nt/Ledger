@@ -7,7 +7,7 @@ import { LoadingState } from '../../components/ui/States';
 import { isDomainError } from '../../domain/errors';
 import { applyTaskPatch, buildTask, type TaskPatch } from '../../domain/task';
 import type { Task } from '../../domain/types';
-import { useStatuses, useTags } from '../../state/liveData';
+import { useNotes, useStatuses, useTags } from '../../state/liveData';
 import { useRepositories } from '../../state/repositoriesContext';
 import {
   setQuickAddOpen,
@@ -17,6 +17,9 @@ import {
 } from '../../state/quickAddStore';
 import { showToast } from '../../state/toastStore';
 import { TaskProperties } from './detail/TaskProperties';
+import { MemoField } from './detail/MemoField';
+import { RelatedNotesField } from './detail/RelatedNotes';
+import { sortNotes } from '../../domain/notes';
 import { ColorPicker } from '../../components/ColorPicker';
 import { EDIT_DIALOG_NAME_INPUT_CLASS } from '../../components/ui/dialogClasses';
 import { reportActionError } from './taskActions';
@@ -95,7 +98,10 @@ function QuickAddForm() {
   const tags = useTags();
   const titleId = useId();
   const errorId = useId();
-  const memoId = useId();
+  const notes = useNotes();
+  const allNotes = notes.status === 'ready' ? notes.data : [];
+  const [noteIds, setNoteIds] = useState<string[]>([]);
+  const linkedNotes = noteIds.flatMap((id) => allNotes.filter((note) => note.id === id));
   const initialDueDate = useQuickAddDueDate();
   const initialProjectId = useQuickAddProjectId();
   const [title, setTitle] = useState('');
@@ -156,6 +162,9 @@ function QuickAddForm() {
         // 選んでいなければ、開いたときに決めた色（追加の時点で色を見せる。2026-12-21）
         color: draft.color ?? autoColor,
       });
+      for (const note of linkedNotes) {
+        await repositories.notes.update(note.id, { taskIds: [...note.taskIds, task.id] });
+      }
       for (const subtask of subtasks) {
         await repositories.tasks.create({
           title: subtask,
@@ -225,21 +234,20 @@ function QuickAddForm() {
       {/* サブタスク → メモの順（2026-12-21 の依頼。タスクの編集と同じ） */}
       <DraftSubtasks titles={subtasks} onChange={setSubtasks} />
 
-      <div className="space-y-1.5">
-        <label htmlFor={memoId} className="text-sm text-ink-muted">
-          メモ
-        </label>
-        <textarea
-          id={memoId}
-          value={body}
-          onChange={(event) => {
-            setBody(event.target.value);
-          }}
-          // はじめは 1 行。高さは中身に合わせて伸びる（右下の高さを変える印はなし。2026-12-21 の依頼）
-          rows={1}
-          className="field-sizing-content w-full resize-none rounded-md border border-line bg-paper-raised px-3 py-2 font-mono text-sm leading-relaxed text-ink"
-        />
-      </div>
+      <MemoField value={body} onChange={setBody} />
+
+      {/* 関連ノート（2026-12-21 の依頼。編集と同じ形）。追加したときに、選んだノートへ紐づける */}
+      <RelatedNotesField
+        related={linkedNotes}
+        others={sortNotes(allNotes.filter((note) => !noteIds.includes(note.id)))}
+        draft
+        onLink={(noteId) => {
+          setNoteIds((ids) => [...ids, noteId]);
+        }}
+        onUnlink={(noteId) => {
+          setNoteIds((ids) => ids.filter((id) => id !== noteId));
+        }}
+      />
 
       <div className="sticky bottom-0 -mx-5 flex items-center justify-end gap-2 border-t border-line bg-paper-sunken px-5 pt-3 pb-1 sm:-mx-6 sm:px-6">
         <Dialog.Close asChild>

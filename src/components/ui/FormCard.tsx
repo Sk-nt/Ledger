@@ -50,6 +50,13 @@ export function FormRow({
 export const FORM_CARD_INPUT_CLASS =
   'block min-h-11 w-full rounded-xl bg-transparent px-3 py-2 text-sm text-ink placeholder:text-ink-muted focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ai';
 
+/**
+ * 面の中のメモの欄（2026-12-21）。はじめは 1 行で、中身に合わせて高さが伸びる（高さを変える印はなし）。
+ * 1 行のときも場所・URL の欄と同じ高さ（44px）で、文字が上下の真ん中に来るよう上下の余白を広めに取る
+ */
+export const FORM_CARD_TEXTAREA_CLASS =
+  'block w-full field-sizing-content resize-none rounded-xl bg-transparent px-3 py-3 text-sm leading-5 text-ink placeholder:text-ink-muted focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ai';
+
 /** 面の中の選択（右寄せ・枠なし） */
 export const FORM_CARD_SELECT_CLASS =
   'min-h-8 max-w-full rounded-md bg-transparent px-2 text-right text-sm text-ink-muted hover:bg-paper-sunken hover:text-ink';

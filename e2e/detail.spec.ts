@@ -119,7 +119,7 @@ test('タグを作って付け外しでき、別のタスクでは候補とし�
   await expect(select.locator('option:checked')).toHaveText('なし');
 });
 
-test('メモを Markdown で書くとプレビューで表示され、保存すると残る', async ({ page }) => {
+test('メモを Markdown で書くと、保存したあとの見るだけの表示で整えて出し、残る', async ({ page }) => {
   await addTask(page, '会議の準備');
   await openPanel(page, '会議の準備');
   const p = panel(page);
@@ -127,16 +127,19 @@ test('メモを Markdown で書くとプレビューで表示され、保存す�
   await p
     .getByRole('textbox', { name: 'メモ', exact: true })
     .fill('## 議題\n\n- [ ] 予算の確認\n- **日程**を決める\n\n<script>alert(1)</script>');
-  await p.getByRole('button', { name: 'プレビュー' }).click();
+  // 編集の画面は追加の画面と同じ形（プレビューの切り替えはない。2026-12-21）
+  await expect(p.getByRole('button', { name: 'プレビュー' })).toHaveCount(0);
+  await p.getByRole('button', { name: '保存', exact: true }).click();
   await expect(p.getByRole('heading', { name: '議題' })).toBeVisible();
   await expect(p.getByRole('checkbox')).toBeVisible();
   await expect(p.locator('.markdown strong')).toHaveText('日程');
   // 生の HTML は要素として出力しない
   await expect(p.locator('.markdown script')).toHaveCount(0);
 
-  // 保存して開き直しても残っている
-  await closeTask(page);
-  await openPanel(page, '会議の準備');
+  // 閉じて開き直しても残っている
+  await p.getByRole('button', { name: '閉じる', exact: true }).click();
+  await expect(p).toBeHidden();
+  await card(page, '会議の準備').click();
   await expect(panel(page).getByRole('heading', { name: '議題' })).toBeVisible();
 });
 
@@ -227,20 +230,22 @@ test('詳細は見るだけの表示で開き、入っている項目だけを�
   await expect(panel(page)).toBeHidden();
 });
 
-test('編集ではサブタスクの欄がタグのすぐ下にあり、見る画面では作成・更新の日時を下の欄に出す', async ({
+test('編集は追加と同じ並び（タグ → サブタスク → メモ → 関連ノート）で、見る画面では作成・更新の日時を下の欄に出す', async ({
   page,
 }) => {
   await addTask(page, '並びのタスク');
   const p = await openTask(page, '並びのタスク');
   const settings = p.getByRole('region', { name: 'タスクの設定' });
-  await expect(settings.getByRole('textbox', { name: 'サブタスクを追加' })).toBeVisible();
+  await expect(p.getByRole('textbox', { name: 'サブタスクを追加' })).toBeVisible();
   const tagBox = await settings.getByRole('textbox', { name: 'タグを追加' }).boundingBox();
-  const subtaskBox = await settings
-    .getByRole('textbox', { name: 'サブタスクを追加' })
-    .boundingBox();
+  const subtaskBox = await p.getByRole('textbox', { name: 'サブタスクを追加' }).boundingBox();
   const memoBox = await p.getByRole('textbox', { name: 'メモ', exact: true }).boundingBox();
+  const notesBox = await p.getByRole('heading', { name: '関連ノート' }).boundingBox();
   expect(subtaskBox?.y ?? 0).toBeGreaterThan(tagBox?.y ?? 0);
   expect(subtaskBox?.y ?? 0).toBeLessThan(memoBox?.y ?? 0);
+  expect(notesBox?.y ?? 0).toBeGreaterThan(memoBox?.y ?? 0);
+  // 作成・更新の日時と +1 は、編集の画面には出さない
+  await expect(p.getByText('作成', { exact: true })).toHaveCount(0);
 
   await p.getByRole('button', { name: 'キャンセル' }).click();
   await expect(p).toBeHidden();

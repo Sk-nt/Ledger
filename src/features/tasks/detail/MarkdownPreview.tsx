@@ -16,7 +16,7 @@ const COMPONENTS = { a: MarkdownLink };
 
 /**
  * メモの Markdown を表示する。Markdown の変換は大きいので、このファイルは
- * プレビューを初めて出すときに読み込む（MarkdownField から lazy で使う）
+ * プレビューを初めて出すときに読み込む（見るだけの表示から lazy で使う）
  */
 export default function MarkdownPreview({ source }: { source: string }) {
   return (

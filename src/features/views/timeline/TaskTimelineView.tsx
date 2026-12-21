@@ -691,9 +691,10 @@ function ScrollTimeline({
       const project = projects.find((p) => p.id === projectId);
       return project ? [toRow(project)] : [];
     }
+    // 「プロジェクトなし」を先頭に（2026-12-21 の依頼）
     return [
-      ...activeProjects(projects).map(toRow),
       { key: NO_PROJECT, name: 'プロジェクトなし', icon: '', project: null },
+      ...activeProjects(projects).map(toRow),
     ];
   }, [projects, projectId]);
 

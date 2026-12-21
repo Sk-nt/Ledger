@@ -42,6 +42,7 @@ import { ReminderField } from '../../components/ReminderField';
 import {
   FORM_CARD_INPUT_CLASS,
   FORM_CARD_SELECT_CLASS,
+  FORM_CARD_TEXTAREA_CLASS,
   FormCard,
   FormRow,
 } from '../../components/ui/FormCard';
@@ -593,7 +594,7 @@ function EventForm({
             onChange={(event) => {
               set({ memo: event.target.value });
             }}
-            className={cx(FORM_CARD_INPUT_CLASS, 'field-sizing-content resize-none')}
+            className={FORM_CARD_TEXTAREA_CLASS}
           />
         </FormCard>
       </div>

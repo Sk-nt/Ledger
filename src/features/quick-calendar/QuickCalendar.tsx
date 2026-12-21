@@ -17,7 +17,8 @@ import { eventTitle, occurrencesBetween } from '../../domain/events';
 import { taskColor } from '../../domain/taskColor';
 import { DEFAULT_CALENDAR_SETTINGS } from '../../domain/workdays';
 import { barProps } from '../../lib/colors';
-import { openEvent } from '../../state/eventDialog';
+import { openEventOnClick } from '../calendar/eventClick';
+import { openTaskOnClick } from '../tasks/taskClick';
 import { isTaskDone } from '../../domain/task';
 import type { CalendarEvent, DateOnly, Task } from '../../domain/types';
 import { cx } from '../../lib/cx';
@@ -190,8 +191,9 @@ export function QuickCalendar() {
                     <EventContextMenu event={event}>
                       <button
                         type="button"
-                        onClick={() => {
-                          openEvent(event.id);
+                        // 1 回で見るだけの表示、ダブルクリックで編集（2026-12-21 の依頼。カレンダーと同じ）
+                        onClick={(click) => {
+                          openEventOnClick(click, event.id);
                         }}
                         className="flex w-full items-baseline gap-3 rounded-md px-2 py-1.5 text-left text-sm hover:bg-paper-sunken"
                       >
@@ -222,8 +224,8 @@ export function QuickCalendar() {
                   <button
                     type="button"
                     data-task-opener={task.id}
-                    onClick={() => {
-                      openTask(task.id);
+                    onClick={(click) => {
+                      openTaskOnClick(click, task.id, openTask);
                     }}
                     className="flex w-full items-baseline gap-3 rounded-md px-2 py-1.5 text-left text-sm hover:bg-paper-sunken"
                   >

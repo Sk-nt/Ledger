@@ -208,7 +208,8 @@ test('Alt＋矢印キーで帯を動かすと、日付とプロジェクトが�
   await bar.focus();
   await page.keyboard.press(forward ? 'Alt+ArrowRight' : 'Alt+ArrowLeft');
   await expect(bar).toHaveAccessibleName(new RegExp(dayLabel(forward ? 1 : -1)));
-  await page.keyboard.press('Alt+ArrowDown');
+  // 「プロジェクトなし」は先頭の行（2026-12-21）なので、上へ動かす
+  await page.keyboard.press('Alt+ArrowUp');
 
   const moved = row(page, 'プロジェクトなし').getByRole('button', { name: /^見積もり/ });
   await expect(moved).toBeVisible();

@@ -19,10 +19,17 @@ async function addTask(page: Page, title: string) {
   await expect(dialog).toBeHidden();
 }
 
-// 期日と +1 は、タスクの詳細（小窓）の「タスクの設定」にある
+// 期日はタスクの詳細（小窓）の「タスクの設定」にある。+1 は右クリックのメニューだけ（2026-12-21）
 const due = (page: Page) => page.getByRole('dialog').getByLabel('期日', { exact: true });
-const plusOne = (page: Page, title: string) =>
-  page.getByRole('dialog').getByRole('button', { name: `「${title}」の期日を 1 日延ばす` });
+
+/** 右クリックで +1 して、詳細の期日を確かめ、保存せずに閉じる */
+async function plusOneAndCheck(page: Page, title: string, expected: string) {
+  await cardMenu(page, title, '1 日延ばす（+1）');
+  await openTask(page, title);
+  await expect(due(page)).toHaveValue(expected);
+  await page.getByRole('dialog').getByRole('button', { name: 'キャンセル' }).click();
+  await expect(page.getByRole('dialog')).toBeHidden();
+}
 
 test.beforeEach(async ({ page }) => {
   await page.goto('./');
@@ -31,26 +38,24 @@ test.beforeEach(async ({ page }) => {
 
 test('+1 で期日が 1 日延び、期日なし・期限切れなら明日になる', async ({ page }) => {
   await addTask(page, '延ばすタスク');
-  await openTask(page, '延ばすタスク');
 
   // 期日なし → 明日
-  await plusOne(page, '延ばすタスク').click();
-  await expect(due(page)).toHaveValue(dateFromToday(1));
+  await plusOneAndCheck(page, '延ばすタスク', dateFromToday(1));
 
   // 期日あり → その翌日
-  await plusOne(page, '延ばすタスク').click();
-  await expect(due(page)).toHaveValue(dateFromToday(2));
+  await plusOneAndCheck(page, '延ばすタスク', dateFromToday(2));
 
   // 期限切れ → 明日
-  await due(page).fill(dateFromToday(-5));
-  await plusOne(page, '延ばすタスク').click();
-  await expect(due(page)).toHaveValue(dateFromToday(1));
-
-  // 小窓の中の +1 は下書きを変えるだけ。保存すると残る
-  await closeTask(page);
-  await page.reload();
   await openTask(page, '延ばすタスク');
-  await expect(due(page)).toHaveValue(dateFromToday(1));
+  await due(page).fill(dateFromToday(-5));
+  await closeTask(page);
+  await plusOneAndCheck(page, '延ばすタスク', dateFromToday(1));
+
+  // 編集の画面には +1 を出さない
+  await openTask(page, '延ばすタスク');
+  await expect(
+    page.getByRole('dialog').getByRole('button', { name: /期日を 1 日延ばす/ }),
+  ).toHaveCount(0);
 });
 
 test('右クリックの +1 は、通知の「元に戻す」で延ばす前の期日に戻せる', async ({ page }) => {
