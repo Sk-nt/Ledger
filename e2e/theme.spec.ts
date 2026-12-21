@@ -46,7 +46,6 @@ test.describe('OS がダークのとき', () => {
     await page.keyboard.type('暗い画面のタスク');
     await page.keyboard.press('Enter');
     const panel = await openTask(page, '暗い画面のタスク');
-    await panel.getByLabel('優先度', { exact: true }).selectOption({ label: '高' });
     await panel.getByLabel('期日', { exact: true }).fill('2020-01-01');
     await panel.getByRole('textbox', { name: 'タグを追加' }).fill('仕事');
     await page.keyboard.press('Enter');

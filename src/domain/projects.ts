@@ -18,7 +18,7 @@ export function activeProjects(projects: readonly Project[]): Project[] {
 
 /** 新しいプロジェクトの色：まだ使われていない色（グレー以外）を順に選ぶ */
 export function nextProjectColor(projects: readonly Project[]): ColorToken {
-  const candidates = COLOR_TOKENS.filter((color) => color !== 'gray');
+  const candidates = COLOR_TOKENS.filter((color) => color !== 'gray' && color !== 'black');
   const used = new Set(projects.map((project) => project.color));
   return (
     candidates.find((color) => !used.has(color)) ??

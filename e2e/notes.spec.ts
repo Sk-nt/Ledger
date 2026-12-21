@@ -681,7 +681,7 @@ test('消したノートはゴミ箱に入り、ページごと元に戻せる',
   ).toBeVisible();
 });
 
-test('右のパネルのページは、クリックで選んでショートカットキーで複製・削除・名前の変更ができる', async ({
+test('右のパネルのページは、クリックで開き、Ctrl＋クリックで選んでショートカットキーで複製・削除・名前の変更ができる', async ({
   page,
 }) => {
   await page
@@ -704,10 +704,13 @@ test('右のパネルのページは、クリックで選んでショートカ�
   }
   const link = (name: string) => pages.getByRole('link', { name: new RegExp(`^${name}`) });
 
-  // クリックは選ぶだけ（開いているページは変わらない）。Ctrl＋クリックで足す
+  // 1 回のクリックで開く（2026-12-21 の依頼）。選ぶのは Ctrl＋クリック
   await link('準備').click();
-  await expect(titleBox).toHaveValue('作業');
+  await expect(titleBox).toHaveValue('準備');
+  await expect(link('準備')).not.toContainText('選択中');
+  await link('準備').click({ modifiers: ['ControlOrMeta'] });
   await expect(link('準備')).toContainText('選択中');
+  await expect(titleBox).toHaveValue('準備');
   await link('作業').click({ modifiers: ['ControlOrMeta'] });
   await expect(link('作業')).toContainText('選択中');
 
@@ -725,7 +728,7 @@ test('右のパネルのページは、クリックで選んでショートカ�
   await expect(link('準備（コピー）')).toHaveCount(0);
   await expect(link('作業（コピー）')).toHaveCount(0);
 
-  // F2 で名前を変える
+  // F2 で名前を変える（クリックで開いたページが対象）
   await link('準備').click();
   await page.keyboard.press('F2');
   const rename = page.getByRole('dialog', { name: 'ページの名前を変更' });
@@ -733,11 +736,14 @@ test('右のパネルのページは、クリックで選んでショートカ�
   await rename.getByRole('button', { name: '変更する' }).click();
   await expect(link('下準備')).toBeVisible();
 
-  // Esc で選択を外し、ダブルクリックで開く
-  await link('下準備').click();
+  // Esc で選択を外し、クリックで開く
+  await link('作業').click();
+  await expect(titleBox).toHaveValue('作業');
+  await link('下準備').click({ modifiers: ['ControlOrMeta'] });
+  await expect(link('下準備')).toContainText('選択中');
   await page.keyboard.press('Escape');
   await expect(link('下準備')).not.toContainText('選択中');
-  await link('下準備').dblclick();
+  await link('下準備').click();
   await expect(titleBox).toHaveValue('下準備');
   await expectAccessible(page, 'ページを選べる右のパネル');
 });

@@ -7,7 +7,6 @@ function task(id: string, parentId: string | null = null): Task {
     id,
     title: id,
     statusId: 's',
-    priority: null,
     dueDate: null,
     dueTime: null,
     startDate: null,

@@ -4,6 +4,7 @@ import { Button } from '../../components/ui/Button';
 import { daysBetween, shiftDate } from './eventCopy';
 import { MultiDatePicker } from './MultiDatePicker';
 import { requestRemoveEvent } from './eventDelete';
+import { ColorPicker } from '../../components/ColorPicker';
 import { EventView } from './EventView';
 import { createId } from '../../lib/id';
 import { CaretDownIcon as CaretDown, PlusIcon as Plus } from '../../components/icons';
@@ -14,13 +15,7 @@ import {
   presetRecurrence,
   type RecurrencePreset,
 } from '../../domain/recurrence';
-import {
-  COLOR_TOKENS,
-  type CalendarEvent,
-  type ColorToken,
-  type DateOnly,
-} from '../../domain/types';
-import { COLOR_STYLES } from '../../lib/colors';
+import type { CalendarEvent, ColorValue, DateOnly } from '../../domain/types';
 import { cx } from '../../lib/cx';
 import { eventDialogStore, useEventDialog, type EventDraft } from '../../state/eventDialog';
 import { useCalendarLists, useEvents } from '../../state/liveData';
@@ -68,7 +63,7 @@ const labelClass = 'text-xs font-medium text-ink-muted';
 interface FormValues extends EventDraft {
   title: string;
   /** null は自動（予定ごとに決まった色） */
-  color: ColorToken | null;
+  color: ColorValue | null;
   listId: string;
   location: string;
   memo: string;
@@ -310,17 +305,27 @@ function EventForm({
     >
       {/* 入力欄だけをスクロールし、下のボタン（削除・キャンセル・保存）は小窓の下に固定する */}
       <div className="-mx-1 min-h-0 flex-1 space-y-4 overflow-y-auto px-1 pb-1">
-        <input
-          aria-label="タイトル"
-          placeholder="タイトルを追加"
-          value={values.title}
-          autoFocus
-          autoComplete="off"
-          onChange={(event) => {
-            set({ title: event.target.value });
-          }}
-          className={EDIT_DIALOG_NAME_INPUT_CLASS}
-        />
+        {/* 色はタイトルの左の丸から選ぶ（2026-12-21 の依頼） */}
+        <div className="flex items-end gap-2">
+          <ColorPicker
+            value={values.color}
+            autoColor={autoColor}
+            onChange={(color) => {
+              set({ color });
+            }}
+          />
+          <input
+            aria-label="タイトル"
+            placeholder="タイトルを追加"
+            value={values.title}
+            autoFocus
+            autoComplete="off"
+            onChange={(event) => {
+              set({ title: event.target.value });
+            }}
+            className={EDIT_DIALOG_NAME_INPUT_CLASS}
+          />
+        </div>
 
         <label className="flex items-center gap-2 text-sm text-ink">
           <input
@@ -517,58 +522,6 @@ function EventForm({
             ))}
           </select>
         </div>
-
-        <fieldset className="space-y-1.5">
-          <legend className={labelClass}>色</legend>
-          <div className="flex flex-wrap gap-2">
-            <label className="cursor-pointer" title="自動">
-              <input
-                type="radio"
-                name={`${ids}-color`}
-                value=""
-                checked={values.color === null}
-                onChange={() => {
-                  set({ color: null });
-                }}
-                aria-label={
-                  autoColor === null ? '自動' : `自動（${COLOR_STYLES[autoColor].label}）`
-                }
-                className="peer sr-only"
-              />
-              <span
-                className={cx(
-                  // 自動の色で見せる（まだ決まっていない新しい予定は、点線の丸）
-                  'block size-6 rounded-full ring-1 ring-line ring-offset-2 ring-offset-paper peer-checked:ring-2 peer-checked:ring-ink peer-focus-visible:outline-2 peer-focus-visible:outline-ai',
-                  autoColor === null
-                    ? 'border border-dashed border-ink-muted bg-paper'
-                    : COLOR_STYLES[autoColor].bar,
-                )}
-              />
-            </label>
-            {COLOR_TOKENS.map((token) => (
-              <label key={token} className="cursor-pointer" title={COLOR_STYLES[token].label}>
-                <input
-                  type="radio"
-                  name={`${ids}-color`}
-                  value={token}
-                  checked={values.color === token}
-                  onChange={() => {
-                    set({ color: token });
-                  }}
-                  aria-label={COLOR_STYLES[token].label}
-                  className="peer sr-only"
-                />
-                <span
-                  className={cx(
-                    // カレンダーの帯と同じ色で見せる
-                    'block size-6 rounded-full ring-1 ring-line ring-offset-2 ring-offset-paper peer-checked:ring-2 peer-checked:ring-ink peer-focus-visible:outline-2 peer-focus-visible:outline-ai',
-                    COLOR_STYLES[token].bar,
-                  )}
-                />
-              </label>
-            ))}
-          </div>
-        </fieldset>
 
         <div className="space-y-1.5">
           <label htmlFor={`${ids}-location`} className={labelClass}>

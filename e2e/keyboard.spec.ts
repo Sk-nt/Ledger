@@ -27,11 +27,11 @@ test('キーボードだけで追加・詳細の編集・完了ができる', as
   await editTask(page);
   const title = panel.getByRole('textbox', { name: 'タイトル', exact: true });
   await expect(title).toHaveValue('キーボードのタスク');
-  await panel.getByLabel('優先度', { exact: true }).focus();
+  await panel.getByLabel('ステータス', { exact: true }).focus();
   await page.keyboard.press('ArrowDown');
   await expect(
-    panel.getByLabel('優先度', { exact: true }).locator('option:checked'),
-  ).not.toHaveText('—');
+    panel.getByLabel('ステータス', { exact: true }).locator('option:checked'),
+  ).not.toHaveText('未着手');
   await page.keyboard.press('Escape');
   await expect(panel).toBeHidden();
   await expect(target).toBeFocused();

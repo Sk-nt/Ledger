@@ -12,7 +12,6 @@ function task(id: string, parentId: string | null = null, statusId = 'todo'): Ta
     id,
     title: id,
     statusId,
-    priority: null,
     dueDate: null,
     dueTime: null,
     startDate: null,

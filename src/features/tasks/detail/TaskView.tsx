@@ -7,7 +7,6 @@ import { describeRecurrence } from '../../../domain/recurrence';
 import type { StatusDef, Tag, Task } from '../../../domain/types';
 import { dateTimeLabel } from '../../../lib/dateLabel';
 import { useCalendarLists, useProjects } from '../../../state/liveData';
-import { PRIORITY_LABELS } from '../labels';
 import { RelatedNotes } from './RelatedNotes';
 import { SubtaskSection } from './SubtaskSection';
 
@@ -64,9 +63,6 @@ export function TaskView({
         <section aria-label="タスクの内容">
           <dl className="divide-y divide-line/60">
             {status && <DetailRow label="ステータス">{status.name}</DetailRow>}
-            {task.priority !== null && (
-              <DetailRow label="優先度">{PRIORITY_LABELS[task.priority]}</DetailRow>
-            )}
             {task.startDate !== null && (
               <DetailRow label="開始日">{dateTimeLabel(task.startDate, task.startTime)}</DetailRow>
             )}

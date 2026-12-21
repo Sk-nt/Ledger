@@ -7,7 +7,7 @@ import { dayAgenda, dayEvents, mergeAgenda } from '../../domain/quickCalendar';
 import { WEEKDAY_LABELS } from '../../domain/recurrence';
 import { taskColor } from '../../domain/taskColor';
 import type { DateOnly, Task } from '../../domain/types';
-import { COLOR_STYLES } from '../../lib/colors';
+import { barProps } from '../../lib/colors';
 import { cx } from '../../lib/cx';
 import { parseDateOnly } from '../../lib/date';
 import { openEvent, openNewEvent } from '../../state/eventDialog';
@@ -32,7 +32,7 @@ export function DayListDialog({
   date: DateOnly | null;
   occurrences: readonly EventOccurrence[];
   tasks: readonly Task[];
-  onOpenTask: (id: string) => void;
+  onOpenTask: (id: string, mode?: 'view' | 'edit') => void;
   onClose: () => void;
 }) {
   const day = date === null ? null : parseDateOnly(date);
@@ -115,11 +115,11 @@ export function DayListDialog({
                             <span className="w-10 shrink-0 text-ink-muted tabular-nums">
                               {row.time ?? '終日'}
                             </span>
-                            <span
+                            <span style={barProps(eventColor(event)).style}
                               aria-hidden="true"
                               className={cx(
                                 'size-2.5 shrink-0 self-center rounded-full ring-1 ring-ink/20',
-                                COLOR_STYLES[eventColor(event)].bar,
+                                barProps(eventColor(event)).className,
                               )}
                             />
                             <span className="min-w-0 flex-1 break-words text-ink">
@@ -146,11 +146,11 @@ export function DayListDialog({
                           <span className="w-10 shrink-0 text-ink-muted tabular-nums">
                             {time ?? '終日'}
                           </span>
-                          <span
+                          <span style={barProps(taskColor(task)).style}
                             aria-hidden="true"
                             className={cx(
                               'h-3 w-1 shrink-0 self-center rounded-full ring-1 ring-ink/20',
-                              COLOR_STYLES[taskColor(task)].bar,
+                              barProps(taskColor(task)).className,
                             )}
                           />
                           <span className="min-w-0 flex-1 break-words text-ink">

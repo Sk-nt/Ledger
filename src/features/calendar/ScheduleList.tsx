@@ -11,7 +11,7 @@ import {
   type EventOccurrence,
 } from '../../domain/events';
 import type { CalendarEvent, CalendarSettings, DateOnly } from '../../domain/types';
-import { COLOR_STYLES } from '../../lib/colors';
+import { barProps } from '../../lib/colors';
 import { cx } from '../../lib/cx';
 import { parseDateOnly, toDateOnly } from '../../lib/date';
 import { openEvent } from '../../state/eventDialog';
@@ -46,11 +46,11 @@ function EventRow({ occurrence }: { occurrence: EventOccurrence }) {
           }}
           className="flex min-h-10 w-full min-w-0 items-center gap-3 rounded-md px-3 py-1.5 text-left text-sm hover:bg-paper-sunken"
         >
-          <span
+          <span style={barProps(eventColor(event)).style}
             aria-hidden="true"
             className={cx(
               'size-2.5 shrink-0 rounded-full ring-1 ring-ink/20',
-              COLOR_STYLES[eventColor(event)].bar,
+              barProps(eventColor(event)).className,
             )}
           />
           <span className="w-28 shrink-0 text-xs text-ink-muted tabular-nums">

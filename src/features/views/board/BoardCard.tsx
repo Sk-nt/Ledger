@@ -1,20 +1,17 @@
 import { useSortable } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
 import { memo } from 'react';
-import { selectTask, useTaskSelected } from '../../../state/taskSelection';
 import {
   CalendarDotsIcon as CalendarDays,
   CaretRightIcon as ChevronRight,
 } from '../../../components/icons';
-import { ColorBadge } from '../../../components/ColorBadge';
 import { isOverdue, statusIdForCompletion } from '../../../domain/completion';
 import { isTaskDone } from '../../../domain/task';
 import { taskColor } from '../../../domain/taskColor';
 import type { StatusDef, Tag, Task } from '../../../domain/types';
-import { COLOR_STYLES } from '../../../lib/colors';
+import { COLOR_STYLES, barProps } from '../../../lib/colors';
 import { cx } from '../../../lib/cx';
 import { formatDue } from '../../../lib/date';
-import { PRIORITY_COLORS, PRIORITY_LABELS } from '../../tasks/labels';
 import { reportActionError, saveTaskPatch, setTaskDone } from '../../tasks/taskActions';
 import { RecurrenceBadge } from '../../tasks/RecurrenceBadge';
 import { TaskContextMenu } from '../../tasks/TaskContextMenu';
@@ -22,6 +19,7 @@ import { useRepositories } from '../../../state/repositoriesContext';
 import { toggleCollapsed, useCollapsedIds } from '../../../state/collapsedTasks';
 import { ProgressBadge } from '../tree/TreeControls';
 import { preventDoubleClickSelection } from '../../../lib/preventDoubleClickSelection';
+import { openTaskOnClick } from '../../tasks/taskClick';
 
 interface CardContentProps {
   task: Task;
@@ -55,19 +53,18 @@ const CardBody = memo(function CardBody({ task, statuses, tags, now }: CardConte
         )}
       >
         {/* タスクの色（タイムライン・カレンダーの帯と同じ色）。名前はタイトルのままにするので見た目だけ */}
-        <span
+        <span style={barProps(taskColor(task)).style}
           aria-hidden="true"
           className={cx(
             // 色を選ぶ画面と同じ色。薄い色でも見えるよう細い縁を付ける
             'mt-1 size-2.5 shrink-0 rounded-full ring-1 ring-ink/20',
-            COLOR_STYLES[taskColor(task)].bar,
+            barProps(taskColor(task)).className,
           )}
         />
         <span className="min-w-0">{displayTitle(task)}</span>
       </p>
       {(task.dueDate !== null ||
         task.recurrence !== null ||
-        task.priority !== null ||
         assigned.length > 0) && (
         <div className="flex flex-wrap items-center gap-1.5">
           {/* 未分類（仕分け）の印は出さない。仕分けの機能はなくした（2026-12-17） */}
@@ -84,11 +81,6 @@ const CardBody = memo(function CardBody({ task, statuses, tags, now }: CardConte
             </span>
           )}
           <RecurrenceBadge recurrence={task.recurrence} />
-          {task.priority !== null && (
-            <ColorBadge color={PRIORITY_COLORS[task.priority]}>
-              {`優先度：${PRIORITY_LABELS[task.priority]}`}
-            </ColorBadge>
-          )}
           {assigned.map((tag) => (
             <span
               key={tag.id}
@@ -131,6 +123,8 @@ export function DoneCheckbox({ task, statuses }: { task: Task; statuses: readonl
       }}
       onKeyDown={(event) => {
         event.stopPropagation();
+        // Space で完了を切り替える操作はなくした（2026-12-21 の依頼）。押して切り替える
+        if (event.key === ' ') event.preventDefault();
       }}
       onDoubleClick={(event) => {
         event.stopPropagation();
@@ -154,7 +148,7 @@ function SubtaskList({
   parent: Task;
   subtasks: readonly Task[];
   statuses: readonly StatusDef[];
-  onOpen: (id: string) => void;
+  onOpen: (id: string, mode?: 'view' | 'edit') => void;
 }) {
   const repositories = useRepositories();
   const collapsed = useCollapsedIds().includes(parent.id);
@@ -217,8 +211,8 @@ function SubtaskList({
                   <button
                     type="button"
                     data-task-opener={task.id}
-                    onClick={() => {
-                      onOpen(task.id);
+                    onClick={(event) => {
+                      openTaskOnClick(event, task.id, onOpen);
                     }}
                     className={cx(
                       'min-h-7 min-w-0 flex-1 truncate rounded text-left text-xs hover:underline hover:underline-offset-4',
@@ -237,16 +231,10 @@ function SubtaskList({
   );
 }
 
-/** マウスのクリックか（指のタップ・ペン・キーボードではない） */
-function isMouseClick(event: MouseEvent): boolean {
-  const pointerType = (event as MouseEvent & { pointerType?: string }).pointerType ?? 'mouse';
-  return event.detail > 0 && pointerType === 'mouse';
-}
-
 /**
- * ボードのカード。ダブルクリックで詳細を開き（キーボードでは Enter、指では 1 回のタップ）、
+ * ボードのカード。1 回押すと詳細を見るだけの表示で、ダブルクリックで編集で開き（キーボードでは Enter）、
  * つかんで動かすと移動する。
- * キーボードでは Space で持ち上げ、矢印キーで動かし、もう一度 Space で置く。
+ * キーボードで持ち上げて動かす操作はない（2026-12-21 になくした）。
  * 受け取るものが変わらなければ描き直さない（ほかのカードが変わったときに、全部を描き直さないため）
  */
 export const BoardCard = memo(function BoardCard({
@@ -256,14 +244,12 @@ export const BoardCard = memo(function BoardCard({
   now,
   subtasks,
   onOpen,
-}: CardContentProps & { subtasks: readonly Task[]; onOpen: (id: string) => void }) {
+}: CardContentProps & { subtasks: readonly Task[]; onOpen: (id: string, mode?: 'view' | 'edit') => void }) {
   const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({
     id: task.id,
     data: { type: 'card', statusId: task.statusId },
     attributes: { roleDescription: '移動できるカード' },
   });
-  const selected = useTaskSelected(task.id);
-
   return (
     <TaskContextMenu task={task}>
       <li
@@ -271,7 +257,7 @@ export const BoardCard = memo(function BoardCard({
         style={{ transform: CSS.Translate.toString(transform), transition }}
         className={cx(isDragging && 'opacity-40')}
         onKeyDown={(event) => {
-          // Enter で詳細を開く（Space は持ち上げに使う）。持ち上げている間は開かない
+          // Enter で詳細を開く。動かしている間は開かない
           if (event.key === 'Enter' && !isDragging && !event.nativeEvent.isComposing) {
             event.preventDefault();
             onOpen(task.id);
@@ -281,10 +267,7 @@ export const BoardCard = memo(function BoardCard({
         <div
           className={cx(
             'relative overflow-hidden rounded-lg shadow-sm transition-shadow',
-            // 押して選んだカードは、ノートと同じ青い枠（1 件だけ）
-            selected
-              ? 'bg-ai-soft ring-1 ring-ai'
-              : 'bg-paper-raised ring-1 ring-line/80 hover:shadow-md hover:ring-line',
+            'bg-paper-raised ring-1 ring-line/80 hover:shadow-md hover:ring-line',
           )}
         >
           <div className="flex">
@@ -296,16 +279,11 @@ export const BoardCard = memo(function BoardCard({
               {...listeners}
               data-task-opener={task.id}
               data-task-card=""
-              aria-current={selected ? 'true' : undefined}
+              // 1 回押すと見るだけの表示、ダブルクリックで編集（2026-12-21 の依頼）
               onClick={(event) => {
-                // マウスで押すと選ぶ（開くのはダブルクリック）。指のタップ・キーボードではすぐ開く
-                if (isMouseClick(event.nativeEvent)) selectTask(task.id);
-                else onOpen(task.id);
+                openTaskOnClick(event, task.id, onOpen);
               }}
               onMouseDownCapture={preventDoubleClickSelection}
-              onDoubleClick={() => {
-                onOpen(task.id);
-              }}
               className="flex min-w-0 flex-1 cursor-grab py-2.5 pr-2.5 text-left active:cursor-grabbing"
             >
               <CardBody task={task} statuses={statuses} tags={tags} now={now} />
@@ -321,7 +299,7 @@ export const BoardCard = memo(function BoardCard({
 });
 
 /**
- * 動かさないカード（「完了」の画面で、ステータスの列に分けずに並べる）。ダブルクリック（Enter）で詳細を開く
+ * 動かさないカード（「完了」の画面で、ステータスの列に分けずに並べる）。押すと詳細を開く（ダブルクリックで編集）
  */
 export function StaticTaskCard({
   task,
@@ -329,16 +307,13 @@ export function StaticTaskCard({
   tags,
   now,
   onOpen,
-}: CardContentProps & { onOpen: (id: string) => void }) {
-  const selected = useTaskSelected(task.id);
+}: CardContentProps & { onOpen: (id: string, mode?: 'view' | 'edit') => void }) {
   return (
     <TaskContextMenu task={task}>
       <li
         className={cx(
           'flex overflow-hidden rounded-lg shadow-sm transition-shadow',
-          selected
-            ? 'bg-ai-soft ring-1 ring-ai'
-            : 'bg-paper-raised ring-1 ring-line/80 hover:shadow-md hover:ring-line',
+          'bg-paper-raised ring-1 ring-line/80 hover:shadow-md hover:ring-line',
         )}
       >
         <span className={CHECK_COLUMN_CLASS}>
@@ -348,16 +323,11 @@ export function StaticTaskCard({
           type="button"
           data-task-opener={task.id}
           data-task-card=""
-          aria-current={selected ? 'true' : undefined}
-          // マウスは 1 回で選び、ダブルクリックで開く。キーボード（Enter・Space）と指では 1 回で開く
+          // 1 回押すと見るだけの表示、ダブルクリックで編集
           onClick={(event) => {
-            if (isMouseClick(event.nativeEvent)) selectTask(task.id);
-            else onOpen(task.id);
+            openTaskOnClick(event, task.id, onOpen);
           }}
           onMouseDownCapture={preventDoubleClickSelection}
-          onDoubleClick={() => {
-            onOpen(task.id);
-          }}
           className="flex min-w-0 flex-1 py-2.5 pr-2.5 text-left"
         >
           <CardBody task={task} statuses={statuses} tags={tags} now={now} />

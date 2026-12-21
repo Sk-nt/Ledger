@@ -20,12 +20,22 @@ export function LayoutSwitcher({
   value: TaskLayout;
   onChange: (layout: TaskLayout) => void;
 }) {
+  const index = Math.max(
+    0,
+    LAYOUTS.findIndex((layout) => layout.value === value),
+  );
   return (
     <div
       role="group"
       aria-label="表示形式"
-      className="inline-flex shrink-0 gap-0.5 rounded-lg bg-paper-sunken p-0.5 ring-1 ring-line"
+      // 3 つを同じ幅に並べ、白い札は CSS の transform だけで選んだ所へすべらせる（2026-12-21 の依頼）
+      className="relative inline-grid shrink-0 grid-cols-3 rounded-lg bg-paper-sunken p-0.5 ring-1 ring-line"
     >
+      <span
+        aria-hidden="true"
+        style={{ transform: `translateX(${String(index * 100)}%)` }}
+        className="absolute inset-y-0.5 left-0.5 w-[calc((100%_-_0.25rem)/3)] rounded-md bg-paper-raised shadow-sm ring-1 ring-line transition-transform duration-200 ease-out"
+      />
       {LAYOUTS.map(({ value: layout, label }) => {
         const selected = value === layout;
         return (
@@ -37,10 +47,8 @@ export function LayoutSwitcher({
               onChange(layout);
             }}
             className={cx(
-              'inline-flex min-h-8 shrink-0 items-center rounded-md px-3 text-sm transition-colors',
-              selected
-                ? 'bg-paper-raised font-medium text-ink shadow-sm ring-1 ring-line'
-                : 'text-ink-muted hover:bg-paper-raised/60 hover:text-ink',
+              'relative inline-flex min-h-8 items-center justify-center rounded-md px-3 text-sm transition-colors',
+              selected ? 'font-medium text-ink' : 'text-ink-muted hover:text-ink',
             )}
           >
             {label}

@@ -1,23 +1,21 @@
 import {
   DndContext,
   DragOverlay,
-  KeyboardSensor,
   MouseSensor,
   TouchSensor,
+  closestCenter,
   closestCorners,
+  pointerWithin,
   useDroppable,
   useSensor,
   useSensors,
   type Announcements,
+  type CollisionDetection,
   type DragEndEvent,
   type DragStartEvent,
   type UniqueIdentifier,
 } from '@dnd-kit/core';
-import {
-  SortableContext,
-  sortableKeyboardCoordinates,
-  verticalListSortingStrategy,
-} from '@dnd-kit/sortable';
+import { SortableContext, verticalListSortingStrategy } from '@dnd-kit/sortable';
 import { useMemo, useRef, useState, type CSSProperties } from 'react';
 import { ColorBadge } from '../../../components/ColorBadge';
 import { ArrowUpIcon as ArrowUp } from '../../../components/icons';
@@ -71,6 +69,26 @@ function locate(columns: readonly Column[], id: UniqueIdentifier): DropTarget | 
   return null;
 }
 
+/**
+ * カードを落とす先の決め方（2026-12-21 の依頼：列の中ならどこに落としても入るように）。
+ * 指している列を先に決め、その列のカードの中でいちばん近いものの位置に入れる。
+ * 列の見出しの上なら先頭、最後のカードより下なら末尾。列の外では、いちばん近い角で決める
+ */
+const dropTarget: CollisionDetection = (args) => {
+  const column = pointerWithin(args).find((c) => String(c.id).startsWith(COLUMN_PREFIX));
+  const pointer = args.pointerCoordinates;
+  if (!column || !pointer) return closestCorners(args);
+  const statusId = String(column.id).slice(COLUMN_PREFIX.length);
+  const cards = args.droppableContainers.filter((c) => {
+    const data = c.data.current as { type?: string; statusId?: string } | undefined;
+    return data?.type === 'card' && data.statusId === statusId;
+  });
+  if (cards.length === 0) return [column];
+  const bottom = Math.max(...cards.map((c) => args.droppableRects.get(c.id)?.bottom ?? 0));
+  if (pointer.y > bottom) return [column];
+  return closestCenter({ ...args, droppableContainers: cards });
+};
+
 function BoardColumnView({
   column,
   tags,
@@ -84,12 +102,18 @@ function BoardColumnView({
   statuses: readonly StatusDef[];
   now: Date;
   subtasksOf: ReadonlyMap<string, readonly Task[]>;
-  onOpen: (id: string) => void;
+  onOpen: (id: string, mode?: 'view' | 'edit') => void;
 }) {
-  const { setNodeRef, isOver } = useDroppable({
+  const { setNodeRef, over } = useDroppable({
     id: `${COLUMN_PREFIX}${column.status.id}`,
     data: { type: 'column' },
   });
+  // 列そのものか、列の中のカードを指していれば、列全体を青く見せる
+  const overData = over?.data.current as { statusId?: string } | undefined;
+  const isOver =
+    over !== null &&
+    (String(over.id) === `${COLUMN_PREFIX}${column.status.id}` ||
+      overData?.statusId === column.status.id);
   const { status, tasks } = column;
   // 列の中をスクロールして、先頭のカードが見えなくなったら「先頭へ」を出す
   const listRef = useRef<HTMLUListElement | null>(null);
@@ -106,10 +130,15 @@ function BoardColumnView({
 
   return (
     <section
+      // 見出しも含めた列全体で受け取る
+      ref={setNodeRef}
       aria-label={`${status.name}（${String(tasks.length)}件）`}
       // PC では画面の下まで（ボードの残りの高さ）、それより狭い画面では画面の 7 割までの高さにして、
       // カードが多いときは列の中でスクロールする
-      className="relative flex max-h-[70dvh] min-w-0 flex-col rounded-xl border border-line bg-paper-raised p-2 lg:max-h-none lg:min-h-0"
+      className={cx(
+        'relative flex max-h-[70dvh] min-w-0 flex-col rounded-xl border p-2 transition-colors lg:max-h-none lg:min-h-0',
+        isOver ? 'border-ai bg-ai-soft/70' : 'border-line bg-paper-raised',
+      )}
     >
       <header className="flex items-center gap-2 px-1.5 pt-1 pb-2.5">
         <ColorBadge color={status.color}>{status.name}</ColorBadge>
@@ -117,18 +146,12 @@ function BoardColumnView({
       </header>
       <SortableContext items={tasks.map((t) => t.id)} strategy={verticalListSortingStrategy}>
         <ul
-          ref={(node) => {
-            setNodeRef(node);
-            listRef.current = node;
-          }}
+          ref={listRef}
           aria-label={status.name}
           onScroll={(event) => {
             setScrolled(event.currentTarget.scrollTop > 0);
           }}
-          className={cx(
-            'flex min-h-24 flex-1 flex-col gap-2 overflow-y-auto overscroll-contain rounded-lg p-1 transition-colors',
-            isOver && 'bg-ai-soft/70',
-          )}
+          className="flex min-h-24 flex-1 flex-col gap-2 overflow-y-auto overscroll-contain rounded-lg p-1"
         >
           {tasks.map((task) => (
             <BoardCard
@@ -223,11 +246,7 @@ export function TaskBoardView({
     useSensor(MouseSensor, { activationConstraint: { distance: 5 } }),
     // 指は長押しで持ち上げる（ふつうに触って動かしたときは画面をスクロールできるように）
     useSensor(TouchSensor, { activationConstraint: { delay: 250, tolerance: 8 } }),
-    // Enter は詳細を開くのに使うので、持ち上げと置くのは Space だけにする
-    useSensor(KeyboardSensor, {
-      coordinateGetter: sortableKeyboardCoordinates,
-      keyboardCodes: { start: ['Space'], cancel: ['Escape'], end: ['Space'] },
-    }),
+    // キーボードでカードを持ち上げて動かす操作はなくした（2026-12-21 の依頼）。別の列へは右クリックのメニューから
   );
 
   const titleOf = (id: UniqueIdentifier) => {
@@ -274,7 +293,7 @@ export function TaskBoardView({
   return (
     <DndContext
       sensors={sensors}
-      collisionDetection={closestCorners}
+      collisionDetection={dropTarget}
       onDragStart={handleDragStart}
       onDragEnd={handleDragEnd}
       onDragCancel={() => {
@@ -283,8 +302,7 @@ export function TaskBoardView({
       accessibility={{
         announcements,
         screenReaderInstructions: {
-          draggable:
-            'Enter キーで詳細を開きます。Space キーでカードを持ち上げ、矢印キーで動かし、もう一度 Space キーで置きます。Esc キーで取り消します。',
+          draggable: 'Enter キーで詳細を開きます。',
         },
       }}
     >

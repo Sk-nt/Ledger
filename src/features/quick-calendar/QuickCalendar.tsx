@@ -16,7 +16,7 @@ import {
 import { eventTitle, occurrencesBetween } from '../../domain/events';
 import { taskColor } from '../../domain/taskColor';
 import { DEFAULT_CALENDAR_SETTINGS } from '../../domain/workdays';
-import { COLOR_STYLES } from '../../lib/colors';
+import { barProps } from '../../lib/colors';
 import { openEvent } from '../../state/eventDialog';
 import { isTaskDone } from '../../domain/task';
 import type { CalendarEvent, DateOnly, Task } from '../../domain/types';
@@ -198,11 +198,11 @@ export function QuickCalendar() {
                         <span className="w-10 shrink-0 text-ink-muted tabular-nums">
                           {row.time ?? '終日'}
                         </span>
-                        <span
+                        <span style={barProps(eventColor(event)).style}
                           aria-hidden="true"
                           className={cx(
                             'size-2.5 shrink-0 self-center rounded-full ring-1 ring-ink/20',
-                            COLOR_STYLES[eventColor(event)].bar,
+                            barProps(eventColor(event)).className,
                           )}
                         />
                         <span className="min-w-0 flex-1 break-words text-ink">
@@ -229,11 +229,11 @@ export function QuickCalendar() {
                     <span className="w-10 shrink-0 text-ink-muted tabular-nums">
                       {time ?? '終日'}
                     </span>
-                    <span
+                    <span style={barProps(taskColor(task)).style}
                       aria-hidden="true"
                       className={cx(
                         'h-3 w-1 shrink-0 self-center rounded-full ring-1 ring-ink/20',
-                        COLOR_STYLES[taskColor(task)].bar,
+                        barProps(taskColor(task)).className,
                       )}
                     />
                     <span

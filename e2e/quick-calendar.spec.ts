@@ -25,7 +25,6 @@ test('広い画面では右にクイックカレンダーが出て、今日の�
   const today = `${String(now.getFullYear())}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
   await dialog.getByLabel('期日', { exact: true }).fill(today);
   await dialog.getByLabel('期日の時刻').fill('09:30');
-  await dialog.getByLabel('優先度', { exact: true }).selectOption({ label: '高' });
   await dialog.getByRole('textbox').first().press('Enter');
   await expect(dialog).toBeHidden();
 

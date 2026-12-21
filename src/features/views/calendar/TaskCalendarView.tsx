@@ -1,7 +1,6 @@
 import {
   DndContext,
   DragOverlay,
-  KeyboardSensor,
   MouseSensor,
   TouchSensor,
   closestCenter,
@@ -15,7 +14,6 @@ import {
   type DragEndEvent,
   type DragOverEvent,
   type DragStartEvent,
-  type KeyboardCoordinateGetter,
   type UniqueIdentifier,
 } from '@dnd-kit/core';
 import { format } from 'date-fns';
@@ -38,7 +36,7 @@ import {
 import { isTaskDone } from '../../../domain/task';
 import { taskColor } from '../../../domain/taskColor';
 import type { DateOnly, StatusDef, Task } from '../../../domain/types';
-import { COLOR_STYLES } from '../../../lib/colors';
+import { barProps } from '../../../lib/colors';
 import { cx } from '../../../lib/cx';
 import { parseDateOnly, toDateOnly } from '../../../lib/date';
 import { useNow } from '../../../state/clock';
@@ -47,6 +45,7 @@ import { useRepositories } from '../../../state/repositoriesContext';
 import { useTaskPanel } from '../../../state/taskPanel';
 import { saveTaskPatch } from '../../tasks/taskActions';
 import { TaskContextMenu } from '../../tasks/TaskContextMenu';
+import { openTaskOnClick } from '../../tasks/taskClick';
 
 const WEEKDAYS = ['日', '月', '火', '水', '木', '金', '土'];
 
@@ -88,29 +87,10 @@ function spanLabel(task: Task): string {
   return parts.join(' ');
 }
 
-/** ポインターの下の日を優先し、キーボードで動かしているときは一番近い日にする */
+/** ポインターの下の日を優先し、なければ一番近い日にする */
 const collisionDetection: CollisionDetection = (args) => {
   const hits = pointerWithin(args);
   return hits.length > 0 ? hits : closestCenter(args);
-};
-
-/** 矢印キー 1 回で 1 日（上下は 1 週）動かす */
-const coordinateGetter: KeyboardCoordinateGetter = (event, { currentCoordinates, context }) => {
-  const rect = context.over ? context.droppableRects.get(context.over.id) : undefined;
-  const dx = rect?.width ?? 48;
-  const dy = rect?.height ?? 96;
-  switch (event.code) {
-    case 'ArrowRight':
-      return { ...currentCoordinates, x: currentCoordinates.x + dx };
-    case 'ArrowLeft':
-      return { ...currentCoordinates, x: currentCoordinates.x - dx };
-    case 'ArrowDown':
-      return { ...currentCoordinates, y: currentCoordinates.y + dy };
-    case 'ArrowUp':
-      return { ...currentCoordinates, y: currentCoordinates.y - dy };
-    default:
-      return undefined;
-  }
 };
 
 function DayCell({
@@ -170,7 +150,7 @@ function DayCell({
 function barClass(task: Task, statuses: readonly StatusDef[]) {
   return cx(
     'flex h-6 min-w-0 items-center truncate rounded px-1.5 text-left text-xs font-medium',
-    COLOR_STYLES[taskColor(task)].bar,
+    barProps(taskColor(task)).className,
     isTaskDone(task, statuses) && 'line-through opacity-60',
   );
 }
@@ -186,7 +166,7 @@ function TaskBar({
   weekIndex: number;
   statuses: readonly StatusDef[];
   showTime: boolean;
-  onOpen: (id: string) => void;
+  onOpen: (id: string, mode?: 'view' | 'edit') => void;
 }) {
   const { task } = segment;
   const { setNodeRef, attributes, listeners, isDragging } = useDraggable({
@@ -218,11 +198,12 @@ function TaskBar({
       >
         <div
           ref={setNodeRef}
+          style={barProps(taskColor(task)).style}
           data-task-opener={task.id}
           {...attributes}
           {...listeners}
-          onClick={() => {
-            onOpen(task.id);
+          onClick={(event) => {
+            openTaskOnClick(event, task.id, onOpen);
           }}
           className={cx(
             barClass(task, statuses),
@@ -288,10 +269,6 @@ export function TaskCalendarView({
   const sensors = useSensors(
     useSensor(MouseSensor, { activationConstraint: { distance: 5 } }),
     useSensor(TouchSensor, { activationConstraint: { delay: 250, tolerance: 8 } }),
-    useSensor(KeyboardSensor, {
-      coordinateGetter,
-      keyboardCodes: { start: ['Space'], cancel: ['Escape'], end: ['Space'] },
-    }),
   );
 
   const taskOf = (id: UniqueIdentifier) => {
@@ -422,8 +399,7 @@ export function TaskCalendarView({
         accessibility={{
           announcements,
           screenReaderInstructions: {
-            draggable:
-              'Enter キーで詳細を開きます。Space キーで予定を持ち上げ、矢印キーで日付を動かし、もう一度 Space キーで置きます。Esc キーで取り消します。',
+            draggable: 'Enter キーで詳細を開きます。',
           },
         }}
       >
@@ -492,7 +468,10 @@ export function TaskCalendarView({
         </div>
         <DragOverlay>
           {activeTask && (
-            <div className={cx(barClass(activeTask, statuses), 'shadow-lg ring-1 ring-ai/40')}>
+            <div
+              style={barProps(taskColor(activeTask)).style}
+              className={cx(barClass(activeTask, statuses), 'shadow-lg ring-1 ring-ai/40')}
+            >
               {displayTitle(activeTask)}
             </div>
           )}

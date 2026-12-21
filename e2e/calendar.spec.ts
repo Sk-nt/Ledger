@@ -94,21 +94,6 @@ test('ドラッグで期日を動かせる', async ({ page }) => {
   expect(await dueDateOf(page, '動かす予定')).toBe(iso(shifted(step)));
 });
 
-test('キーボードで Space → 矢印 → Space と押すと 1 日動く', async ({ page }) => {
-  await page.getByRole('button', { name: '週', exact: true }).click();
-  await addOnDay(page, new Date(), 'キーで動かす');
-
-  await bar(page, 'キーで動かす').focus();
-  await page.keyboard.press('Space');
-  await page.waitForTimeout(200);
-  await page.keyboard.press(step === 1 ? 'ArrowRight' : 'ArrowLeft');
-  await page.waitForTimeout(400);
-  await page.keyboard.press('Space');
-  await page.waitForTimeout(500);
-
-  expect(await dueDateOf(page, 'キーで動かす')).toBe(iso(shifted(step)));
-});
-
 test('前後の月へ移り、「今日」で戻る。日付のないタスクは件数で知らせる', async ({ page }) => {
   const heading = page.getByRole('heading', { level: 2, name: /年.+月$/ });
   const current = await heading.textContent();

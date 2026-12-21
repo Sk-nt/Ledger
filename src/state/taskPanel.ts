@@ -5,6 +5,22 @@ import type { ID } from '../domain/types';
 /** 開いているタスクを URL（?task=ID）に残す。リロードしても同じタスクが開いたままになる */
 export const TASK_PARAM = 'task';
 
+/** タスクの詳細を、見るだけの表示と編集のどちらで開くか */
+export type TaskOpenMode = 'view' | 'edit';
+
+/** 編集で開くように頼まれたタスク（ダブルクリック。2026-12-21 の依頼）。開いた小窓が読んで消す */
+let editRequestId: ID | null = null;
+
+/** このタスクを編集で開くように頼まれているか */
+export function wantsEditOnOpen(id: ID): boolean {
+  return editRequestId === id;
+}
+
+/** 編集で開く頼みを消す（小窓が開いたあと） */
+export function clearEditRequest(): void {
+  editRequestId = null;
+}
+
 /** パネルを開いた要素。閉じたときにフォーカスを戻すために控えておく */
 let opener: { taskId: ID; element: HTMLElement | null } | null = null;
 
@@ -26,7 +42,7 @@ export function restorePanelFocus(): boolean {
 
 export interface TaskPanelControls {
   openTaskId: string | null;
-  openTask: (id: ID) => void;
+  openTask: (id: ID, mode?: TaskOpenMode) => void;
   closeTask: () => void;
 }
 
@@ -36,7 +52,8 @@ export function useTaskPanel(): TaskPanelControls {
 
   // 開くときは履歴に積む（ブラウザの「戻る」で閉じられる）
   const openTask = useCallback(
-    (id: ID) => {
+    (id: ID, mode: TaskOpenMode = 'view') => {
+      editRequestId = mode === 'edit' ? id : null;
       const active = document.activeElement;
       opener = { taskId: id, element: active instanceof HTMLElement ? active : null };
       setParams((previous) => {

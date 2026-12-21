@@ -1,13 +1,11 @@
 import { sortByOrder } from '../../../domain/order';
 import {
-  PRIORITIES,
   type FilterCondition,
   type Project,
   type StatusDef,
   type Tag,
   type TaskField,
 } from '../../../domain/types';
-import { PRIORITY_LABELS } from '../../tasks/labels';
 
 export interface Choice {
   value: string;
@@ -24,8 +22,6 @@ export function choicesFor(
   switch (field) {
     case 'status':
       return sortByOrder(statuses).map((s) => ({ value: s.id, label: s.name }));
-    case 'priority':
-      return PRIORITIES.map((p) => ({ value: p, label: PRIORITY_LABELS[p] }));
     case 'tags':
       return [...tags]
         .sort((a, b) => a.name.localeCompare(b.name, 'ja'))
@@ -44,12 +40,11 @@ export function choicesFor(
 }
 
 /**
- * フィルターの 1 行目のボタン（ステータス・優先度・プロジェクト・タグ）。
+ * フィルターの 1 行目のボタン（ステータス・プロジェクト・タグ）。
  * 選んだ値は、決まった id の条件としてビューの条件に入れる（詳細なフィルターの条件とは別に扱う）
  */
 export const QUICK_FILTERS = [
   { field: 'status', label: 'ステータス', operator: 'is' },
-  { field: 'priority', label: '優先度', operator: 'is' },
   { field: 'project', label: 'プロジェクト', operator: 'is' },
   { field: 'tags', label: 'タグ', operator: 'contains' },
 ] as const satisfies readonly {

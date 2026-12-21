@@ -2,15 +2,13 @@ import { format } from 'date-fns';
 import { useId, type ReactNode } from 'react';
 import type { TaskPatch } from '../../../domain/task';
 import { sortByOrder } from '../../../domain/order';
-import { PRIORITIES, type StatusDef, type Tag, type Task } from '../../../domain/types';
+import type { StatusDef, Tag, Task } from '../../../domain/types';
 import { MAIN_LIST, MAIN_LIST_ID, knownListId, taskListId } from '../../../domain/calendarLists';
 import { useCalendarLists } from '../../../state/liveData';
 import { useRepositories } from '../../../state/repositoriesContext';
 import { ProjectSelect } from '../../projects/ProjectSelect';
-import { PRIORITY_LABELS } from '../labels';
 import { PostponeButton } from '../PostponeButton';
 import { saveTaskPatch } from '../taskActions';
-import { ColorField } from './ColorField';
 import { RecurrenceField } from './RecurrenceField';
 import { TagField } from './TagField';
 
@@ -102,7 +100,7 @@ function formatTimestamp(value: string): string {
   return format(new Date(value), 'yyyy年M月d日 HH:mm');
 }
 
-/** ステータス・優先度・日付・タグなど、タスクの項目の編集欄 */
+/** ステータス・日付・タグなど、タスクの項目の編集欄 */
 export function TaskProperties({
   task,
   statuses,
@@ -113,7 +111,6 @@ export function TaskProperties({
 }: TaskPropertiesProps) {
   const repositories = useRepositories();
   const statusId = useId();
-  const priorityId = useId();
   const tagLabelId = useId();
   const projectId = useId();
   const listId = useId();
@@ -148,24 +145,6 @@ export function TaskProperties({
           </select>
         </PropertyRow>
 
-        <PropertyRow label="優先度" htmlFor={priorityId}>
-          <select
-            id={priorityId}
-            value={task.priority ?? ''}
-            onChange={(event) => {
-              const value = event.target.value;
-              save({ priority: PRIORITIES.find((p) => p === value) ?? null });
-            }}
-            className={controlClass}
-          >
-            <option value="">なし</option>
-            {PRIORITIES.map((p) => (
-              <option key={p} value={p}>
-                {PRIORITY_LABELS[p]}
-              </option>
-            ))}
-          </select>
-        </PropertyRow>
 
         <DateTimeInputs
           label="開始日"
@@ -205,8 +184,6 @@ export function TaskProperties({
         />
 
         <RecurrenceField task={task} onSave={save} />
-
-        <ColorField task={task} onSave={save} />
 
         <PropertyRow label="リスト" htmlFor={listId}>
           <select

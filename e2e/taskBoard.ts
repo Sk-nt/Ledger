@@ -45,11 +45,9 @@ export async function editTask(page: Page) {
   return detail(page);
 }
 
-/** カードをダブルクリックして詳細を開き、編集に切り替える */
+/** カードをダブルクリックして、詳細を編集で開く（1 回押すと見るだけの表示。2026-12-21） */
 export async function openTask(page: Page, title: string) {
   await card(page, title).dblclick();
-  await expectTaskShown(page, title);
-  await editTask(page);
   await expect(detail(page).getByRole('textbox', { name: 'タイトル', exact: true })).toHaveValue(
     title,
   );
@@ -67,7 +65,7 @@ export async function closeTask(page: Page) {
   await expect(detail(page)).toBeHidden();
 }
 
-/** 詳細を開いて、ステータス・優先度などの選択欄を変えて閉じる */
+/** 詳細を開いて、ステータスなどの選択欄を変えて閉じる */
 export async function setTaskField(page: Page, title: string, field: string, option: string) {
   const panel = await openTask(page, title);
   await panel.getByLabel(field, { exact: true }).selectOption({ label: option });

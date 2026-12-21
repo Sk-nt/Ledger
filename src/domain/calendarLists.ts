@@ -4,6 +4,7 @@ import {
   type CalendarEvent,
   type CalendarList,
   type ColorToken,
+  type ColorValue,
   type ID,
   type Task,
 } from './types';
@@ -34,7 +35,7 @@ export function taskListId(task: Pick<Task, 'calendarListId'>): ID {
  * 予定の色：予定ごとに決めていればその色、なければ（自動）予定ごとに決まった色（タスクと同じ決め方。
  * 2026-12-17 の依頼で、リストの色から変えた。リストの色はサイドパネルのリストの印に使う）
  */
-export function eventColor(event: Pick<CalendarEvent, 'id' | 'color'>): ColorToken {
+export function eventColor(event: Pick<CalendarEvent, 'id' | 'color'>): ColorValue {
   return event.color ?? autoColorOf(event.id);
 }
 
@@ -65,7 +66,7 @@ export function shownTasks<T extends Pick<Task, 'calendarListId'>>(
 
 /** 新しいリストの色：まだ使っていない色（灰色以外）を順に選ぶ */
 export function nextListColor(lists: readonly CalendarList[]): ColorToken {
-  const candidates = COLOR_TOKENS.filter((color) => color !== 'gray');
+  const candidates = COLOR_TOKENS.filter((color) => color !== 'gray' && color !== 'black');
   const used = new Set(lists.map((list) => list.color));
   return (
     candidates.find((color) => !used.has(color)) ??

@@ -23,15 +23,25 @@ describe('filterTagsByName', () => {
 });
 
 describe('nextTagColor', () => {
-  it('まだ使われていない色を選ぶ（グレーは使わない）', () => {
-    expect(nextTagColor([])).toBe('brown');
-    expect(nextTagColor(tags)).toBe('brown');
-    expect(nextTagColor([{ id: 'c', name: 'x', color: 'brown' }, ...tags])).toBe('green');
+  it('まだ使われていない色を選ぶ（グレー・ブラックは使わない）', () => {
+    expect(nextTagColor([])).toBe('red');
+    expect(nextTagColor(tags)).toBe('red');
+    expect(nextTagColor([{ id: 'c', name: 'x', color: 'red' }, ...tags])).toBe('green');
   });
 
   it('すべて使われていたら順番に回す', () => {
-    const colors = ['brown', 'orange', 'yellow', 'green', 'blue', 'purple', 'pink', 'red'] as const;
+    const colors = [
+      'red',
+      'orange',
+      'yellow',
+      'green',
+      'cyan',
+      'blue',
+      'purple',
+      'pink',
+      'brown',
+    ] as const;
     const full: Tag[] = colors.map((color, i) => ({ id: String(i), name: color, color }));
-    expect(nextTagColor(full)).toBe('brown');
+    expect(nextTagColor(full)).toBe('red');
   });
 });

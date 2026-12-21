@@ -7,7 +7,6 @@ function task(id: string, title: string, body = '', updatedAt = '2026-12-01T00:0
     id,
     title,
     statusId: 'todo',
-    priority: null,
     dueDate: null,
     dueTime: null,
     startDate: null,

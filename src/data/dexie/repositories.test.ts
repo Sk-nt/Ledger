@@ -430,16 +430,14 @@ describe('Inbox', () => {
   it('Inbox に入れて作り、仕分けると外れる', async () => {
     const task = await repos.tasks.create({ title: '思いつき', inbox: true });
     expect(task.inbox).toBe(true);
-    const sorted = await repos.tasks.update(task.id, { inbox: false, priority: 'high' });
+    const sorted = await repos.tasks.update(task.id, { inbox: false });
     expect(sorted.inbox).toBe(false);
-    expect(sorted.priority).toBe('high');
     expect((await repos.tasks.create({ title: 'ふつう' })).inbox).toBe(false);
   });
 
-  it('優先度を手で決めると Inbox から外れる（ほかの項目の変更では外れない）', async () => {
+  it('ほかの項目を変えても Inbox からは外れない', async () => {
     const task = await repos.tasks.create({ title: 'メモ', inbox: true });
     expect((await repos.tasks.update(task.id, { title: 'メモ 2' })).inbox).toBe(true);
-    expect((await repos.tasks.update(task.id, { priority: 'low' })).inbox).toBe(false);
   });
 });
 

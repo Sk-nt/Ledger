@@ -79,6 +79,12 @@ export function NotePages({
     const native = event.nativeEvent as globalThis.MouseEvent & { pointerType?: string };
     const byMouse = event.detail > 0 && (native.pointerType ?? 'mouse') === 'mouse';
     if (!byMouse) return;
+    // 何も押さずにクリックすると、そのまま開く（2026-12-21 の依頼）。Ctrl・Shift を押しながらだと選ぶ
+    if (!event.ctrlKey && !event.metaKey && !event.shiftKey) {
+      anchorRef.current = id;
+      setSelected(new Set());
+      return;
+    }
     event.preventDefault();
     if (event.ctrlKey || event.metaKey) {
       const next = new Set(selected);
@@ -98,7 +104,7 @@ export function NotePages({
       );
     } else {
       anchorRef.current = id;
-      setSelected(new Set([id]));
+      setSelected(new Set([...selected, id]));
     }
   }
 
@@ -257,7 +263,7 @@ export function NotePages({
                       to={`/notes/${item.id}`}
                       aria-current={isCurrent ? 'page' : undefined}
                       data-page-id={isRoot ? undefined : item.id}
-                      // 親のノートは押すと開く。ページはクリックで選び、ダブルクリックで開く
+                      // クリックで開く。Ctrl・Shift を押しながらのクリックでページを選ぶ
                       onClick={
                         isRoot
                           ? undefined
@@ -265,18 +271,11 @@ export function NotePages({
                               handlePageClick(event, item.id);
                             }
                       }
-                      onDoubleClick={
-                        isRoot
-                          ? undefined
-                          : (event) => {
-                              if (event.ctrlKey || event.metaKey || event.shiftKey) return;
-                              void navigate(`/notes/${item.id}`);
-                            }
-                      }
                       className={cx(
                         'block rounded-md px-2.5 py-1.5 text-sm select-none',
                         isSelected
-                          ? 'bg-ai-soft text-ink ring-2 ring-ai'
+                          ? // 選んだページもグレーで見せる（青は使わない。2026-12-21 の依頼）
+                            'bg-paper-sunken text-ink ring-2 ring-ink-muted'
                           : isCurrent
                             ? 'bg-paper-sunken font-medium text-ink ring-1 ring-line'
                             : 'text-ink hover:bg-paper-sunken',

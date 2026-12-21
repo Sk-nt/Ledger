@@ -32,7 +32,6 @@ function task(id: string, projectId: string | null, statusId = 'todo'): Task {
     id,
     title: id,
     statusId,
-    priority: null,
     dueDate: null,
     dueTime: null,
     startDate: null,

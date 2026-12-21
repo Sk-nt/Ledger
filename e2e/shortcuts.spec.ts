@@ -19,9 +19,22 @@ test('ショートカット一覧は小窓で、左下の ≡ のメニューか
     .getByRole('button', { name: /キーボードショートカット/ })
     .click();
   await expect(dialog(page).getByText('コマンドパレットを開く（検索・移動・追加）')).toBeVisible();
-  await expect(
-    dialog(page).getByRole('heading', { name: 'タスクのボード・カレンダー' }),
-  ).toBeVisible();
+  await expect(dialog(page).getByRole('heading', { name: 'タスクのタイムライン' })).toBeVisible();
+  // 2026-12-21 に外した操作は出さない
+  for (const removed of [
+    '右クリックのメニューを開く（タスク・予定の上で）',
+    '最初／最後の候補へ移る',
+    '完了のチェックを切り替える',
+    'カードを持ち上げる／置く',
+    '持ち上げたカードを動かす',
+    '動かすのを取り消す',
+    '候補を選ぶ',
+    '選んだ候補を実行する',
+    'タスクの詳細を開く／入力を確定する',
+    'カードを別の列・日へ動かす',
+  ]) {
+    await expect(dialog(page).getByText(removed, { exact: true })).toHaveCount(0);
+  }
   // 画面は移らない。× で閉じる
   await expect(page).not.toHaveURL(/settings/);
   await dialog(page).getByRole('button', { name: '閉じる' }).click();
@@ -81,9 +94,7 @@ test('一覧には、カレンダーのマウスの操作もアイコン付き�
   // 種類ごとの欄（2026-12-17 に全体を見直した）
   for (const title of [
     'どこでも',
-    'コマンドパレット',
     'タスク',
-    'タスクのボード・カレンダー',
     'タスクのタイムライン',
     'カレンダー（予定）',
     'ノートの一覧',

@@ -5,7 +5,6 @@ import type { FilterOperator, GroupField, TaskField } from '../../../domain/type
 export const QUERY_FIELDS: readonly TaskField[] = [
   'title',
   'status',
-  'priority',
   'tags',
   'project',
   'dueDate',
@@ -18,7 +17,6 @@ export const QUERY_FIELDS: readonly TaskField[] = [
 /** グループ化に使える項目 */
 export const GROUP_OPTIONS: readonly { value: GroupField; label: string }[] = [
   { value: 'status', label: 'ステータス' },
-  { value: 'priority', label: '優先度' },
   { value: 'tag', label: 'タグ' },
   { value: 'project', label: 'プロジェクト' },
   { value: 'dueDate', label: '期日' },

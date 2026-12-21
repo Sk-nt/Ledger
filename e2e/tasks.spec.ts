@@ -32,19 +32,17 @@ test('Q キーで追加でき、リロードしても残っている', async ({ 
   await expect(taskList(page).getByText('請求書を送る')).toBeVisible();
 });
 
-test('ボタンから期日・時刻・優先度つきで追加できる', async ({ page }) => {
+test('ボタンから期日・時刻つきで追加できる', async ({ page }) => {
   await page.getByRole('main').getByRole('button', { name: '新しいタスク' }).first().click();
   const dialog = page.getByRole('dialog', { name: 'タスクを追加' });
   await dialog.getByRole('textbox', { name: 'タイトル', exact: true }).fill('歯医者');
   await dialog.getByLabel('期日', { exact: true }).fill('2030-01-15');
   await dialog.getByLabel('期日の時刻').fill('10:30');
-  await dialog.getByLabel('優先度', { exact: true }).selectOption({ label: '高' });
   await dialog.getByRole('button', { name: '追加する' }).click();
 
   const list = taskList(page);
   await expect(list.getByText('歯医者')).toBeVisible();
   await expect(list.getByText('2030年1月15日(火) 10:30')).toBeVisible();
-  await expect(list.getByText('優先度：高')).toBeVisible();
 });
 
 test('タイトルが空のあいだは「追加する」を押せず、入れると押せる', async ({ page }) => {
@@ -65,7 +63,10 @@ test('詳細パネルと同じ項目・メモ・サブタスクを指定して�
   await dialog.getByLabel('ステータス', { exact: true }).selectOption({ label: '進行中' });
   await dialog.getByLabel('開始日', { exact: true }).fill('2030-02-01');
   await dialog.getByLabel('期日', { exact: true }).fill('2030-02-03');
-  await dialog.getByRole('radio', { name: 'グリーン' }).click();
+  // 色はタイトルの左の丸から選ぶ
+  await dialog.getByRole('button', { name: /^色：/ }).click();
+  await page.getByRole('radiogroup', { name: '色' }).getByTitle('グリーン').click();
+  await expect(dialog.getByRole('button', { name: '色：グリーン' })).toBeVisible();
   await dialog.getByRole('textbox', { name: 'タグを追加' }).fill('仕事');
   await dialog.getByRole('textbox', { name: 'タグを追加' }).press('Enter');
   await expect(dialog.getByRole('button', { name: 'タグ「仕事」を外す' })).toBeVisible();
@@ -84,7 +85,7 @@ test('詳細パネルと同じ項目・メモ・サブタスクを指定して�
   ).toHaveText('進行中');
   await expect(panel.getByLabel('開始日', { exact: true })).toHaveValue('2030-02-01');
   await expect(panel.getByLabel('期日', { exact: true })).toHaveValue('2030-02-03');
-  await expect(panel.getByRole('radio', { name: 'グリーン' })).toBeChecked();
+  await expect(panel.getByRole('button', { name: '色：グリーン' })).toBeVisible();
   await expect(panel.getByRole('button', { name: 'タグ「仕事」を外す' })).toBeVisible();
   await expect(panel).toContainText('持ち物を確認');
   await expect(panel.getByRole('list', { name: 'サブタスク' })).toContainText('切符を取る');

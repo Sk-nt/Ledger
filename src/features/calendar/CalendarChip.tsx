@@ -2,13 +2,14 @@ import { CheckSquareIcon as CheckSquare } from '../../components/icons';
 import { eventTimeLabel, eventTitle, type EventOccurrence } from '../../domain/events';
 import { taskColor } from '../../domain/taskColor';
 import type { Task } from '../../domain/types';
-import { COLOR_STYLES } from '../../lib/colors';
+import { barProps } from '../../lib/colors';
 import { cx } from '../../lib/cx';
 import { openEvent } from '../../state/eventDialog';
 import { eventColor } from '../../domain/calendarLists';
 import { TaskContextMenu } from '../tasks/TaskContextMenu';
 import { EventContextMenu } from './EventContextMenu';
 import { EVENT_DRAG_TYPE, type EventDragData } from './eventCopy';
+import { openTaskOnClick } from '../tasks/taskClick';
 
 /** 月表示のマスや終日の欄に出す、予定 1 つ（押すと編集の小窓） */
 export function EventChip({
@@ -24,6 +25,12 @@ export function EventChip({
   return (
     <EventContextMenu event={event}>
       <button
+        // 終日・何日かにまたがる予定だけ帯の色で塗る（時刻のある予定は丸い印だけ）
+        style={
+          event.allDay || occurrence.startDate !== occurrence.endDate
+            ? barProps(color).style
+            : undefined
+        }
         type="button"
         onClick={(e) => {
           e.stopPropagation();
@@ -42,17 +49,17 @@ export function EventChip({
         className={cx(
           'flex w-full min-w-0 items-center gap-1 truncate rounded px-1.5 py-0.5 text-left text-xs',
           event.allDay || occurrence.startDate !== occurrence.endDate
-            ? COLOR_STYLES[color].bar
+            ? barProps(color).className
             : 'text-ink hover:bg-paper-sunken',
           className,
         )}
       >
         {!event.allDay && occurrence.startDate === occurrence.endDate && (
-          <span
+          <span style={barProps(color).style}
             aria-hidden="true"
             className={cx(
               'size-2.5 shrink-0 rounded-full ring-1 ring-ink/20',
-              COLOR_STYLES[color].bar,
+              barProps(color).className,
             )}
           />
         )}
@@ -73,16 +80,17 @@ export function TaskChip({
   className,
 }: {
   task: Task;
-  onOpen: (id: string) => void;
+  onOpen: (id: string, mode?: 'view' | 'edit') => void;
   className?: string;
 }) {
   return (
     <TaskContextMenu task={task}>
       <button
         type="button"
+        // 1 回押すと見るだけの表示、ダブルクリックで編集（2026-12-21 の依頼）
         onClick={(e) => {
           e.stopPropagation();
-          onOpen(task.id);
+          openTaskOnClick(e, task.id, onOpen);
         }}
         onPointerDown={(e) => {
           e.stopPropagation();
@@ -93,11 +101,11 @@ export function TaskChip({
           className,
         )}
       >
-        <span
+        <span style={barProps(taskColor(task)).style}
           aria-hidden="true"
           className={cx(
             'h-3 w-1 shrink-0 rounded-full ring-1 ring-ink/20',
-            COLOR_STYLES[taskColor(task)].bar,
+            barProps(taskColor(task)).className,
           )}
         />
         <CheckSquare aria-hidden="true" className="size-3.5 shrink-0 text-ink-muted" />

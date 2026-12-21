@@ -11,17 +11,11 @@ import { cx } from '../../../lib/cx';
 import { useNow } from '../../../state/clock';
 import { useProjects, useStatuses, useTags, useTasks } from '../../../state/liveData';
 import { useTaskPanel } from '../../../state/taskPanel';
-import { selectTask, useTaskSelected } from '../../../state/taskSelection';
+import { openTaskOnClick } from '../../tasks/taskClick';
 import type { StatusDef, Task } from '../../../domain/types';
 import { TaskContextMenu } from '../../tasks/TaskContextMenu';
 import { DoneCheckbox } from './BoardCard';
 import { preventDoubleClickSelection } from '../../../lib/preventDoubleClickSelection';
-
-/** マウスのクリックか（指のタップ・ペン・キーボードではない） */
-function isMouseClick(event: MouseEvent): boolean {
-  const pointerType = (event as MouseEvent & { pointerType?: string }).pointerType ?? 'mouse';
-  return event.detail > 0 && pointerType === 'mouse';
-}
 
 function DoneRow({
   task,
@@ -30,16 +24,15 @@ function DoneRow({
 }: {
   task: Task;
   statuses: readonly StatusDef[];
-  onOpen: (id: string) => void;
+  onOpen: (id: string, mode?: 'view' | 'edit') => void;
 }) {
-  const selected = useTaskSelected(task.id);
   const title = task.title === '' ? '無題' : task.title;
   return (
     <TaskContextMenu task={task}>
       <li
         className={cx(
           'flex items-center rounded-md',
-          selected ? 'bg-ai-soft ring-1 ring-ai' : 'hover:bg-paper-sunken',
+          'hover:bg-paper-sunken',
         )}
       >
         <span className="flex w-9 shrink-0 justify-center">
@@ -48,16 +41,11 @@ function DoneRow({
         <button
           type="button"
           data-task-opener={task.id}
-          aria-current={selected ? 'true' : undefined}
-          // ボードのカードと同じ：マウスは 1 回で選び、ダブルクリックで開く。キーボード・指では 1 回で開く
+          // ボードのカードと同じ：1 回押すと見るだけの表示、ダブルクリックで編集
           onClick={(event) => {
-            if (isMouseClick(event.nativeEvent)) selectTask(task.id);
-            else onOpen(task.id);
+            openTaskOnClick(event, task.id, onOpen);
           }}
           onMouseDownCapture={preventDoubleClickSelection}
-          onDoubleClick={() => {
-            onOpen(task.id);
-          }}
           className="flex min-h-9 min-w-0 flex-1 items-center gap-3 pr-2 text-left text-sm"
         >
           <span className="min-w-0 flex-1 truncate text-ink-muted line-through">{title}</span>

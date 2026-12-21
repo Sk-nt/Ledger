@@ -54,7 +54,6 @@ describe('matchesCondition', () => {
   const t = task({
     title: '請求書を送る',
     statusId: 'doing',
-    priority: 'high',
     tagIds: ['work'],
     dueDate: '2026-12-09',
   });
@@ -72,19 +71,13 @@ describe('matchesCondition', () => {
     ).toBe(true);
   });
 
-  it('ステータス・優先度：いずれか・いずれでもない・未設定', () => {
+  it('ステータス：いずれか・いずれでもない', () => {
     expect(
       matchesCondition(t, cond({ field: 'status', operator: 'is', value: ['todo', 'doing'] }), ctx),
     ).toBe(true);
     expect(
       matchesCondition(t, cond({ field: 'status', operator: 'isNot', value: ['doing'] }), ctx),
     ).toBe(false);
-    expect(
-      matchesCondition(t, cond({ field: 'priority', operator: 'is', value: ['high'] }), ctx),
-    ).toBe(true);
-    expect(
-      matchesCondition(blank, cond({ field: 'priority', operator: 'isEmpty', value: null }), ctx),
-    ).toBe(true);
   });
 
   it('タグ：いずれかを含む・いずれも含まない・なし', () => {
@@ -136,14 +129,14 @@ describe('matchesCondition', () => {
 
 describe('filterTasks', () => {
   it('すべての条件に合うものだけ（AND）', () => {
-    const a = task({ title: 'A', statusId: 'todo', priority: 'high' });
-    const b = task({ title: 'B', statusId: 'todo', priority: 'low' });
-    const c = task({ title: 'C', statusId: 'done', priority: 'high' });
+    const a = task({ title: 'A', statusId: 'todo', tagIds: ['work'] });
+    const b = task({ title: 'B', statusId: 'todo' });
+    const c = task({ title: 'C', statusId: 'done', tagIds: ['work'] });
     const result = filterTasks(
       [a, b, c],
       [
         cond({ field: 'status', operator: 'isNot', value: ['done'] }),
-        cond({ field: 'priority', operator: 'is', value: ['high'] }),
+        cond({ field: 'tags', operator: 'contains', value: ['work'] }),
       ],
       ctx,
     );
@@ -152,18 +145,9 @@ describe('filterTasks', () => {
 });
 
 describe('sortTasks', () => {
-  const a = task({ title: 'あ', priority: 'low', dueDate: '2026-12-12' }, 1);
-  const b = task({ title: 'い', priority: 'high', dueDate: '2026-12-12', dueTime: '09:00' }, 2);
-  const c = task({ title: 'う', priority: null, dueDate: null }, 3);
-
-  it('優先度順（空は最後。降順でも最後）', () => {
-    expect(
-      sortTasks([a, c, b], [{ field: 'priority', direction: 'asc' }], ctx).map((t) => t.title),
-    ).toEqual(['い', 'あ', 'う']);
-    expect(
-      sortTasks([a, c, b], [{ field: 'priority', direction: 'desc' }], ctx).map((t) => t.title),
-    ).toEqual(['あ', 'い', 'う']);
-  });
+  const a = task({ title: 'あ', dueDate: '2026-12-12' }, 1);
+  const b = task({ title: 'い', dueDate: '2026-12-12', dueTime: '09:00' }, 2);
+  const c = task({ title: 'う', dueDate: null }, 3);
 
   it('期日順：同じ日なら時刻あり（日付だけはその日の終わり）が先', () => {
     expect(
@@ -173,9 +157,9 @@ describe('sortTasks', () => {
 
   it('並び替えがなければ order 順。同じ値なら order 順', () => {
     expect(sortTasks([c, b, a], [], ctx).map((t) => t.title)).toEqual(['あ', 'い', 'う']);
-    const d = task({ title: 'え', priority: 'low' }, 0);
+    const d = task({ title: 'え', dueDate: '2026-12-12' }, 0);
     expect(
-      sortTasks([a, d], [{ field: 'priority', direction: 'asc' }], ctx).map((t) => t.title),
+      sortTasks([a, d], [{ field: 'dueDate', direction: 'asc' }], ctx).map((t) => t.title),
     ).toEqual(['え', 'あ']);
   });
 
@@ -211,15 +195,6 @@ describe('groupTasks', () => {
       ['タグなし', ['B']],
     ]);
   });
-
-  it('優先度ごと', () => {
-    const groups = groupTasks(
-      [task({ title: 'A' }), task({ title: 'B', priority: 'medium' })],
-      'priority',
-      ctx,
-    );
-    expect(groups.map((g) => g.label)).toEqual(['優先度：中', '優先度なし']);
-  });
 });
 
 describe('dueBucketOf', () => {
@@ -243,14 +218,14 @@ describe('applyQuery', () => {
   it('絞り込み → 並び替え → グループ化の順に行う', () => {
     const result = applyQuery(
       [
-        task({ title: 'B', priority: 'high' }),
-        task({ title: 'A', priority: 'high' }),
+        task({ title: 'B' }),
+        task({ title: 'A' }),
         task({ title: 'C', statusId: 'done' }),
       ],
       {
         filters: [cond({ field: 'status', operator: 'isNot', value: ['done'] })],
         sorts: [{ field: 'title', direction: 'asc' }],
-        groupBy: 'priority',
+        groupBy: 'status',
       },
       ctx,
     );

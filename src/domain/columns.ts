@@ -4,7 +4,6 @@ import type { TaskField } from './types';
 export const COLUMN_LABELS: Record<TaskField, string> = {
   title: 'タイトル',
   status: 'ステータス',
-  priority: '優先度',
   dueDate: '期日',
   startDate: '開始日',
   tags: 'タグ',

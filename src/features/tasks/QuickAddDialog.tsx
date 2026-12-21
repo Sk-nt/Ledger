@@ -16,6 +16,8 @@ import {
 } from '../../state/quickAddStore';
 import { showToast } from '../../state/toastStore';
 import { TaskProperties } from './detail/TaskProperties';
+import { ColorPicker } from '../../components/ColorPicker';
+import { EDIT_DIALOG_NAME_INPUT_CLASS } from '../../components/ui/dialogClasses';
 import { reportActionError } from './taskActions';
 
 /** 下書きの仮の値（画面には出さない。保存するときは使わない） */
@@ -92,7 +94,7 @@ function DraftSubtasks({
 }
 
 /**
- * タスクを追加するフォーム。詳細パネルと同じ項目（ステータス・優先度・日付・繰り返し・色・
+ * タスクを追加するフォーム。詳細パネルと同じ項目（ステータス・日付・繰り返し・色・
  * プロジェクト・タグ）とメモ・サブタスクを、まだ保存していない下書きに入れていく。
  * タイトル以外はすべて任意
  */
@@ -143,7 +145,6 @@ function QuickAddForm() {
       const task = await repositories.tasks.create({
         title: trimmed,
         statusId: draft.statusId,
-        priority: draft.priority,
         dueDate: draft.dueDate,
         dueTime: draft.dueTime,
         startDate: draft.startDate,
@@ -182,6 +183,15 @@ function QuickAddForm() {
         <label htmlFor={titleId} className="sr-only">
           タイトル
         </label>
+        {/* タイトルの欄は予定の小窓と同じ形（下線だけ）。色はタイトルの左の丸から選ぶ（2026-12-21 の依頼） */}
+        <div className="flex items-end gap-2">
+          <ColorPicker
+            value={draft?.color ?? null}
+            autoColor={null}
+            onChange={(color) => {
+              change({ color });
+            }}
+          />
         <input
           id={titleId}
           data-autofocus
@@ -190,13 +200,14 @@ function QuickAddForm() {
             setTitle(event.target.value);
             setError(null);
           }}
-          placeholder="例：請求書を送る（必須）"
+          placeholder="タイトルを追加（必須）"
           autoComplete="off"
           aria-required="true"
           aria-invalid={error !== null}
           aria-describedby={error === null ? undefined : errorId}
-          className="w-full rounded-md border border-line bg-paper-raised px-3 py-2.5 text-base text-ink placeholder:text-ink-muted/70"
+          className={EDIT_DIALOG_NAME_INPUT_CLASS}
         />
+        </div>
         {error !== null && (
           <p id={errorId} role="alert" className="mt-1.5 text-sm text-red-800">
             {error}

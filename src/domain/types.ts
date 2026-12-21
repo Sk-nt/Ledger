@@ -12,22 +12,25 @@ export type Timestamp = string;
 export const STATUS_CATEGORIES = ['todo', 'in_progress', 'done', 'on_hold'] as const;
 export type StatusCategory = (typeof STATUS_CATEGORIES)[number];
 
-export const PRIORITIES = ['high', 'medium', 'low'] as const;
-export type Priority = (typeof PRIORITIES)[number];
-
 /** 色は HEX ではなく名前で保存し、テーマ（ライト／ダーク）ごとに実際の色へ変換する */
 export const COLOR_TOKENS = [
-  'gray',
-  'brown',
+  'red',
   'orange',
   'yellow',
   'green',
+  'cyan',
   'blue',
   'purple',
   'pink',
-  'red',
+  'brown',
+  'black',
+  'gray',
 ] as const;
 export type ColorToken = (typeof COLOR_TOKENS)[number];
+/** 利用者がスライダーで細かく決めた色（#rrggbb の小文字）。タスク・予定の帯だけで使う（2026-12-21） */
+export type CustomColor = `#${string}`;
+/** タスク・予定の帯の色：名前の色か、細かく決めた色 */
+export type ColorValue = ColorToken | CustomColor;
 
 export const RECURRENCE_FREQUENCIES = ['daily', 'weekly', 'monthly', 'yearly'] as const;
 
@@ -59,7 +62,6 @@ export interface Task {
   title: string;
   statusId: ID;
   /** null = 未設定 */
-  priority: Priority | null;
   dueDate: DateOnly | null;
   /** dueDate があるときだけ設定できる */
   dueTime: TimeOfDay | null;
@@ -87,7 +89,7 @@ export interface Task {
   /** 以前の仕分けの機能の印（2026-12-17 に機能をなくした。データの互換のために残し、画面では使わない） */
   inbox: boolean;
   /** カレンダー・タイムラインの帯の色。null は自動（タスクごとに決まった色） */
-  color: ColorToken | null;
+  color: ColorValue | null;
   /** カレンダーのリスト（2026-12-16 に追加。ないか null ならメイン） */
   calendarListId?: ID | null;
 }
@@ -189,7 +191,7 @@ export interface CalendarEvent {
   endDate: DateOnly;
   endTime: TimeOfDay;
   /** 予定ごとの色。null は自動（予定の ID で決まる色。2026-12-17 まではリストの色だった） */
-  color: ColorToken | null;
+  color: ColorValue | null;
   /** カレンダーのリスト（2026-12-16 に追加。ないか null ならメイン） */
   listId?: ID | null;
   location: string;
@@ -260,7 +262,6 @@ export interface CalendarSettings {
 export const TASK_FIELDS = [
   'title',
   'status',
-  'priority',
   'dueDate',
   'startDate',
   'tags',
@@ -271,7 +272,8 @@ export const TASK_FIELDS = [
 ] as const;
 export type TaskField = (typeof TASK_FIELDS)[number];
 
-export const GROUP_FIELDS = ['status', 'priority', 'project', 'tag', 'dueDate'] as const;
+// 優先度は 2026-12-21 の依頼でなくした（保存してある条件の優先度は、読み込むときに捨てる）
+export const GROUP_FIELDS = ['status', 'project', 'tag', 'dueDate'] as const;
 export type GroupField = (typeof GROUP_FIELDS)[number];
 
 export type SortDirection = 'asc' | 'desc';

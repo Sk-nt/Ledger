@@ -9,6 +9,7 @@ import type {
   CalendarSettings,
   DateRule,
   ColorToken,
+  ColorValue,
   DateOnly,
   ID,
   Note,
@@ -202,7 +203,7 @@ export interface CalendarEventInput {
   endDate?: DateOnly;
   endTime?: TimeOfDay;
   /** 省略すると自動（予定ごとに決まった色） */
-  color?: ColorToken | null;
+  color?: ColorValue | null;
   listId?: ID | null;
   location?: string;
   memo?: string;

@@ -3,11 +3,9 @@ import { DomainError } from './errors';
 import { validateRecurrence } from './recurrence';
 import { sortByOrder } from './order';
 import {
-  PRIORITIES,
-  type ColorToken,
+  type ColorValue,
   type DateOnly,
   type ID,
-  type Priority,
   type Recurrence,
   type StatusCategory,
   type StatusDef,
@@ -22,7 +20,6 @@ export type TaskEditableFields = Pick<
   Task,
   | 'title'
   | 'statusId'
-  | 'priority'
   | 'dueDate'
   | 'dueTime'
   | 'startDate'
@@ -45,7 +42,6 @@ export interface NewTaskInput {
   title: string;
   /** 省略すると、カテゴリ「未着手」の先頭のステータスになる */
   statusId?: ID;
-  priority?: Priority | null;
   dueDate?: DateOnly | null;
   dueTime?: TimeOfDay | null;
   startDate?: DateOnly | null;
@@ -60,7 +56,7 @@ export interface NewTaskInput {
   /** Inbox に入れる（まだ仕分けていない） */
   inbox?: boolean;
   /** 帯の色（省略すると自動） */
-  color?: ColorToken | null;
+  color?: ColorValue | null;
   /** カレンダーのリスト（省略するとメイン） */
   calendarListId?: ID | null;
 }
@@ -114,9 +110,6 @@ function normalizeTaskFields(fields: TaskEditableFields): TaskEditableFields {
       `タイトルは${String(MAX_TITLE_LENGTH)}文字以内で入力してください`,
     );
   }
-  if (fields.priority !== null && !PRIORITIES.includes(fields.priority)) {
-    throw new DomainError('validation', '優先度の値が正しくありません');
-  }
   for (const date of [fields.dueDate, fields.startDate]) {
     if (date !== null && !isDateOnly(date)) {
       throw new DomainError('validation', '日付の形式が正しくありません');
@@ -151,7 +144,6 @@ export function buildTask(input: NewTaskInput, context: BuildTaskContext): Task 
   const fields = normalizeTaskFields({
     title: input.title,
     statusId,
-    priority: input.priority ?? null,
     dueDate: input.dueDate ?? null,
     dueTime: input.dueTime ?? null,
     startDate: input.startDate ?? null,
@@ -181,7 +173,6 @@ function editableFieldsOf(task: Task): TaskEditableFields {
   return {
     title: task.title,
     statusId: task.statusId,
-    priority: task.priority,
     dueDate: task.dueDate,
     dueTime: task.dueTime,
     startDate: task.startDate,
@@ -205,12 +196,7 @@ export function applyTaskPatch(
   statuses: readonly StatusDef[],
   now: Timestamp,
 ): Task {
-  // 優先度を手で決めたら、仕分けが済んだものとして Inbox から外す
-  const effective =
-    patch.priority !== undefined && patch.priority !== null && patch.inbox === undefined
-      ? { ...patch, inbox: false }
-      : patch;
-  const fields = normalizeTaskFields(mergeDefined(editableFieldsOf(task), effective));
+  const fields = normalizeTaskFields(mergeDefined(editableFieldsOf(task), patch));
   const nextStatus = requireStatus(statuses, fields.statusId);
   const previousCategory = statuses.find((s) => s.id === task.statusId)?.category;
   return {

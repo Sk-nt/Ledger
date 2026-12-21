@@ -11,7 +11,7 @@ import {
 import { autoColorOf } from '../../domain/taskColor';
 import { eventTitle } from '../../domain/events';
 import { COLOR_TOKENS, type CalendarEvent, type ColorToken } from '../../domain/types';
-import { COLOR_STYLES } from '../../lib/colors';
+import { COLOR_STYLES, barProps } from '../../lib/colors';
 import { cx } from '../../lib/cx';
 import { openEvent } from '../../state/eventDialog';
 import { useMediaQuery } from '../../state/media';
@@ -21,6 +21,7 @@ import { reportActionError } from '../tasks/taskActions';
 import { eventClipboard } from './eventCopy';
 import { requestRemoveEvent } from './eventDelete';
 import { useEvents } from '../../state/liveData';
+import { blockKeyboardContextMenu, blockKeyboardContextMenuKey } from '../../lib/keyboardContextMenu';
 
 const CONTENT_CLASS = 'z-[60] min-w-48 rounded-lg bg-paper-raised p-1 shadow-xl ring-1 ring-line';
 const ITEM_CLASS =
@@ -130,9 +131,10 @@ function MenuItems({ event }: { event: CalendarEvent }) {
         <ContextMenu.SubTrigger className={ITEM_CLASS}>
           <span
             aria-hidden="true"
+            style={barProps(event.color ?? autoColor).style}
             className={cx(
               'size-4 shrink-0 rounded-full ring-1 ring-ink/20',
-              COLOR_STYLES[event.color ?? autoColor].bar,
+              barProps(event.color ?? autoColor).className,
             )}
           />
           <span className="flex-1">色</span>
@@ -159,7 +161,7 @@ function MenuItems({ event }: { event: CalendarEvent }) {
 
 /**
  * カレンダーの予定の右クリックメニュー（開く・複製・コピー・色・削除。2026-12-17）。
- * キーボードでは、予定を選んで Shift＋F10 かメニューキーで開く。タッチ操作の画面では使わない
+ * キーボードでは、予定を選んでもメニューは開かない（右クリックだけ。2026-12-21）。タッチ操作の画面では使わない
  */
 export function EventContextMenu({
   event,
@@ -177,7 +179,10 @@ export function EventContextMenu({
         // 日のマスの右クリックメニュー（貼り付け）は開かず、予定のメニューだけを開く
         onContextMenu={(e) => {
           e.stopPropagation();
+          // キーボード（Shift＋F10・メニューキー）では開かない（2026-12-21 の依頼）。右クリックだけで開く
+          blockKeyboardContextMenu(e);
         }}
+        onKeyDown={blockKeyboardContextMenuKey}
       >
         {children}
       </ContextMenu.Trigger>

@@ -287,7 +287,8 @@ test('リスト：仕事のリストを作って予定を入れ、チェック�
   await dialog(page).getByLabel('開始時刻').fill('14:00');
   await dialog(page).getByLabel('終了時刻').fill('15:00');
   await dialog(page).getByLabel('リスト', { exact: true }).selectOption({ label: '仕事' });
-  await expect(dialog(page).getByRole('radio', { name: '自動', exact: true })).toBeChecked();
+  // 色はタイトルの左の丸。はじめは自動
+  await expect(dialog(page).getByRole('button', { name: '色：自動' })).toBeVisible();
   await expectAccessible(page, '予定の小窓（リスト）');
   await dialog(page).getByRole('button', { name: '保存' }).click();
   await expect(dialog(page)).toBeHidden();

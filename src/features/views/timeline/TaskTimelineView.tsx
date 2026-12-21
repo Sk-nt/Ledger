@@ -58,7 +58,7 @@ import {
 } from '../../../domain/timeline';
 import { taskColor } from '../../../domain/taskColor';
 import type { DateOnly, Project, StatusDef, Task } from '../../../domain/types';
-import { COLOR_STYLES } from '../../../lib/colors';
+import { COLOR_STYLES, barProps } from '../../../lib/colors';
 import { cx } from '../../../lib/cx';
 import { parseDateOnly, toDateOnly } from '../../../lib/date';
 import { useNow } from '../../../state/clock';
@@ -68,6 +68,7 @@ import { saveTaskPatch } from '../../tasks/taskActions';
 import { TaskContextMenu } from '../../tasks/TaskContextMenu';
 import { TaskCalendarView } from '../calendar/TaskCalendarView';
 import { DayTimeline } from './DayTimeline';
+import { openTaskOnClick } from '../../tasks/taskClick';
 
 const RANGE_LABELS: Record<TimelineRange, string> = {
   day: '日',
@@ -137,7 +138,7 @@ const collisionDetection: CollisionDetection = (args) => {
 function barClass(task: Task, statuses: readonly StatusDef[]) {
   return cx(
     'flex h-6 min-w-0 items-center truncate rounded px-1.5 text-left text-xs font-medium',
-    COLOR_STYLES[taskColor(task)].bar,
+    barProps(taskColor(task)).className,
     isTaskDone(task, statuses) && 'line-through opacity-60',
   );
 }
@@ -226,7 +227,7 @@ function TaskBar({
   statuses: readonly StatusDef[];
   /** 操作の説明の id */
   hintId: string;
-  onOpen: (id: string) => void;
+  onOpen: (id: string, mode?: 'view' | 'edit') => void;
   onNudge: (task: Task, kind: DragKind, days: number) => void;
   onStepRow: (task: Task, step: number) => void;
 }) {
@@ -264,13 +265,14 @@ function TaskBar({
       >
         <div
           ref={setNodeRef}
+          style={barProps(taskColor(task)).style}
           data-task-opener={task.id}
           title={displayTitle(task)}
           {...attributes}
           {...listeners}
           aria-describedby={hintId}
-          onClick={() => {
-            onOpen(task.id);
+          onClick={(event) => {
+            openTaskOnClick(event, task.id, onOpen);
           }}
           className={cx(
             barClass(task, statuses),
@@ -298,7 +300,7 @@ function UndatedMenu({
 }: {
   row: Row;
   tasks: readonly Task[];
-  onOpen: (id: string) => void;
+  onOpen: (id: string, mode?: 'view' | 'edit') => void;
 }) {
   if (tasks.length === 0) return null;
   return (
@@ -321,8 +323,8 @@ function UndatedMenu({
                   <button
                     type="button"
                     data-task-opener={task.id}
-                    onClick={() => {
-                      onOpen(task.id);
+                    onClick={(event) => {
+                      openTaskOnClick(event, task.id, onOpen);
                     }}
                     className="block min-h-8 w-full truncate rounded px-2 text-left text-sm text-ink hover:bg-paper-sunken"
                   >
@@ -994,7 +996,10 @@ function ScrollTimeline({
         </div>
         <DragOverlay>
           {activeTask && (
-            <div className={cx(barClass(activeTask, statuses), 'shadow-lg ring-1 ring-ai/40')}>
+            <div
+              style={barProps(taskColor(activeTask)).style}
+              className={cx(barClass(activeTask, statuses), 'shadow-lg ring-1 ring-ai/40')}
+            >
               {displayTitle(activeTask)}
             </div>
           )}

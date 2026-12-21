@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { COLOR_TOKENS, HOLIDAY_SHIFTS, PRIORITIES, STATUS_CATEGORIES } from '../../domain/types';
+import { COLOR_TOKENS, HOLIDAY_SHIFTS, STATUS_CATEGORIES } from '../../domain/types';
 
 /**
  * バックアップ JSON の各データの形。domain/types.ts の型と同じ形にする。
@@ -13,6 +13,8 @@ const timestamp = z.string().refine((value) => !Number.isNaN(Date.parse(value)),
   error: '日時の形式が正しくありません',
 });
 const color = z.enum(COLOR_TOKENS);
+/** タスク・予定の帯の色：名前の色か、細かく決めた色（#rrggbb） */
+const colorValue = z.union([color, z.custom<`#${string}`>((v) => typeof v === 'string' && /^#[0-9a-f]{6}$/.test(v))]);
 const interval = z.number().int().min(1).max(99);
 const weekday = z.union([
   z.literal(0),
@@ -48,7 +50,6 @@ export const taskSchema = z.object({
   id,
   title: z.string(),
   statusId: id,
-  priority: z.enum(PRIORITIES).nullable(),
   dueDate: dateOnly.nullable(),
   dueTime: timeOfDay.nullable(),
   startDate: dateOnly.nullable(),
@@ -65,7 +66,7 @@ export const taskSchema = z.object({
   recurrence: recurrenceSchema.nullable(),
   recurrenceSourceId: id.nullable(),
   inbox: z.boolean(),
-  color: z.enum(COLOR_TOKENS).nullable(),
+  color: colorValue.nullable(),
   calendarListId: id.nullable().optional(),
 });
 
@@ -149,7 +150,7 @@ const eventSchema = z.object({
   startTime: timeOfDay,
   endDate: dateOnly,
   endTime: timeOfDay,
-  color: color.nullable(),
+  color: colorValue.nullable(),
   listId: id.nullable().optional(),
   location: z.string(),
   memo: z.string(),

@@ -7,7 +7,6 @@ import { isTaskDone } from './task';
 import {
   FILTER_OPERATORS,
   GROUP_FIELDS,
-  PRIORITIES,
   TASK_FIELDS,
   type ColorToken,
   type DateOnly,
@@ -46,7 +45,6 @@ export type FieldKind = 'text' | 'choice' | 'tags' | 'date';
 export const FIELD_KINDS: Record<TaskField, FieldKind> = {
   title: 'text',
   status: 'choice',
-  priority: 'choice',
   project: 'choice',
   tags: 'tags',
   dueDate: 'date',
@@ -100,8 +98,6 @@ function choiceOf(task: Task, field: TaskField): string | null {
   switch (field) {
     case 'status':
       return task.statusId;
-    case 'priority':
-      return task.priority;
     case 'project':
       return task.projectId;
     default:
@@ -205,16 +201,12 @@ export function filterTasks(
 
 // ---------------------------------------------------------------- 並び替え
 
-const PRIORITY_RANK: Record<string, number> = { high: 0, medium: 1, low: 2 };
-
 function sortKeyOf(task: Task, field: TaskField, ctx: QueryContext): string | number | null {
   switch (field) {
     case 'title':
       return task.title === '' ? null : task.title;
     case 'status':
       return ctx.statuses.find((s) => s.id === task.statusId)?.order ?? null;
-    case 'priority':
-      return task.priority === null ? null : (PRIORITY_RANK[task.priority] ?? null);
     case 'dueDate':
       // 日付だけの期日は、その日の終わりとして扱う
       return task.dueDate === null ? null : `${task.dueDate}T${task.dueTime ?? '24:00'}`;
@@ -274,13 +266,6 @@ export interface TaskGroup {
   tasks: Task[];
 }
 
-const PRIORITY_GROUP_LABELS = { high: '優先度：高', medium: '優先度：中', low: '優先度：低' };
-const PRIORITY_GROUP_COLORS: Record<string, ColorToken> = {
-  high: 'red',
-  medium: 'orange',
-  low: 'gray',
-};
-
 /** 期日のまとまり（週の始まりは日曜日） */
 export function dueBucketOf(task: Task, statuses: readonly StatusDef[], now: Date): string {
   if (task.dueDate === null) return 'none';
@@ -329,17 +314,6 @@ export function groupTasks(
       for (const status of sortByOrder(ctx.statuses)) {
         add(status.id, status.name, status.color, (t) => t.statusId === status.id);
       }
-      break;
-    case 'priority':
-      for (const priority of PRIORITIES) {
-        add(
-          priority,
-          PRIORITY_GROUP_LABELS[priority],
-          PRIORITY_GROUP_COLORS[priority] ?? null,
-          (t) => t.priority === priority,
-        );
-      }
-      add('none', '優先度なし', null, (t) => t.priority === null);
       break;
     case 'project':
       for (const project of sortByOrder(ctx.projects)) {

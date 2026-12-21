@@ -29,7 +29,6 @@ function task(id: string, overrides: Partial<Task> = {}): Task {
     id,
     title: id,
     statusId: 'todo',
-    priority: null,
     dueDate: null,
     dueTime: null,
     startDate: null,
@@ -54,7 +53,7 @@ function task(id: string, overrides: Partial<Task> = {}): Task {
 function sample(overrides: Partial<BackupData> = {}): BackupData {
   return {
     tasks: [
-      task('a', { dueDate: '2026-12-24', dueTime: '10:30', tagIds: ['t1'], priority: 'high' }),
+      task('a', { dueDate: '2026-12-24', dueTime: '10:30', tagIds: ['t1'] }),
       task('b', { parentId: 'a', deletedAt: T }),
     ],
     statuses,

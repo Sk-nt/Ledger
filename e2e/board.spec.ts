@@ -1,6 +1,6 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import { menu } from './menu';
-import { editTask, expectTaskShown } from './taskBoard';
+import { expectTaskShown } from './taskBoard';
 
 test.use({ viewport: { width: 1400, height: 900 } });
 
@@ -104,23 +104,6 @@ test('マウスで同じ列の中の順番を入れ替えられる', async ({ pa
   await expect(todo.getByRole('listitem')).toContainText(['カードC', 'カードA', 'カードB']);
 });
 
-test('キーボードでも別の列へ動かせる', async ({ page }) => {
-  await addTask(page, 'キーで動かす');
-
-  await card(page, 'キーで動かす').focus();
-  // dnd-kit は持ち上げた直後からキーを受け付けるまでに少し時間がかかる
-  await page.keyboard.press('Space');
-  await page.waitForTimeout(200);
-  await page.keyboard.press('ArrowRight');
-  await page.waitForTimeout(400);
-  await page.keyboard.press('Space');
-  await page.waitForTimeout(500);
-
-  await expect(
-    column(page, '進行中').getByRole('button', { name: 'キーで動かす', exact: true }),
-  ).toBeVisible();
-});
-
 test('カードのチェックボックスで完了になり、「完了」へ移る', async ({ page }) => {
   await addTask(page, '終わらせる');
   await page
@@ -141,17 +124,21 @@ test('カードのチェックボックスで完了になり、「完了」へ�
   await expect(page.getByRole('list', { name: '未着手', exact: true })).toHaveCount(0);
 });
 
-test('カードをダブルクリックすると詳細が開き、閉じるとカードにフォーカスが戻る', async ({
+test('カードを押すと見るだけの表示、ダブルクリックで編集が開き、閉じるとカードにフォーカスが戻る', async ({
   page,
 }) => {
   await addTask(page, '詳しく見る');
   const panel = page.getByRole('dialog');
-  // 1 回のクリックでは開かない
+  // 1 回押すと見るだけの表示
   await card(page, '詳しく見る').click();
-  await page.waitForTimeout(300);
-  await expect(panel).toBeHidden();
-  await card(page, '詳しく見る').dblclick();
   await expectTaskShown(page, '詳しく見る');
+  await page.keyboard.press('Escape');
+  await expect(panel).toBeHidden();
+  // ダブルクリックすると、はじめから編集
+  await card(page, '詳しく見る').dblclick();
+  await expect(panel.getByRole('textbox', { name: 'タイトル', exact: true })).toHaveValue(
+    '詳しく見る',
+  );
   await page.keyboard.press('Escape');
   await expect(panel).toBeHidden();
   await expect(card(page, '詳しく見る')).toBeFocused();
@@ -217,7 +204,6 @@ test('サブタスクは別のカードにならず、親のカードの中で�
 }) => {
   await addTask(page, '引っ越し');
   await card(page, '引っ越し').dblclick();
-  await editTask(page);
   const input = page.getByRole('dialog').getByRole('textbox', { name: 'サブタスクを追加' });
   await input.fill('見積もりを取る');
   await input.press('Enter');
@@ -248,7 +234,6 @@ test('ボードのサブタスクを右クリックすると、そのサブタ�
 }) => {
   await addTask(page, '大掃除');
   await card(page, '大掃除').dblclick();
-  await editTask(page);
   const input = page.getByRole('dialog').getByRole('textbox', { name: 'サブタスクを追加' });
   await input.fill('窓を拭く');
   await input.press('Enter');
@@ -280,17 +265,9 @@ test('カードを選んで F2 を押すと、タスクの名前を変えられ�
   await expect(card(page, '新しい名前')).toBeVisible();
 });
 
-test('カードを押すと選択の枠が付き、完了したタスクは下の一覧に出る', async ({ page }) => {
+test('完了したタスクは下の一覧に出る', async ({ page }) => {
   await addTask(page, '選ぶカード');
   await addTask(page, '終えるカード');
-
-  // マウスで 1 回押すと選ぶ（開かない）。別のカードを押すと、そちらに移る
-  await card(page, '選ぶカード').click();
-  await expect(card(page, '選ぶカード')).toHaveAttribute('aria-current', 'true');
-  await expect(page.getByRole('dialog')).toHaveCount(0);
-  await card(page, '終えるカード').click();
-  await expect(card(page, '終えるカード')).toHaveAttribute('aria-current', 'true');
-  await expect(card(page, '選ぶカード')).not.toHaveAttribute('aria-current', 'true');
 
   // 完了にすると、ボードから消えて下の「完了したタスク」に出る
   const done = page.getByRole('region', { name: /^完了したタスク/ });

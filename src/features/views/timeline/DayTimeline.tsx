@@ -5,10 +5,11 @@ import { taskSpan } from '../../../domain/calendar';
 import { isTaskDone } from '../../../domain/task';
 import { taskColor } from '../../../domain/taskColor';
 import type { DateOnly, StatusDef, Task } from '../../../domain/types';
-import { COLOR_STYLES } from '../../../lib/colors';
+import { barProps } from '../../../lib/colors';
 import { cx } from '../../../lib/cx';
 import { parseDateOnly, toDateOnly } from '../../../lib/date';
 import { TaskContextMenu } from '../../tasks/TaskContextMenu';
+import { openTaskOnClick } from '../../tasks/taskClick';
 
 /** 1 時間の高さ（px） */
 const HOUR_HEIGHT = 48;
@@ -100,7 +101,7 @@ export function DayTimeline({
   date: DateOnly;
   label: string;
   now: Date;
-  onOpen: (id: string) => void;
+  onOpen: (id: string, mode?: 'view' | 'edit') => void;
 }) {
   const onDay = tasks.filter((task) => {
     const span = taskSpan(task);
@@ -143,15 +144,15 @@ export function DayTimeline({
           {allDay.map((task) => (
             <li key={task.id} className="min-w-0 max-w-full">
               <TaskContextMenu task={task}>
-                <button
+                <button style={barProps(taskColor(task)).style}
                   type="button"
                   data-task-opener={task.id}
-                  onClick={() => {
-                    onOpen(task.id);
+                  onClick={(event) => {
+                    openTaskOnClick(event, task.id, onOpen);
                   }}
                   className={cx(
                     'flex h-6 max-w-full items-center truncate rounded px-2 text-xs font-medium',
-                    COLOR_STYLES[taskColor(task)].bar,
+                    barProps(taskColor(task)).className,
                     isTaskDone(task, statuses) && 'line-through opacity-60',
                   )}
                 >
@@ -208,17 +209,17 @@ export function DayTimeline({
                     className="absolute z-10"
                   >
                     <TaskContextMenu task={block.task}>
-                      <button
+                      <button style={barProps(taskColor(block.task)).style}
                         type="button"
                         data-task-opener={block.task.id}
                         // 名前は中身の文字から決める（見えている文字と食い違わないよう aria-label は付けない）
                         title={`${title} ${time}`}
-                        onClick={() => {
-                          onOpen(block.task.id);
+                        onClick={(event) => {
+                          openTaskOnClick(event, block.task.id, onOpen);
                         }}
                         className={cx(
                           'flex size-full min-w-0 flex-col items-start overflow-hidden rounded px-2 py-0.5 text-left text-xs',
-                          COLOR_STYLES[taskColor(block.task)].bar,
+                          barProps(taskColor(block.task)).className,
                           isTaskDone(block.task, statuses) && 'line-through opacity-60',
                         )}
                       >

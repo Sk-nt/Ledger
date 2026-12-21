@@ -44,8 +44,10 @@ test('カードをダブルクリックすると詳細が小窓で開き、URL �
   page,
 }) => {
   await addTask(page, '企画書を書く');
-  // 1 回のクリックでは開かない
+  // 1 回押すと見るだけの表示、ダブルクリックで編集
   await card(page, '企画書を書く').click();
+  await expectTaskShown(page, '企画書を書く');
+  await page.keyboard.press('Escape');
   await expect(panel(page)).toBeHidden();
   await openPanel(page, '企画書を書く');
   await expect(page).toHaveURL(/[?&]task=/);
@@ -67,14 +69,13 @@ test('カードをダブルクリックすると詳細が小窓で開き、URL �
   await expect(page).not.toHaveURL(/task=/);
 });
 
-test('詳細でタイトル・ステータス・優先度・期日を変えるとボードにも反映される', async ({ page }) => {
+test('詳細でタイトル・ステータス・期日を変えるとボードにも反映される', async ({ page }) => {
   await addTask(page, '旅行の準備');
   await openPanel(page, '旅行の準備');
   const p = panel(page);
 
   await p.getByRole('textbox', { name: 'タイトル', exact: true }).fill('旅行の荷造り');
   await p.getByLabel('ステータス', { exact: true }).selectOption({ label: '進行中' });
-  await p.getByLabel('優先度', { exact: true }).selectOption({ label: '中' });
   await p.getByLabel('期日', { exact: true }).fill('2030-03-01');
   await p.getByLabel('期日の時刻').fill('09:00');
 
@@ -84,7 +85,6 @@ test('詳細でタイトル・ステータス・優先度・期日を変える�
 
   const moved = column(page, '進行中').locator('[data-task-card]');
   await expect(moved).toContainText('旅行の荷造り');
-  await expect(moved).toContainText('優先度：中');
   await expect(moved).toContainText('09:00');
 
   await openPanel(page, '旅行の荷造り');
@@ -149,20 +149,39 @@ test('存在しないタスクの URL ではその旨を表示する', async ({ 
   await expect(panel(page).getByRole('heading', { name: 'タスクが見つかりません' })).toBeVisible();
 });
 
-test('帯の色は最初は自動で、詳細で選び直せる', async ({ page }) => {
+test('帯の色は最初は自動で、タイトルの左の丸から選び直せ、スライダーで細かく決められる', async ({
+  page,
+}) => {
   await addTask(page, '色のタスク');
   await openPanel(page, '色のタスク');
-  const colors = panel(page).getByRole('radiogroup', { name: '色' });
-  await expect(colors.getByRole('radio', { name: '自動' })).toBeChecked();
-  await colors.getByRole('radio', { name: 'ブルー' }).click();
-  await expect(colors.getByRole('radio', { name: 'ブルー' })).toBeChecked();
+  const trigger = panel(page).getByRole('button', { name: /^色：/ });
+  await expect(trigger).toHaveAccessibleName(/^色：自動（.+）$/);
+  await trigger.click();
+  const colors = page.getByRole('radiogroup', { name: '色' });
+  await expect(colors.getByRole('radio', { name: /^自動/ })).toBeChecked();
+  // 色の丸だけの一覧：自動・11 色・レインボー
+  await expect(colors.getByRole('radio')).toHaveCount(12);
+  await expectAccessible(page, '色の一覧');
+  await colors.getByTitle('ブルー').click();
+  await expect(trigger).toHaveAccessibleName('色：ブルー');
   await closeTask(page);
 
   await page.reload();
   await openPanel(page, '色のタスク');
-  await expect(
-    panel(page).getByRole('radiogroup', { name: '色' }).getByRole('radio', { name: 'ブルー' }),
-  ).toBeChecked();
+  await expect(panel(page).getByRole('button', { name: '色：ブルー' })).toBeVisible();
+
+  // レインボーを押すと、色相・彩度・輝度のスライダーで細かく決められる
+  await panel(page).getByRole('button', { name: '色：ブルー' }).click();
+  await page.getByRole('button', { name: '色を細かく決める' }).click();
+  await page.getByLabel('色相').fill('0');
+  await page.getByLabel('彩度').fill('100');
+  await page.getByLabel('輝度').fill('50');
+  await expect(trigger).toHaveAccessibleName('色：カスタム（#ff0000）');
+  await expectAccessible(page, '色のスライダー');
+  await page.keyboard.press('Escape');
+  await closeTask(page);
+  await openPanel(page, '色のタスク');
+  await expect(panel(page).getByRole('button', { name: '色：カスタム（#ff0000）' })).toBeVisible();
 });
 
 test('詳細は見るだけの表示で開き、入っている項目だけを出して、メモの URL は押せるリンクになる', async ({
@@ -170,17 +189,19 @@ test('詳細は見るだけの表示で開き、入っている項目だけを�
 }) => {
   await addTask(page, '申し込み');
   const p = await openTask(page, '申し込み');
-  await p.getByLabel('優先度', { exact: true }).selectOption({ label: '高' });
+  await p.getByLabel('ステータス', { exact: true }).selectOption({ label: '進行中' });
   await p
     .getByRole('textbox', { name: 'メモ（Markdown）' })
     .fill('受付は https://example.com/form から');
   await closeTask(page);
 
-  await card(page, '申し込み').dblclick();
+  await card(page, '申し込み').click();
   await expectTaskShown(page, '申し込み');
   const details = panel(page).getByRole('region', { name: 'タスクの内容' });
-  await expect(details).toContainText('優先度');
-  await expect(details).toContainText('高');
+  await expect(details).toContainText('ステータス');
+  await expect(details).toContainText('進行中');
+  // 優先度はなくした（2026-12-21）
+  await expect(details).not.toContainText('優先度');
   // 入れていない期日・タグは出さない。入力欄もない
   await expect(details).not.toContainText('期日');
   await expect(details).not.toContainText('タグ');

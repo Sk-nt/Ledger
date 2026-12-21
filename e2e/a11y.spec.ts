@@ -42,7 +42,6 @@ async function seed(page: Page) {
   await addTask(page, '請求書を送る');
   await addTask(page, '古いタスク');
   const panel = await openTask(page, '資料を作る');
-  await panel.getByLabel('優先度', { exact: true }).selectOption({ label: '高' });
   await panel.getByLabel('期日', { exact: true }).fill('2020-01-01');
   await panel.getByRole('textbox', { name: 'タグを追加' }).fill('仕事');
   await page.keyboard.press('Enter');

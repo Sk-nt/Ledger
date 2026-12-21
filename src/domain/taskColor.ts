@@ -1,12 +1,13 @@
-import type { ColorToken, Task } from './types';
+import type { ColorToken, ColorValue, Task } from './types';
 
-/** 自動で割り当てる帯の色（グレー・ブラウンは使わない） */
+/** 自動で割り当てる帯の色（グレー・ブラウン・ブラックは使わない） */
 export const AUTO_TASK_COLORS: readonly ColorToken[] = [
   'blue',
   'green',
   'purple',
   'pink',
   'orange',
+  'cyan',
   'yellow',
   'red',
 ];
@@ -15,7 +16,7 @@ export const AUTO_TASK_COLORS: readonly ColorToken[] = [
  * タスクの帯の色。利用者が選んでいればその色、選んでいなければ（null）タスクごとに決まった色。
  * 自動の色は ID から決めるので、タスクごとにばらばらで、表示のたびに変わらない
  */
-export function taskColor(task: Pick<Task, 'id' | 'color'>): ColorToken {
+export function taskColor(task: Pick<Task, 'id' | 'color'>): ColorValue {
   return task.color ?? autoColorOf(task.id);
 }
 

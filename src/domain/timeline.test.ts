@@ -7,7 +7,6 @@ function task(overrides: Partial<Task>): Task {
     id: 't',
     title: 't',
     statusId: 'todo',
-    priority: null,
     dueDate: null,
     dueTime: null,
     startDate: null,

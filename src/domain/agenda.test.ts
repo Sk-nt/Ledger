@@ -21,7 +21,6 @@ function task(id: string, overrides: Partial<Task> = {}): Task {
     id,
     title: id,
     statusId: 'todo',
-    priority: null,
     dueDate: null,
     dueTime: null,
     startDate: null,

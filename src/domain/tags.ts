@@ -15,7 +15,7 @@ export function filterTagsByName(tags: readonly Tag[], query: string): Tag[] {
 
 /** 新しいタグの色：まだ使われていない色（グレー以外）を順に選び、使い切ったら順番に回す */
 export function nextTagColor(tags: readonly Tag[]): ColorToken {
-  const candidates = COLOR_TOKENS.filter((color) => color !== 'gray');
+  const candidates = COLOR_TOKENS.filter((color) => color !== 'gray' && color !== 'black');
   const used = new Set(tags.map((tag) => tag.color));
   return (
     candidates.find((color) => !used.has(color)) ??

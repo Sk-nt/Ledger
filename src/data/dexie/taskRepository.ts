@@ -49,7 +49,6 @@ export function createTaskRepository(db: KinariDB, deps: RepositoryDeps): TaskRe
     const following = buildTask(
       {
         title: done.title,
-        priority: done.priority,
         dueDate,
         dueTime: done.dueTime,
         startDate: shiftStartDate(done.startDate, done.dueDate, dueDate),

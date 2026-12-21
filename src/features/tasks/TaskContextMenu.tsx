@@ -21,6 +21,7 @@ import { useMediaQuery } from '../../state/media';
 import { useRepositories } from '../../state/repositoriesContext';
 import { useTaskPanel } from '../../state/taskPanel';
 import { deleteTaskWithUndo, postponeTask, saveTaskPatch, setTaskDone } from './taskActions';
+import { blockKeyboardContextMenu, blockKeyboardContextMenuKey } from '../../lib/keyboardContextMenu';
 
 const itemClass =
   'flex min-h-8 cursor-pointer items-center gap-2 rounded px-2 text-sm text-ink outline-none select-none data-[disabled]:cursor-default data-[disabled]:opacity-40 data-[highlighted]:bg-paper-sunken';
@@ -151,7 +152,7 @@ function MenuItems({ task }: { task: Task }) {
 
 /**
  * タスクの右クリックメニュー（詳細・完了・期日・削除）。
- * キーボードでは、タスクを選んで Shift＋F10 かメニューキーで開く。
+ * キーボードでは、タスクを選んでもメニューは開かない（右クリックだけ。2026-12-21）。
  * タッチ操作の画面では、長押しがドラッグと重なるので使わない
  */
 export function TaskContextMenu({ task, children }: { task: Task; children: ReactElement }) {
@@ -165,7 +166,10 @@ export function TaskContextMenu({ task, children }: { task: Task; children: Reac
         // カレンダーの日のマスの右クリックメニューは開かず、タスクのメニューだけを開く
         onContextMenu={(e) => {
           e.stopPropagation();
+          // キーボード（Shift＋F10・メニューキー）では開かない（2026-12-21 の依頼）。右クリックだけで開く
+          blockKeyboardContextMenu(e);
         }}
+        onKeyDown={blockKeyboardContextMenuKey}
       >
         {children}
       </ContextMenu.Trigger>

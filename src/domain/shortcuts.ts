@@ -29,7 +29,8 @@ export const MOUSE_LABELS: Record<string, string> = {
 
 /**
  * 一覧の中身（2026-12-17 に全体を見直し：実際に動く操作と照らし合わせ、抜けていたタイムライン・
- * ノートの本文・コマンドパレットの先頭／末尾・マウスの操作を足した）
+ * ノートの本文・コマンドパレットの先頭／末尾・マウスの操作を足した）。
+ * 2026-12-21：右クリックのメニューのキー・コマンドパレット・完了の Space・カードを持ち上げる操作を外した
  */
 export const SHORTCUT_GROUPS: ShortcutGroup[] = [
   {
@@ -41,40 +42,16 @@ export const SHORTCUT_GROUPS: ShortcutGroup[] = [
       { keys: [[MOD_KEY, ',']], description: '設定を開く' },
       { keys: [['Esc']], description: 'ダイアログ・パネル・メニューを閉じる' },
       { keys: [['Tab'], ['Shift', 'Tab']], description: '次／前の操作できる部品へ移る' },
-      { keys: [['Shift', 'F10']], description: '右クリックのメニューを開く（タスク・予定の上で）' },
-    ],
-  },
-  {
-    title: 'コマンドパレット',
-    entries: [
-      { keys: [['↑'], ['↓']], description: '候補を選ぶ' },
-      {
-        keys: [
-          ['Ctrl', 'Home'],
-          ['Ctrl', 'End'],
-        ],
-        description: '最初／最後の候補へ移る',
-      },
-      { keys: [['Enter']], description: '選んだ候補を実行する' },
     ],
   },
   {
     title: 'タスク',
     entries: [
-      { keys: [['Enter']], description: 'タスクの詳細を開く／入力を確定する' },
-      { keys: [['Space']], description: '完了のチェックを切り替える' },
+      { keys: [[MOUSE_CLICK]], description: 'タスクの詳細を見る（ボード・カレンダー・タイムライン）' },
+      { keys: [[MOUSE_DOUBLE_CLICK]], description: 'タスクを編集で開く（ボード・カレンダー・タイムライン）' },
       { keys: [['F2']], description: '選んだタスクの名前を変える' },
       { keys: [[MOD_KEY, 'Enter']], description: 'タスクの詳細を保存して閉じる' },
       { keys: [['Esc']], description: 'タスクの詳細の変更を取り消して閉じる' },
-    ],
-  },
-  {
-    title: 'タスクのボード・カレンダー',
-    entries: [
-      { keys: [['Space']], description: 'カードを持ち上げる／置く' },
-      { keys: [['←'], ['→'], ['↑'], ['↓']], description: '持ち上げたカードを動かす' },
-      { keys: [['Esc']], description: '動かすのを取り消す' },
-      { keys: [[MOUSE_DRAG]], description: 'カードを別の列・日へ動かす' },
     ],
   },
   {
@@ -142,8 +119,7 @@ export const SHORTCUT_GROUPS: ShortcutGroup[] = [
   {
     title: 'ノートのページ（右のパネル）',
     entries: [
-      { keys: [[MOUSE_CLICK]], description: 'ページを選ぶ' },
-      { keys: [[MOUSE_DOUBLE_CLICK]], description: 'ページを開く' },
+      { keys: [[MOUSE_CLICK]], description: 'ページを開く' },
       { keys: [[MOD_KEY, MOUSE_CLICK]], description: 'ページを 1 件ずつ選ぶ・外す' },
       { keys: [['Shift', MOUSE_CLICK]], description: '前に選んだページからの範囲を選ぶ' },
       { keys: [[MOD_KEY, 'A']], description: 'すべてのページを選ぶ' },

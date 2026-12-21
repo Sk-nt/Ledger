@@ -15,7 +15,7 @@ import { useCalendarSettings } from '../../state/liveData';
 import { eventColor } from '../../domain/calendarLists';
 import { taskColor } from '../../domain/taskColor';
 import type { CalendarEvent, DateOnly, Task } from '../../domain/types';
-import { COLOR_STYLES } from '../../lib/colors';
+import { barProps } from '../../lib/colors';
 import { cx } from '../../lib/cx';
 import { parseDateOnly } from '../../lib/date';
 import { openEvent, openNewEvent } from '../../state/eventDialog';
@@ -28,6 +28,7 @@ import { showUndoToast } from '../../state/toastStore';
 import { copyInput, isRepeating } from './eventCopy';
 import { dayAtPointer, useEventDrop, wantsCopy } from './useEventDrop';
 import { EventContextMenu } from './EventContextMenu';
+import { openTaskOnClick } from '../tasks/taskClick';
 
 /** 1 時間の高さ（px） */
 const HOUR_PX = 48;
@@ -80,7 +81,7 @@ export function TimeGrid({
   now: Date;
   events: readonly CalendarEvent[];
   tasks: readonly Task[];
-  onOpenTask: (id: string) => void;
+  onOpenTask: (id: string, mode?: 'view' | 'edit') => void;
   onShowDay: (date: DateOnly) => void;
 }) {
   const repositories = useRepositories();
@@ -432,7 +433,7 @@ export function TimeGrid({
                         style={place(`e:${ev.id}`, start, end)}
                       >
                         <EventContextMenu event={ev}>
-                          <button
+                          <button style={barProps(eventColor(ev)).style}
                             type="button"
                             aria-label={`${eventTitle(ev)}、${timeRange(start, end)}`}
                             onPointerDown={(e) => {
@@ -443,7 +444,7 @@ export function TimeGrid({
                             }}
                             className={cx(
                               'flex size-full flex-col overflow-hidden rounded-md px-1.5 py-0.5 text-left text-xs shadow-sm',
-                              COLOR_STYLES[eventColor(ev)].bar,
+                              barProps(eventColor(ev)).className,
                             )}
                           >
                             <span className="truncate font-medium">{eventTitle(ev)}</span>
@@ -474,16 +475,16 @@ export function TimeGrid({
                           onPointerDown={(e) => {
                             e.stopPropagation();
                           }}
-                          onClick={() => {
-                            onOpenTask(task.id);
+                          onClick={(event) => {
+                            openTaskOnClick(event, task.id, onOpenTask);
                           }}
                           className="flex size-full items-start gap-1 overflow-hidden rounded-md bg-paper-raised px-1.5 py-0.5 text-left text-xs text-ink shadow-sm ring-1 ring-line"
                         >
-                          <span
+                          <span style={barProps(taskColor(task)).style}
                             aria-hidden="true"
                             className={cx(
                               'mt-0.5 h-3 w-1 shrink-0 rounded-full ring-1 ring-ink/20',
-                              COLOR_STYLES[taskColor(task)].bar,
+                              barProps(taskColor(task)).className,
                             )}
                           />
                           <span className="truncate">{task.title}</span>

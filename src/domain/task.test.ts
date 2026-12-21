@@ -53,7 +53,6 @@ describe('buildTask', () => {
       id: 'task-1',
       title: '牛乳を買う',
       statusId: 'todo',
-      priority: null,
       dueDate: null,
       dueTime: null,
       startDate: null,
@@ -115,19 +114,17 @@ describe('buildTask', () => {
 
 describe('applyTaskPatch', () => {
   it('指定した項目だけを変え、updatedAt を更新する', () => {
-    const task = newTask({ priority: 'high', body: 'メモ' });
+    const task = newTask({ body: 'メモ' });
     const next = patch(task, { title: 'パンを買う' });
     expect(next.title).toBe('パンを買う');
-    expect(next.priority).toBe('high');
     expect(next.body).toBe('メモ');
     expect(next.createdAt).toBe(T1);
     expect(next.updatedAt).toBe(T2);
   });
 
   it('null を指定すると値を消す', () => {
-    const task = newTask({ priority: 'high', dueDate: '2026-12-24', dueTime: '18:30' });
-    const next = patch(task, { priority: null, dueDate: null });
-    expect(next.priority).toBeNull();
+    const task = newTask({ dueDate: '2026-12-24', dueTime: '18:30' });
+    const next = patch(task, { dueDate: null });
     expect(next.dueDate).toBeNull();
     expect(next.dueTime).toBeNull();
   });

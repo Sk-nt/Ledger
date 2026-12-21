@@ -24,7 +24,7 @@ function SpanBar({
   onOpenTask,
 }: {
   span: SpanLayout<CalendarItem>;
-  onOpenTask: (id: string) => void;
+  onOpenTask: (id: string, mode?: 'view' | 'edit') => void;
 }) {
   const days = span.endColumn - span.startColumn + 1;
   const edges = cx(
@@ -74,7 +74,7 @@ export function MonthGrid({
   today: DateOnly;
   events: readonly CalendarEvent[];
   tasks: readonly Task[];
-  onOpenTask: (id: string) => void;
+  onOpenTask: (id: string, mode?: 'view' | 'edit') => void;
   /** ホイールで前（-1）・次（1）の月へ移る（2026-12-18 の依頼） */
   onWheelMonth?: (delta: -1 | 1) => void;
 }) {

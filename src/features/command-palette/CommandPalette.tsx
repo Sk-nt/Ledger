@@ -286,12 +286,6 @@ function PaletteBody({ onRun }: { onRun: (run: () => void) => void }) {
     } else if (event.key === 'ArrowUp') {
       event.preventDefault();
       setActive((activeIndex - 1 + items.length) % items.length);
-    } else if (event.key === 'Home' && event.ctrlKey) {
-      event.preventDefault();
-      setActive(0);
-    } else if (event.key === 'End' && event.ctrlKey) {
-      event.preventDefault();
-      setActive(items.length - 1);
     } else if (event.key === 'Enter' && activeItem) {
       event.preventDefault();
       onRun(activeItem.run);
