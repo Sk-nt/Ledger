@@ -141,9 +141,7 @@ function normalizeTaskFields(fields: TaskEditableFields): TaskEditableFields {
         : validateRecurrence(fields.recurrence),
     // 日付のルールも期日から次回を決めるので、期日がなければ外す（ふつうの繰り返しより優先）
     dateRule:
-      fields.dueDate === null || fields.dateRule == null
-        ? null
-        : validateDateRule(fields.dateRule),
+      fields.dueDate === null || fields.dateRule == null ? null : validateDateRule(fields.dateRule),
   };
 }
 

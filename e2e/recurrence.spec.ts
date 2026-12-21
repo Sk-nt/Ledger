@@ -73,7 +73,9 @@ test('毎週の繰り返しを完了にすると、次回分ができ、取り�
   await expect(list(page).getByText(/繰り返し：毎週/)).toHaveCount(1);
 });
 
-test('タスクでも日付のルール（関数の式）で繰り返せ、完了にすると次回分ができる', async ({ page }) => {
+test('タスクでも日付のルール（関数の式）で繰り返せ、完了にすると次回分ができる', async ({
+  page,
+}) => {
   await addTask(page, '月次の締め');
   await openTask(page, '月次の締め');
   await panel(page).getByLabel('期日', { exact: true }).fill(dateOnly(new Date()));
