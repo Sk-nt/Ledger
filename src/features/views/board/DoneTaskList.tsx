@@ -123,17 +123,17 @@ export function DoneTaskList() {
             </button>
           </h2>
           <span className="flex items-center gap-1">
-          {/* 完了したタスクをすべて削除（2026-12-21 の依頼。確かめてからゴミ箱へ） */}
-          <DeleteDoneTasksButton compact />
-          {/* 「完了」の画面へ。見た目は矢印のボタン（読み上げでは行き先を言う） */}
-          <Link
-            to="/done"
-            aria-label="「完了」の画面で見る"
-            title="「完了」の画面で見る"
-            className="inline-flex size-7 items-center justify-center rounded-md text-ink-muted hover:bg-paper-sunken hover:text-ink"
-          >
-            <ArrowRight aria-hidden="true" className="size-4" />
-          </Link>
+            {/* 完了したタスクをすべて削除（2026-12-21 の依頼。確かめてからゴミ箱へ） */}
+            <DeleteDoneTasksButton compact />
+            {/* 「完了」の画面へ。見た目は矢印のボタン（読み上げでは行き先を言う） */}
+            <Link
+              to="/done"
+              aria-label="「完了」の画面で見る"
+              title="「完了」の画面で見る"
+              className="inline-flex size-7 items-center justify-center rounded-md text-ink-muted hover:bg-paper-sunken hover:text-ink"
+            >
+              <ArrowRight aria-hidden="true" className="size-4" />
+            </Link>
           </span>
         </div>
         <div id={listId} hidden={!open} className="flex min-h-0 flex-1 flex-col">
