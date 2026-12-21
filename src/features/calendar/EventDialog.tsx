@@ -64,7 +64,6 @@ function ruleKindOf(repeat: RepeatValue): RuleKind | null {
   return RULE_KINDS.find((kind) => `rule:${kind}` === repeat) ?? null;
 }
 
-
 interface FormValues extends EventDraft {
   title: string;
   /** null は自動（予定ごとに決まった色） */
@@ -444,25 +443,25 @@ function EventForm({
             {/* カレンダーは「日付を追加」を押したときだけ出す（2026-12-18 の依頼） */}
             {/* 左に「ほかの日にも作成」、右に「日付を追加」（2026-12-21 の依頼。サブタスクと同じ並び） */}
             <div className="flex items-center justify-between gap-2">
-            <span id={`${ids}-extra`} className="text-sm text-ink">
-              ほかの日にも作成
-            </span>
-            <Button
-              variant="ghost"
-              aria-expanded={pickerOpen}
-              aria-controls={`${ids}-picker`}
-              onClick={() => {
-                setPickerOpen((open) => !open);
-              }}
-              className="px-2"
-            >
-              {pickerOpen ? (
-                <CaretDown aria-hidden="true" className="size-4 rotate-180" />
-              ) : (
-                <Plus aria-hidden="true" className="size-4" />
-              )}
-              {pickerOpen ? 'カレンダーを閉じる' : '日付を追加'}
-            </Button>
+              <span id={`${ids}-extra`} className="text-sm text-ink">
+                ほかの日にも作成
+              </span>
+              <Button
+                variant="ghost"
+                aria-expanded={pickerOpen}
+                aria-controls={`${ids}-picker`}
+                onClick={() => {
+                  setPickerOpen((open) => !open);
+                }}
+                className="px-2"
+              >
+                {pickerOpen ? (
+                  <CaretDown aria-hidden="true" className="size-4 rotate-180" />
+                ) : (
+                  <Plus aria-hidden="true" className="size-4" />
+                )}
+                {pickerOpen ? 'カレンダーを閉じる' : '日付を追加'}
+              </Button>
             </div>
             {pickerOpen && (
               <div id={`${ids}-picker`}>

@@ -59,12 +59,7 @@ function DraftSubtasks({
         <h3 id={headingId} className="text-sm text-ink">
           サブタスク
         </h3>
-        <SubtaskAddInput
-          value={draft}
-          onChange={setDraft}
-          onKeyDown={handleKeyDown}
-          onBlur={add}
-        />
+        <SubtaskAddInput value={draft} onChange={setDraft} onKeyDown={handleKeyDown} onBlur={add} />
       </div>
       {titles.length > 0 && (
         <ul aria-labelledby={headingId} className="divide-y divide-line/60 border-y border-line/60">
