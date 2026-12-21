@@ -194,7 +194,7 @@ describe('設定の「日付の式」に載せる例', () => {
 });
 
 describe('nextDateRuleDate（タスクの次回の期日。2026-12-21）', () => {
-  const rule = { kind: 'monthDays', days: [5, 15, 25], shift: 'none' } as const;
+  const rule: DateRule = { kind: 'monthDays', days: [5, 15, 25], shift: 'none' };
 
   it('元の期日の次の、ルールに合う日', () => {
     expect(nextDateRuleDate(rule, '2026-12-05', '2026-12-01', DEFAULT_CALENDAR_SETTINGS)).toBe(
