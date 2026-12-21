@@ -389,11 +389,8 @@ export function TaskTimelineView({
   // プロジェクトでも、月はすべてのタスクと同じ横スクロールのタイムライン（前は月間カレンダー。2026-12-21 の依頼で変更）
   const scrolling = range !== 'day';
   const anchorDate = parseDateOnly(anchor);
-  const title = scrolling
-    ? scrollTitle
-    : range === 'day'
-      ? format(anchorDate, 'yyyy年M月d日(E)', { locale: ja })
-      : format(anchorDate, 'yyyy年M月', { locale: ja });
+  // 横スクロールでなければ「日」だけ
+  const title = scrolling ? scrollTitle : format(anchorDate, 'yyyy年M月d日(E)', { locale: ja });
   const unit = range === 'day' ? '日' : range === 'twoWeeks' ? '2週' : '月';
 
   function step(direction: number) {
