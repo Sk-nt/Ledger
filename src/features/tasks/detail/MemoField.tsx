@@ -5,7 +5,13 @@ import { FORM_CARD_TEXTAREA_CLASS, FormCard } from '../../../components/ui/FormC
  * （2026-12-21 の依頼）。はじめは 1 行で、中身に合わせて高さが伸びる。
  * Markdown の見た目は、見るだけの表示で確かめる
  */
-export function MemoField({ value, onChange }: { value: string; onChange: (value: string) => void }) {
+export function MemoField({
+  value,
+  onChange,
+}: {
+  value: string;
+  onChange: (value: string) => void;
+}) {
   return (
     <FormCard>
       <textarea
