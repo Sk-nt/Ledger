@@ -505,19 +505,18 @@ function EventForm({
                   }}
                 />
               )}
-              {values.repeat !== '' && (
-                <label className="flex items-center gap-2 text-sm text-ink-muted">
-                  <span className="shrink-0">終わりの日</span>
-                  <DatePickerInput
-                    label="繰り返しの終わりの日"
-                    value={values.until}
-                    min={values.startDate}
-                    onChange={(until) => {
-                      set({ until });
-                    }}
-                  />
-                </label>
-              )}
+              {/* 外側で繰り返しがあることは確かめてある */}
+              <label className="flex items-center gap-2 text-sm text-ink-muted">
+                <span className="shrink-0">終わりの日</span>
+                <DatePickerInput
+                  label="繰り返しの終わりの日"
+                  value={values.until}
+                  min={values.startDate}
+                  onChange={(until) => {
+                    set({ until });
+                  }}
+                />
+              </label>
             </div>
           )}
           {/* リマインド（2026-12-21 の依頼）。開始の何分前か。いくつでも選べる */}
