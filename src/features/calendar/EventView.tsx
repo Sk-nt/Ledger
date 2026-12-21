@@ -46,7 +46,7 @@ export function EventView({
             {event.recurrenceUntil !== null && `（${dateLabel(event.recurrenceUntil)}まで）`}
           </DetailRow>
         )}
-        {list && <DetailRow label="リスト">{list.name}</DetailRow>}
+        {list && <DetailRow label="カレンダーリスト">{list.name}</DetailRow>}
         {event.location.trim() !== '' && (
           <DetailRow label="場所">
             <LinkifiedText text={event.location} />

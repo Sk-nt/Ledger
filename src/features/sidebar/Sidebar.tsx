@@ -295,8 +295,9 @@ function CalendarLinks({ onNavigate }: SidebarProps) {
           title="予定を作成"
           onClick={() => {
             onNavigate?.();
+            // 新しい予定ははじめ終日（2026-12-21 の依頼）
             openNewEvent({
-              allDay: false,
+              allDay: true,
               startDate: today,
               startTime: '09:00',
               endDate: today,

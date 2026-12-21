@@ -30,7 +30,7 @@ export function CalendarListDialog({
           className="fixed top-[15vh] left-1/2 z-50 w-[calc(100%-2rem)] max-w-sm -translate-x-1/2 rounded-xl bg-paper p-5 shadow-2xl ring-1 ring-line focus:outline-none sm:p-6"
         >
           <Dialog.Title className="mb-3 text-base font-medium text-ink">
-            {list === null ? 'リストを作成' : 'リストを編集'}
+            {list === null ? 'カレンダーリストを作成' : 'カレンダーリストを編集'}
           </Dialog.Title>
           {open && (
             <ListForm
@@ -91,7 +91,7 @@ function ListForm({
   return (
     <form onSubmit={handleSubmit} className="space-y-4">
       <label className="block">
-        <span className="mb-2 block text-sm text-ink">リスト名</span>
+        <span className="mb-2 block text-sm text-ink">カレンダーリスト名</span>
         <input
           value={name}
           autoFocus
@@ -150,7 +150,7 @@ function ListForm({
               void run(() => repositories.calendarLists.remove(list.id));
             }}
           >
-            {confirmDelete ? '削除する（予定はメインへ）' : 'リストを削除'}
+            {confirmDelete ? '削除する（予定はメインへ）' : 'カレンダーリストを削除'}
           </Button>
         )}
         <Dialog.Close asChild>

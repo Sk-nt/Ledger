@@ -11,6 +11,7 @@ import { PostponeButton } from '../PostponeButton';
 import { saveTaskPatch } from '../taskActions';
 import { RecurrenceField } from './RecurrenceField';
 import { TagField } from './TagField';
+import { DatePickerInput } from '../../../components/DatePickerInput';
 
 interface TaskPropertiesProps {
   task: Task;
@@ -71,14 +72,13 @@ function DateTimeInputs({
   return (
     <PropertyRow label={label} htmlFor={dateId}>
       <div className="flex flex-wrap items-center gap-1">
-        <input
+        {/* カレンダーから選ぶだけ。空は「----/--/--」（2026-12-21 の依頼） */}
+        <DatePickerInput
           id={dateId}
-          type="date"
           value={date ?? ''}
-          onChange={(event) => {
-            onDateChange(event.target.value === '' ? null : event.target.value);
+          onChange={(value) => {
+            onDateChange(value === '' ? null : value);
           }}
-          className={controlClass}
         />
         <input
           type="time"
@@ -184,7 +184,7 @@ export function TaskProperties({
 
         <RecurrenceField task={task} onSave={save} />
 
-        <PropertyRow label="リスト" htmlFor={listId}>
+        <PropertyRow label="カレンダーリスト" htmlFor={listId}>
           <select
             id={listId}
             value={knownListId(taskListId(task), lists)}

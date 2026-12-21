@@ -37,6 +37,7 @@ import {
   EDIT_DIALOG_NAME_INPUT_CLASS,
   EDIT_DIALOG_TITLE_CLASS,
 } from '../../components/ui/dialogClasses';
+import { DatePickerInput, DATE_PICKER_CLASS } from '../../components/DatePickerInput';
 
 const PRESETS: RecurrencePreset[] = [
   'daily',
@@ -348,22 +349,20 @@ function EventForm({
           終日
         </label>
 
-        <div className="grid grid-cols-[auto_1fr_auto] items-center gap-x-2 gap-y-2">
+        {/* 日付はカレンダーから選ぶだけ。幅・見た目はタスクの期日と同じ（2026-12-21 の依頼） */}
+        <div className="grid grid-cols-[auto_auto_1fr] items-center gap-x-2 gap-y-2">
           <span className={labelClass}>開始</span>
-          <input
-            type="date"
-            aria-label="開始日"
+          <DatePickerInput
+            label="開始日"
             required
             value={values.startDate}
-            onChange={(event) => {
-              const startDate = event.target.value;
+            onChange={(startDate) => {
               // 終了日は、開始日との間隔を保つのではなく、開始日より前にならないようにだけする
               set({
                 startDate,
                 endDate: values.endDate < startDate ? startDate : values.endDate,
               });
             }}
-            className={fieldClass}
           />
           {values.allDay ? (
             <span />
@@ -376,19 +375,18 @@ function EventForm({
               onChange={(event) => {
                 set({ startTime: event.target.value });
               }}
-              className={cx(fieldClass, 'w-32')}
+              className={cx(DATE_PICKER_CLASS, 'w-28 justify-self-start')}
             />
           )}
           <span className={labelClass}>終了</span>
-          <input
-            type="date"
-            aria-label="終了日"
+          <DatePickerInput
+            label="終了日"
             required
+            min={values.startDate}
             value={values.endDate}
-            onChange={(event) => {
-              set({ endDate: event.target.value });
+            onChange={(endDate) => {
+              set({ endDate });
             }}
-            className={fieldClass}
           />
           {values.allDay ? (
             <span />
@@ -401,7 +399,7 @@ function EventForm({
               onChange={(event) => {
                 set({ endTime: event.target.value });
               }}
-              className={cx(fieldClass, 'w-32')}
+              className={cx(DATE_PICKER_CLASS, 'w-28 justify-self-start')}
             />
           )}
         </div>
@@ -498,15 +496,13 @@ function EventForm({
           {values.repeat !== '' && (
             <label className="flex items-center gap-2 text-sm text-ink-muted">
               <span className="shrink-0">終わりの日</span>
-              <input
-                type="date"
-                aria-label="繰り返しの終わりの日"
+              <DatePickerInput
+                label="繰り返しの終わりの日"
                 value={values.until}
                 min={values.startDate}
-                onChange={(event) => {
-                  set({ until: event.target.value });
+                onChange={(until) => {
+                  set({ until });
                 }}
-                className={fieldClass}
               />
             </label>
           )}
@@ -514,7 +510,7 @@ function EventForm({
 
         <div className="space-y-1.5">
           <label htmlFor={`${ids}-list`} className={labelClass}>
-            リスト
+            カレンダーリスト
           </label>
           <select
             id={`${ids}-list`}

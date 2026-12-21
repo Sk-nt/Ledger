@@ -59,6 +59,9 @@ test('予定を作って週・月で見て、変えて、消して元に戻せ�
   await page.getByRole('main').getByRole('button', { name: '予定を作成' }).click();
   await dialog(page).getByRole('textbox', { name: 'タイトル' }).fill('定例');
   await dialog(page).getByLabel('開始日').fill(iso(0));
+  // 新しい予定ははじめ終日（2026-12-21）。時刻を入れるときは外す
+  await expect(dialog(page).getByRole('checkbox', { name: '終日' })).toBeChecked();
+  await dialog(page).getByRole('checkbox', { name: '終日' }).uncheck();
   await dialog(page).getByLabel('開始時刻').fill('10:00');
   await dialog(page).getByLabel('終了時刻').fill('11:30');
   await dialog(page).getByLabel('繰り返し').selectOption({ index: 3 });
@@ -159,6 +162,8 @@ test('日付のルール：5 のつく日を選べ、式の誤りはその場で
   await openCalendar(page);
   await page.getByRole('main').getByRole('button', { name: '予定を作成' }).click();
   await dialog(page).getByRole('textbox', { name: 'タイトル' }).fill('集金');
+  // 前と同じ時刻のある予定にする（新しい予定ははじめ終日。2026-12-21）
+  await dialog(page).getByRole('checkbox', { name: '終日' }).uncheck();
   await dialog(page).getByLabel('繰り返し', { exact: true }).selectOption('rule:monthDays');
   await dialog(page).getByRole('button', { name: '5 のつく日' }).click();
   await expect(dialog(page).getByRole('button', { name: '15', exact: true })).toHaveAttribute(
@@ -214,6 +219,8 @@ test('月の表示で、祝日（休み）の名前は何日かにまたがる�
   await openCalendar(page);
   await page.getByRole('main').getByRole('button', { name: '予定を作成' }).click();
   await dialog(page).getByRole('textbox', { name: 'タイトル' }).fill('研修');
+  // 前と同じ時刻のある予定にする（新しい予定ははじめ終日。2026-12-21）
+  await dialog(page).getByRole('checkbox', { name: '終日' }).uncheck();
   await dialog(page).getByLabel('開始日').fill(iso(0));
   await dialog(page).getByLabel('終了日').fill(iso(2));
   await dialog(page).getByRole('button', { name: '保存' }).click();
@@ -238,6 +245,8 @@ test('1 日だけの予定は、ほかの日の帯の下ではなく、空いた
   const create = async (title: string, from: number, to: number) => {
     await page.getByRole('main').getByRole('button', { name: '予定を作成' }).click();
     await dialog(page).getByRole('textbox', { name: 'タイトル' }).fill(title);
+    // 前と同じ時刻のある予定にする（新しい予定ははじめ終日。2026-12-21）
+    await dialog(page).getByRole('checkbox', { name: '終日' }).uncheck();
     await dialog(page).getByLabel('開始日').fill(iso(from));
     await dialog(page).getByLabel('終了日').fill(iso(to));
     await dialog(page).getByRole('button', { name: '保存' }).click();
@@ -271,12 +280,12 @@ test('リスト：仕事のリストを作って予定を入れ、チェック�
       .getByRole('navigation', { name: 'メインメニュー' })
       .getByRole('link', { name: 'カレンダー', exact: true }),
   ).toHaveAttribute('aria-expanded', 'true');
-  const panel = page.getByRole('region', { name: 'リスト' });
+  const panel = page.getByRole('region', { name: 'カレンダーリスト' });
   await expect(panel.getByRole('checkbox', { name: 'メイン' })).toBeChecked();
 
-  await panel.getByRole('button', { name: 'リストを作成' }).click();
-  const listDialog = page.getByRole('dialog', { name: 'リストを作成' });
-  await listDialog.getByRole('textbox', { name: 'リスト名' }).fill('仕事');
+  await panel.getByRole('button', { name: 'カレンダーリストを作成' }).click();
+  const listDialog = page.getByRole('dialog', { name: 'カレンダーリストを作成' });
+  await listDialog.getByRole('textbox', { name: 'カレンダーリスト名' }).fill('仕事');
   // 色の丸は、見えないラジオボタンの上に見える丸を重ねた作り。人と同じく見える丸（ラベル）を押す
   await listDialog.getByTitle('グリーン').click();
   await expect(listDialog.getByRole('radio', { name: 'グリーン' })).toBeChecked();
@@ -287,12 +296,14 @@ test('リスト：仕事のリストを作って予定を入れ、チェック�
 
   // 予定は、はじめメインのリストに入る。仕事に変える
   await page.getByRole('main').getByRole('button', { name: '予定を作成' }).click();
-  await expect(dialog(page).getByLabel('リスト', { exact: true })).toHaveValue('main');
+  await expect(dialog(page).getByLabel('カレンダーリスト', { exact: true })).toHaveValue('main');
   await dialog(page).getByRole('textbox', { name: 'タイトル' }).fill('打ち合わせ');
   await dialog(page).getByLabel('開始日').fill(iso(0));
+  // 新しい予定ははじめ終日（2026-12-21）。時刻を入れるときは外す
+  await dialog(page).getByRole('checkbox', { name: '終日' }).uncheck();
   await dialog(page).getByLabel('開始時刻').fill('14:00');
   await dialog(page).getByLabel('終了時刻').fill('15:00');
-  await dialog(page).getByLabel('リスト', { exact: true }).selectOption({ label: '仕事' });
+  await dialog(page).getByLabel('カレンダーリスト', { exact: true }).selectOption({ label: '仕事' });
   // 色はタイトルの左の丸。作る時点で自動の色が決まっていて、その色の名前で読み上げる（2026-12-21）
   await expect(dialog(page).getByRole('button', { name: /^色：.+/ })).toBeVisible();
   await expect(dialog(page).getByRole('button', { name: /自動/ })).toHaveCount(0);
@@ -312,7 +323,7 @@ test('リスト：仕事のリストを作って予定を入れ、チェック�
 
   // 右クリックのメニューからも隠せる・消せる（消すと予定はメインへ移って残る）
   await panel.getByText('仕事', { exact: true }).click({ button: 'right' });
-  const listMenu = page.getByRole('menu', { name: 'リスト「仕事」の操作' });
+  const listMenu = page.getByRole('menu', { name: 'カレンダーリスト「仕事」の操作' });
   await expect(listMenu.getByRole('menuitem', { name: '名前・色を変更' })).toBeVisible();
   await listMenu.getByRole('menuitem', { name: 'カレンダーで隠す' }).click();
   await expect(block).toHaveCount(0);
@@ -320,7 +331,7 @@ test('リスト：仕事のリストを作って予定を入れ、チェック�
   await panel.getByText('仕事', { exact: true }).click({ button: 'right' });
   await listMenu.getByRole('menuitem', { name: '削除' }).click();
   await page
-    .getByRole('alertdialog', { name: 'リスト「仕事」を削除' })
+    .getByRole('alertdialog', { name: 'カレンダーリスト「仕事」を削除' })
     .getByRole('button', { name: '削除' })
     .click();
   await expect(panel.getByRole('checkbox', { name: '仕事' })).toHaveCount(0);
@@ -330,7 +341,7 @@ test('リスト：仕事のリストを作って予定を入れ、チェック�
   await panel.getByText('メイン', { exact: true }).click({ button: 'right' });
   await expect(
     page
-      .getByRole('menu', { name: 'リスト「メイン」の操作' })
+      .getByRole('menu', { name: 'カレンダーリスト「メイン」の操作' })
       .getByRole('menuitem', { name: '削除' }),
   ).toHaveCount(0);
   await page.keyboard.press('Escape');
@@ -340,6 +351,8 @@ test('何日かにまたがる予定は、月の表示で 1 本の帯になる',
   await openCalendar(page);
   await page.getByRole('main').getByRole('button', { name: '予定を作成' }).click();
   await dialog(page).getByRole('textbox', { name: 'タイトル' }).fill('出張');
+  // 前と同じ時刻のある予定にする（新しい予定ははじめ終日。2026-12-21）
+  await dialog(page).getByRole('checkbox', { name: '終日' }).uncheck();
   await dialog(page).getByLabel('開始日').fill(iso(0));
   await dialog(page).getByLabel('終了日').fill(iso(2));
   await dialog(page).getByRole('button', { name: '保存' }).click();
@@ -364,6 +377,8 @@ test('スケジュールは日付ごとのリストで、はじめは今日の�
   ] as const) {
     await page.getByRole('main').getByRole('button', { name: '予定を作成' }).click();
     await dialog(page).getByRole('textbox', { name: 'タイトル' }).fill(title);
+    // 前と同じ時刻のある予定にする（新しい予定ははじめ終日。2026-12-21）
+    await dialog(page).getByRole('checkbox', { name: '終日' }).uncheck();
     await dialog(page).getByLabel('開始日').fill(iso(day));
     await dialog(page).getByRole('button', { name: '保存' }).click();
     await expect(dialog(page)).toBeHidden();
@@ -400,6 +415,8 @@ test('カレンダーの予定は、右クリックで複製・色の変更・�
   await page.getByRole('main').getByRole('button', { name: '予定を作成' }).click();
   await dialog(page).getByRole('textbox', { name: 'タイトル' }).fill('面談');
   await dialog(page).getByLabel('開始日').fill(iso(0));
+  // 新しい予定ははじめ終日（2026-12-21）。時刻を入れるときは外す
+  await dialog(page).getByRole('checkbox', { name: '終日' }).uncheck();
   await dialog(page).getByLabel('開始時刻').fill('13:00');
   await dialog(page).getByLabel('終了時刻').fill('14:00');
   await dialog(page).getByRole('button', { name: '保存' }).click();
@@ -439,6 +456,8 @@ test('月の表示で日の空いた所を押すと、その日の一覧が出�
   await page.getByRole('main').getByRole('button', { name: '予定を作成' }).click();
   await dialog(page).getByRole('textbox', { name: 'タイトル' }).fill('歯医者');
   await dialog(page).getByLabel('開始日').fill(iso(0));
+  // 新しい予定ははじめ終日（2026-12-21）。時刻を入れるときは外す
+  await dialog(page).getByRole('checkbox', { name: '終日' }).uncheck();
   await dialog(page).getByLabel('開始時刻').fill('15:00');
   await dialog(page).getByLabel('終了時刻').fill('16:00');
   await dialog(page).getByRole('button', { name: '保存' }).click();
@@ -511,6 +530,8 @@ test('予定の作成の窓で日付を何日か選ぶと、日ごとに同じ�
   await openCalendar(page);
   await page.getByRole('main').getByRole('button', { name: '予定を作成' }).click();
   await dialog(page).getByRole('textbox', { name: 'タイトル' }).fill('朝会');
+  // 前と同じ時刻のある予定にする（新しい予定ははじめ終日。2026-12-21）
+  await dialog(page).getByRole('checkbox', { name: '終日' }).uncheck();
   await dialog(page).getByLabel('開始日').fill(iso(0));
   await dialog(page).getByLabel('終了日').fill(iso(0));
   // カレンダーは「日付を追加」を押すと出る。日を押してまとめて選ぶ（もう一度押すと外れる）
@@ -576,6 +597,8 @@ test('月の表示で予定をドラッグすると移動し、右クリック�
   await openCalendar(page);
   await page.getByRole('main').getByRole('button', { name: '予定を作成' }).click();
   await dialog(page).getByRole('textbox', { name: 'タイトル' }).fill('面談');
+  // 前と同じ時刻のある予定にする（新しい予定ははじめ終日。2026-12-21）
+  await dialog(page).getByRole('checkbox', { name: '終日' }).uncheck();
   await dialog(page).getByLabel('開始日').fill(iso(0));
   await dialog(page).getByLabel('終了日').fill(iso(0));
   await dialog(page).getByRole('button', { name: '保存' }).click();
@@ -614,6 +637,8 @@ test('週の表示で予定を Ctrl を押しながらドラッグすると、�
   await dialog(page).getByRole('textbox', { name: 'タイトル' }).fill('勉強会');
   await dialog(page).getByLabel('開始日').fill(iso(0));
   await dialog(page).getByLabel('終了日').fill(iso(0));
+  // 新しい予定ははじめ終日（2026-12-21）。時刻を入れるときは外す
+  await dialog(page).getByRole('checkbox', { name: '終日' }).uncheck();
   await dialog(page).getByLabel('開始時刻').fill('10:00');
   await dialog(page).getByLabel('終了時刻').fill('11:00');
   await dialog(page).getByRole('button', { name: '保存' }).click();
@@ -669,6 +694,8 @@ test('予定は見るだけの表示で開き、入っている項目だけを�
   await page.getByRole('main').getByRole('button', { name: '予定を作成' }).click();
   await dialog(page).getByRole('textbox', { name: 'タイトル' }).fill('説明会');
   await dialog(page).getByLabel('開始日').fill(iso(0));
+  // 新しい予定ははじめ終日（2026-12-21）。時刻を入れるときは外す
+  await dialog(page).getByRole('checkbox', { name: '終日' }).uncheck();
   await dialog(page).getByLabel('開始時刻').fill('13:00');
   await dialog(page).getByLabel('終了時刻').fill('14:00');
   await dialog(page).getByLabel('メモ').fill('資料は https://example.com/slides を見る');

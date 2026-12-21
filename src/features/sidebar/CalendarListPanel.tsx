@@ -37,12 +37,12 @@ export function CalendarListPanel({ headingClassName }: { headingClassName: stri
     <section aria-labelledby="sidebar-calendar-lists-heading" className="space-y-1">
       <div className="flex items-center justify-between pr-1">
         <h3 id="sidebar-calendar-lists-heading" className={headingClassName}>
-          リスト
+          カレンダーリスト
         </h3>
         <button
           type="button"
-          aria-label="リストを作成"
-          title="リストを作成"
+          aria-label="カレンダーリストを作成"
+          title="カレンダーリストを作成"
           onClick={() => {
             setEditing(null);
           }}
@@ -76,7 +76,7 @@ export function CalendarListPanel({ headingClassName }: { headingClassName: stri
             </ContextMenu.Trigger>
             <ContextMenu.Portal>
               <ContextMenu.Content
-                aria-label={`リスト「${list.name}」の操作`}
+                aria-label={`カレンダーリスト「${list.name}」の操作`}
                 collisionPadding={8}
                 className="z-40 min-w-44 rounded-lg bg-paper-raised p-1 shadow-xl ring-1 ring-line"
               >
@@ -131,8 +131,8 @@ export function CalendarListPanel({ headingClassName }: { headingClassName: stri
         onOpenChange={(open) => {
           if (!open) setDeleting(null);
         }}
-        title={`リスト「${deleting?.name ?? ''}」を削除`}
-        description="このリストの予定とタスクは「メイン」へ移ります。"
+        title={`カレンダーリスト「${deleting?.name ?? ''}」を削除`}
+        description="このカレンダーリストの予定とタスクは「メイン」へ移ります。"
         confirmLabel="削除"
         danger
         onConfirm={async () => {

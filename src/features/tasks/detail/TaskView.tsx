@@ -77,7 +77,7 @@ export function TaskView({
                 <DetailRow label="繰り返し">{describeRecurrence(task.recurrence)}</DetailRow>
               )
             )}
-            {list && <DetailRow label="リスト">{list.name}</DetailRow>}
+            {list && <DetailRow label="カレンダーリスト">{list.name}</DetailRow>}
             {project && <DetailRow label="プロジェクト">{project.name}</DetailRow>}
             {taskTags.length > 0 && (
               <DetailRow label="タグ">{taskTags.map((tag) => tag.name).join('、')}</DetailRow>

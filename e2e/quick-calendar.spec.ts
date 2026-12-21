@@ -56,6 +56,7 @@ test('予定もタスクと一緒に出て、押すと予定の小窓が開く',
   const eventDialog = page.getByRole('dialog', { name: '予定を作成' });
   await eventDialog.getByRole('textbox', { name: 'タイトル' }).fill('歯医者');
   await eventDialog.getByLabel('開始日').fill(today);
+  await eventDialog.getByRole('checkbox', { name: '終日' }).uncheck();
   await eventDialog.getByLabel('開始時刻').fill('08:15');
   await eventDialog.getByLabel('終了時刻').fill('09:00');
   await eventDialog.getByRole('button', { name: '保存' }).click();

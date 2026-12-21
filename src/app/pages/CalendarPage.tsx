@@ -233,8 +233,9 @@ export function CalendarPage() {
         <button
           type="button"
           onClick={() => {
+            // 新しい予定ははじめ終日（2026-12-21 の依頼）
             openNewEvent({
-              allDay: false,
+              allDay: true,
               startDate: anchor,
               startTime: '09:00',
               endDate: anchor,
