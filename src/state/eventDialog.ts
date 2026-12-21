@@ -11,7 +11,10 @@ export interface EventDraft {
   endTime: TimeOfDay;
 }
 
-export type EventDialogTarget = { kind: 'create'; draft: EventDraft } | { kind: 'edit'; id: ID };
+export type EventDialogTarget =
+  | { kind: 'create'; draft: EventDraft }
+  /** mode が 'edit' なら、はじめから編集の形で開く（ダブルクリック。2026-12-21） */
+  | { kind: 'edit'; id: ID; mode?: 'view' | 'edit' };
 
 interface EventDialogState {
   target: EventDialogTarget | null;
@@ -37,8 +40,8 @@ export function openNewEvent(draft: EventDraft): void {
   eventDialogStore.getState().open({ kind: 'create', draft });
 }
 
-export function openEvent(id: ID): void {
-  eventDialogStore.getState().open({ kind: 'edit', id });
+export function openEvent(id: ID, mode: 'view' | 'edit' = 'view'): void {
+  eventDialogStore.getState().open({ kind: 'edit', id, mode });
 }
 
 export function useEventDialog(): { target: EventDialogTarget | null; serial: number } {

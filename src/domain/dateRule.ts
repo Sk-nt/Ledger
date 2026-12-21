@@ -217,4 +217,20 @@ export function upcomingDates(
   return result;
 }
 
+/**
+ * タスクを完了にしたときの、日付のルールでの次の期日（2026-12-21）。
+ * 元の期日の次の日から探し、今日より前の回は飛ばす（ふつうの繰り返しの nextDueDate と同じ考え）。
+ * 1 年先まで探して見つからなければ null（次回は作らない）
+ */
+export function nextDateRuleDate(
+  rule: DateRule,
+  dueDate: DateOnly,
+  today: DateOnly,
+  settings: CalendarSettings,
+): DateOnly | null {
+  const dayAfter = toDateOnly(addDays(parseDateOnly(dueDate), 1));
+  const from = dayAfter > today ? dayAfter : today;
+  return upcomingDates(rule, from, settings, 1)[0] ?? null;
+}
+
 export { MONTH_END };

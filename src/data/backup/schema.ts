@@ -49,6 +49,18 @@ const recurrenceSchema = z.union([
   }),
 ]);
 
+const holidayShift = z.enum(HOLIDAY_SHIFTS);
+const dateRuleSchema = z.union([
+  z.object({
+    kind: z.literal('monthDays'),
+    days: z.array(z.number().int().min(1).max(32)).min(1),
+    shift: holidayShift,
+  }),
+  z.object({ kind: z.literal('workdays') }),
+  z.object({ kind: z.literal('nthWorkday'), n: z.number().int().min(-23).max(23) }),
+  z.object({ kind: z.literal('formula'), expression: z.string().min(1), shift: holidayShift }),
+]);
+
 export const taskSchema = z.object({
   id,
   title: z.string(),
@@ -67,6 +79,8 @@ export const taskSchema = z.object({
   completedAt: timestamp.nullable(),
   deletedAt: timestamp.nullable(),
   recurrence: recurrenceSchema.nullable(),
+  // 日付のルール（式など。2026-12-21 にタスクにも足した。前のバックアップにはない）
+  dateRule: dateRuleSchema.nullable().optional(),
   recurrenceSourceId: id.nullable(),
   inbox: z.boolean(),
   color: colorValue.nullable(),
@@ -132,18 +146,6 @@ const noteFileSchema = z.object({
   createdAt: timestamp,
   updatedAt: timestamp,
 });
-
-const holidayShift = z.enum(HOLIDAY_SHIFTS);
-const dateRuleSchema = z.union([
-  z.object({
-    kind: z.literal('monthDays'),
-    days: z.array(z.number().int().min(1).max(32)).min(1),
-    shift: holidayShift,
-  }),
-  z.object({ kind: z.literal('workdays') }),
-  z.object({ kind: z.literal('nthWorkday'), n: z.number().int().min(-23).max(23) }),
-  z.object({ kind: z.literal('formula'), expression: z.string().min(1), shift: holidayShift }),
-]);
 
 const eventSchema = z.object({
   id,

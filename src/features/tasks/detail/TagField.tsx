@@ -1,4 +1,10 @@
-import { PlusIcon as Plus, XIcon as X } from '../../../components/icons';
+import * as Popover from '@radix-ui/react-popover';
+import {
+  CaretDownIcon as ChevronDown,
+  CheckIcon as Check,
+  PlusIcon as Plus,
+  XIcon as X,
+} from '../../../components/icons';
 import { useId, useState, type KeyboardEvent } from 'react';
 import { COLOR_STYLES } from '../../../lib/colors';
 import { cx } from '../../../lib/cx';
@@ -17,11 +23,15 @@ interface TagFieldProps {
 
 const MAX_SUGGESTIONS = 8;
 
-/** タスクのタグ。名前を入力して Enter で付ける（なければ新しく作る） */
+/**
+ * タスクのタグ。名前を入力して Enter で付ける（なければ新しく作る）。
+ * 右の ⌄ からは、今あるタグを一覧から選んで付け外しできる（2026-12-21 の依頼：選択と自由入力の両方）
+ */
 export function TagField({ task, tags, labelId, onChange }: TagFieldProps) {
   const repositories = useRepositories();
   const suggestionsId = useId();
   const [query, setQuery] = useState('');
+  const [picking, setPicking] = useState(false);
 
   const assigned = task.tagIds
     .map((id) => tags.find((tag) => tag.id === id))
@@ -96,6 +106,7 @@ export function TagField({ task, tags, labelId, onChange }: TagFieldProps) {
         </ul>
       )}
 
+      <div className="flex items-center gap-1.5">
       <input
         value={query}
         onChange={(event) => {
@@ -106,8 +117,60 @@ export function TagField({ task, tags, labelId, onChange }: TagFieldProps) {
         aria-label="タグを追加"
         aria-describedby={trimmed === '' ? undefined : suggestionsId}
         autoComplete="off"
-        className="min-h-8 w-full rounded-md border border-ink/20 bg-paper-raised px-2 text-sm text-ink placeholder:text-ink-muted/70 hover:border-ink/40 focus:border-ai"
+        className="min-h-8 w-full min-w-0 flex-1 rounded-md border border-ink/20 bg-paper-raised px-2 text-sm text-ink placeholder:text-ink-muted/70 hover:border-ink/40 focus:border-ai"
       />
+      <Popover.Root open={picking} onOpenChange={setPicking}>
+        <Popover.Trigger asChild>
+          <button
+            type="button"
+            aria-label="タグを一覧から選ぶ"
+            title="タグを一覧から選ぶ"
+            className="inline-flex size-8 shrink-0 items-center justify-center rounded-md border border-ink/20 bg-paper-raised text-ink-muted hover:border-ink/40 hover:text-ink"
+          >
+            <ChevronDown aria-hidden="true" className="size-4" />
+          </button>
+        </Popover.Trigger>
+        <Popover.Portal>
+          <Popover.Content
+            align="end"
+            sideOffset={6}
+            aria-label="タグの一覧"
+            // 小窓（z-50）の上に出す
+            className="z-[60] max-h-72 w-56 overflow-y-auto rounded-lg bg-paper-raised p-1 shadow-xl ring-1 ring-line focus:outline-none"
+          >
+            {tags.length === 0 ? (
+              <p className="px-2 py-1.5 text-xs text-ink-muted">
+                タグはまだありません。左の欄に入力して作れます
+              </p>
+            ) : (
+              tags.map((tag) => {
+                const on = task.tagIds.includes(tag.id);
+                return (
+                  <button
+                    key={tag.id}
+                    type="button"
+                    aria-pressed={on}
+                    onClick={() => {
+                      setTagIds(
+                        on ? task.tagIds.filter((id) => id !== tag.id) : [...task.tagIds, tag.id],
+                      );
+                    }}
+                    className="flex min-h-8 w-full items-center gap-2 rounded-md px-2 text-left text-sm text-ink hover:bg-paper-sunken"
+                  >
+                    <span
+                      aria-hidden="true"
+                      className={cx('size-2.5 shrink-0 rounded-full', COLOR_STYLES[tag.color].dot)}
+                    />
+                    <span className="min-w-0 flex-1 truncate">{tag.name}</span>
+                    {on && <Check aria-hidden="true" className="size-4" />}
+                  </button>
+                );
+              })
+            )}
+          </Popover.Content>
+        </Popover.Portal>
+      </Popover.Root>
+      </div>
 
       {trimmed !== '' && (suggestions.length > 0 || canCreate) && (
         <div id={suggestionsId} className="flex flex-wrap gap-1.5">

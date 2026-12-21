@@ -84,6 +84,8 @@ export const SHORTCUT_GROUPS: ShortcutGroup[] = [
   {
     title: 'カレンダー（予定）',
     entries: [
+      { keys: [[MOUSE_CLICK]], description: '予定を見る' },
+      { keys: [[MOUSE_DOUBLE_CLICK]], description: '予定を編集で開く' },
       { keys: [[MOUSE_DRAG]], description: '予定を別の日・時刻へ移動する' },
       { keys: [[MOD_KEY, MOUSE_DRAG]], description: '予定を複写する（押したまま落とす）' },
       {

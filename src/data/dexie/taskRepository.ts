@@ -1,9 +1,11 @@
 import { DomainError } from '../../domain/errors';
 import { PARENT_CHECK_MESSAGES, checkParent, descendantIds } from '../../domain/hierarchy';
 import { nextOrder, sortByOrder } from '../../domain/order';
+import { nextDateRuleDate } from '../../domain/dateRule';
 import { nextDueDate, shiftStartDate } from '../../domain/recurrence';
+import { CALENDAR_SETTINGS_ID, DEFAULT_CALENDAR_SETTINGS } from '../../domain/workdays';
 import { applyTaskPatch, buildTask, isTaskDone } from '../../domain/task';
-import type { ID, StatusDef, Task } from '../../domain/types';
+import type { DateOnly, ID, StatusDef, Task } from '../../domain/types';
 import { toDateOnly } from '../../lib/date';
 import type { TaskRepository } from '../repositories';
 import type { KinariDB } from './db';
@@ -43,9 +45,21 @@ export function createTaskRepository(db: KinariDB, deps: RepositoryDeps): TaskRe
    * （完了したタスクは履歴として残る）。完了したタスクを返す
    */
   async function createNextOccurrence(done: Task, statuses: readonly StatusDef[]): Promise<Task> {
-    if (done.recurrence === null || done.dueDate === null) return done;
+    if ((done.recurrence === null && done.dateRule == null) || done.dueDate === null) return done;
     const tasks = await db.tasks.toArray();
-    const dueDate = nextDueDate(done.recurrence, done.dueDate, toDateOnly(deps.now()));
+    const today = toDateOnly(deps.now());
+    let dueDate: DateOnly | null;
+    if (done.dateRule != null) {
+      // 日付のルール（式など）は、営業日・休みの設定を使って次の日を探す
+      const settings =
+        (await db.calendarSettings.get(CALENDAR_SETTINGS_ID)) ?? DEFAULT_CALENDAR_SETTINGS;
+      dueDate = nextDateRuleDate(done.dateRule, done.dueDate, today, settings);
+    } else if (done.recurrence !== null) {
+      dueDate = nextDueDate(done.recurrence, done.dueDate, today);
+    } else {
+      dueDate = null;
+    }
+    if (dueDate === null) return done;
     const following = buildTask(
       {
         title: done.title,
@@ -58,6 +72,7 @@ export function createTaskRepository(db: KinariDB, deps: RepositoryDeps): TaskRe
         parentId: done.parentId,
         body: done.body,
         recurrence: done.recurrence,
+        dateRule: done.dateRule ?? null,
         recurrenceSourceId: done.id,
         color: done.color,
         calendarListId: done.calendarListId ?? null,
@@ -65,7 +80,7 @@ export function createTaskRepository(db: KinariDB, deps: RepositoryDeps): TaskRe
       { id: deps.createId(), now: timestamp(deps), order: nextOrder(tasks), statuses },
     );
     await db.tasks.add(following);
-    return { ...done, recurrence: null };
+    return { ...done, recurrence: null, dateRule: null };
   }
 
   /**
@@ -76,7 +91,7 @@ export function createTaskRepository(db: KinariDB, deps: RepositoryDeps): TaskRe
     undone: Task,
     statuses: readonly StatusDef[],
   ): Promise<Task> {
-    if (undone.recurrence !== null) return undone;
+    if (undone.recurrence !== null || undone.dateRule != null) return undone;
     const following = await db.tasks.filter((t) => t.recurrenceSourceId === undone.id).first();
     if (
       following?.deletedAt !== null ||
@@ -86,7 +101,11 @@ export function createTaskRepository(db: KinariDB, deps: RepositoryDeps): TaskRe
       return undone;
     }
     await db.tasks.delete(following.id);
-    return { ...undone, recurrence: following.recurrence };
+    return {
+      ...undone,
+      recurrence: following.recurrence,
+      dateRule: following.dateRule ?? null,
+    };
   }
 
   /**
@@ -132,7 +151,8 @@ export function createTaskRepository(db: KinariDB, deps: RepositoryDeps): TaskRe
     },
 
     update(id, patch) {
-      return db.transaction('rw', db.tasks, db.statuses, async () => {
+      // 完了で次回を作るとき、日付のルールなら営業日・休みの設定も読む
+      return db.transaction('rw', db.tasks, db.statuses, db.calendarSettings, async () => {
         const task = await db.tasks.get(id);
         if (task?.deletedAt !== null) throw notFound();
         if (patch.parentId != null && patch.parentId !== task.parentId) {

@@ -110,6 +110,14 @@ test('タグを作って付け外しでき、別のタスクでは候補とし�
   await expect(remove).toBeVisible();
   await remove.click();
   await expect(remove).toBeHidden();
+
+  // 入力しなくても、⌄ の一覧から選べる（2026-12-21）
+  await panel(page).getByRole('button', { name: 'タグを一覧から選ぶ' }).click();
+  const list = page.getByRole('dialog', { name: 'タグの一覧' });
+  await expectAccessible(page, 'タグの一覧');
+  await list.getByRole('button', { name: '仕事' }).click();
+  await expect(list.getByRole('button', { name: '仕事' })).toHaveAttribute('aria-pressed', 'true');
+  await expect(remove).toBeVisible();
 });
 
 test('メモを Markdown で書くとプレビューで表示され、保存すると残る', async ({ page }) => {
@@ -211,11 +219,12 @@ test('詳細は見るだけの表示で開き、入っている項目だけを�
   await expect(link).toHaveAttribute('target', '_blank');
   await expectAccessible(page, 'タスクの詳細（見るだけ）');
 
-  // 鉛筆で編集に切り替え、キャンセルすると見るだけの表示に戻る
+  // 鉛筆で編集に切り替えられる
   await panel(page).getByRole('button', { name: 'タスクを編集' }).click();
   await expect(panel(page).getByRole('textbox', { name: 'タイトル', exact: true })).toBeFocused();
+  // キャンセルは見るだけの表示に戻らず、小窓ごと閉じる（2026-12-21）
   await panel(page).getByRole('button', { name: 'キャンセル' }).click();
-  await expectTaskShown(page, '申し込み');
+  await expect(panel(page)).toBeHidden();
 });
 
 test('編集ではサブタスクの欄がタグのすぐ下にあり、見る画面では作成・更新の日時を下の欄に出す', async ({
@@ -234,6 +243,8 @@ test('編集ではサブタスクの欄がタグのすぐ下にあり、見る�
   expect(subtaskBox?.y ?? 0).toBeLessThan(memoBox?.y ?? 0);
 
   await p.getByRole('button', { name: 'キャンセル' }).click();
+  await expect(p).toBeHidden();
+  await card(page, '並びのタスク').click();
   await expectTaskShown(page, '並びのタスク');
   // 「削除」と同じ下の欄に、作成・更新の日時
   const remove = await p.getByRole('button', { name: '削除', exact: true }).boundingBox();

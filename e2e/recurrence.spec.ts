@@ -72,3 +72,19 @@ test('毎週の繰り返しを完了にすると、次回分ができ、取り�
   await expect(card(page, '週次の振り返り')).toHaveCount(1);
   await expect(list(page).getByText(/繰り返し：毎週/)).toHaveCount(1);
 });
+
+test('タスクでも日付のルール（関数の式）で繰り返せ、完了にすると次回分ができる', async ({ page }) => {
+  await addTask(page, '月次の締め');
+  await openTask(page, '月次の締め');
+  await panel(page).getByLabel('期日', { exact: true }).fill(dateOnly(new Date()));
+  await panel(page).getByLabel('繰り返し', { exact: true }).selectOption('rule:formula');
+  // 予定と同じ式（スプレッドシートの関数）。5 のつく日
+  await panel(page).getByRole('textbox', { name: '式', exact: true }).fill('=MOD(DAY(D),10)=5');
+  await expect(panel(page).getByText(/^完了にすると、次回分（.+）を作ります$/)).toBeVisible();
+  await closeTask(page);
+  await expect(list(page).getByText('繰り返し：式「=MOD(DAY(D),10)=5」')).toBeVisible();
+
+  await cardMenu(page, '月次の締め', '完了にする');
+  await expect(page.getByText(/^次回分を作りました（.+）$/)).toBeVisible();
+  await expect(list(page).getByText('繰り返し：式「=MOD(DAY(D),10)=5」')).toHaveCount(1);
+});

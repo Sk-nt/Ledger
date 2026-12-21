@@ -18,7 +18,7 @@ import type { CalendarEvent, DateOnly, Task } from '../../domain/types';
 import { barProps } from '../../lib/colors';
 import { cx } from '../../lib/cx';
 import { parseDateOnly } from '../../lib/date';
-import { openEvent, openNewEvent } from '../../state/eventDialog';
+import { openNewEvent } from '../../state/eventDialog';
 import { useRepositories } from '../../state/repositoriesContext';
 import { reportActionError } from '../tasks/taskActions';
 import { EventChip, TaskChip } from './CalendarChip';
@@ -29,6 +29,8 @@ import { copyInput, isRepeating } from './eventCopy';
 import { dayAtPointer, useEventDrop, wantsCopy } from './useEventDrop';
 import { EventContextMenu } from './EventContextMenu';
 import { openTaskOnClick } from '../tasks/taskClick';
+import { openEventOnClick } from './eventClick';
+import { countClicks } from '../../lib/clickOpen';
 
 /** 1 時間の高さ（px） */
 const HOUR_PX = 48;
@@ -171,7 +173,8 @@ export function TimeGrid({
       return;
     }
     if (drag.kind === 'move' && !drag.moved) {
-      openEvent(drag.event.id);
+      // 1 回押すと見るだけの表示、ダブルクリックで編集（2026-12-21 の依頼）
+      openEventOnClick({ detail: countClicks(drag.event.id) }, drag.event.id);
       return;
     }
     // Ctrl（⌘）を押しながら離したら、動かさずに、置いた日・時刻へ複写する（2026-12-17）
@@ -440,8 +443,8 @@ export function TimeGrid({
                             onPointerDown={(e) => {
                               startMove(e, ev, dayIndex);
                             }}
-                            onClick={() => {
-                              if (!mouseRef.current) openEvent(ev.id);
+                            onClick={(e) => {
+                              if (!mouseRef.current) openEventOnClick(e, ev.id);
                             }}
                             className={cx(
                               'flex size-full flex-col overflow-hidden rounded-md px-1.5 py-0.5 text-left text-xs shadow-sm',

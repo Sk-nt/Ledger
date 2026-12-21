@@ -14,8 +14,8 @@ import type { CalendarEvent, CalendarSettings, DateOnly } from '../../domain/typ
 import { barProps } from '../../lib/colors';
 import { cx } from '../../lib/cx';
 import { parseDateOnly, toDateOnly } from '../../lib/date';
-import { openEvent } from '../../state/eventDialog';
 import { EventContextMenu } from './EventContextMenu';
+import { openEventOnClick } from './eventClick';
 
 /** さかのぼって出す期間の上限（毎日の繰り返しが何年分も並ばないように） */
 const PAST_YEARS = 2;
@@ -41,8 +41,8 @@ function EventRow({ occurrence }: { occurrence: EventOccurrence }) {
       <EventContextMenu event={event}>
         <button
           type="button"
-          onClick={() => {
-            openEvent(event.id);
+          onClick={(e) => {
+            openEventOnClick(e, event.id);
           }}
           className="flex min-h-10 w-full min-w-0 items-center gap-3 rounded-md px-3 py-1.5 text-left text-sm hover:bg-paper-sunken"
         >

@@ -134,7 +134,12 @@ export function EventDialog() {
         <Dialog.Overlay className="fixed inset-0 z-40 bg-scrim" />
         <Dialog.Content aria-describedby={undefined} className={EDIT_DIALOG_CLASS}>
           {initial !== null && (
-            <EventDialogBody key={serial} initial={initial} editing={editing ?? null} />
+            <EventDialogBody
+              key={serial}
+              initial={initial}
+              editing={editing ?? null}
+              startInEdit={target?.kind === 'edit' && target.mode === 'edit'}
+            />
           )}
         </Dialog.Content>
       </Dialog.Portal>
@@ -145,14 +150,17 @@ export function EventDialog() {
 function EventDialogBody({
   initial,
   editing,
+  startInEdit,
 }: {
   initial: FormValues;
   editing: CalendarEvent | null;
+  /** ダブルクリックで開いたときは、既にある予定もはじめから編集（2026-12-21 の依頼） */
+  startInEdit: boolean;
 }) {
   const repositories = useRepositories();
   const events = useEvents();
   // 既にある予定は見るだけの表示から（作るときは、すぐ入力できるように編集から）
-  const [mode, setMode] = useState<'view' | 'edit'>(editing ? 'view' : 'edit');
+  const [mode, setMode] = useState<'view' | 'edit'>(editing && !startInEdit ? 'view' : 'edit');
   const close = () => {
     eventDialogStore.getState().close();
   };

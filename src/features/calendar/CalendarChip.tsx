@@ -4,12 +4,12 @@ import { taskColor } from '../../domain/taskColor';
 import type { Task } from '../../domain/types';
 import { barProps } from '../../lib/colors';
 import { cx } from '../../lib/cx';
-import { openEvent } from '../../state/eventDialog';
 import { eventColor } from '../../domain/calendarLists';
 import { TaskContextMenu } from '../tasks/TaskContextMenu';
 import { EventContextMenu } from './EventContextMenu';
 import { EVENT_DRAG_TYPE, type EventDragData } from './eventCopy';
 import { openTaskOnClick } from '../tasks/taskClick';
+import { openEventOnClick } from './eventClick';
 
 /** 月表示のマスや終日の欄に出す、予定 1 つ（押すと編集の小窓） */
 export function EventChip({
@@ -32,9 +32,10 @@ export function EventChip({
             : undefined
         }
         type="button"
+        // 1 回押すと見るだけの表示、ダブルクリックで編集（2026-12-21 の依頼）
         onClick={(e) => {
           e.stopPropagation();
-          openEvent(event.id);
+          openEventOnClick(e, event.id);
         }}
         onPointerDown={(e) => {
           e.stopPropagation();

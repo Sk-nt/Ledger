@@ -153,6 +153,7 @@ function QuickAddForm() {
         projectId: draft.projectId,
         body,
         recurrence: draft.recurrence,
+        dateRule: draft.dateRule ?? null,
         color: draft.color,
       });
       for (const subtask of subtasks) {

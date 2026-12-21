@@ -105,10 +105,11 @@ export function ColorPicker({
                 aria-hidden="true"
                 className={cx(
                   'absolute inset-0 rounded-full',
-                  // 自動は、自動で決まる色の丸に点線の縁（まだ決まっていなければ点線の丸だけ）
+                  // 自動は、自動で決まる色の丸（白い破線は付けない。2026-12-21 の依頼）。
+                  // まだ決まっていない新しい予定だけは点線の丸
                   autoColor === null
                     ? 'border border-dashed border-ink-muted bg-paper'
-                    : cx('border-2 border-dashed border-paper-raised', COLOR_STYLES[autoColor].bar),
+                    : COLOR_STYLES[autoColor].bar,
                 )}
               />
               <span className={SWATCH_MARK} />

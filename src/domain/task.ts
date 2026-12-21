@@ -1,10 +1,12 @@
 import { mergeDefined } from '../lib/object';
 import { DomainError } from './errors';
+import { validateDateRule } from './dateRule';
 import { validateRecurrence } from './recurrence';
 import { sortByOrder } from './order';
 import {
   type ColorValue,
   type DateOnly,
+  type DateRule,
   type ID,
   type Recurrence,
   type StatusCategory,
@@ -30,6 +32,7 @@ export type TaskEditableFields = Pick<
   | 'body'
   | 'order'
   | 'recurrence'
+  | 'dateRule'
   | 'inbox'
   | 'color'
   | 'calendarListId'
@@ -51,6 +54,8 @@ export interface NewTaskInput {
   parentId?: ID | null;
   body?: string;
   recurrence?: Recurrence | null;
+  /** 日付のルール（式など） */
+  dateRule?: DateRule | null;
   /** 繰り返しで作るときの、元（前回）のタスク */
   recurrenceSourceId?: ID | null;
   /** Inbox に入れる（まだ仕分けていない） */
@@ -131,9 +136,14 @@ function normalizeTaskFields(fields: TaskEditableFields): TaskEditableFields {
     tagIds: [...new Set(fields.tagIds)],
     // 繰り返しは期日から次回を計算するので、期日がなければ外す
     recurrence:
-      fields.dueDate === null || fields.recurrence === null
+      fields.dueDate === null || fields.recurrence === null || fields.dateRule != null
         ? null
         : validateRecurrence(fields.recurrence),
+    // 日付のルールも期日から次回を決めるので、期日がなければ外す（ふつうの繰り返しより優先）
+    dateRule:
+      fields.dueDate === null || fields.dateRule == null
+        ? null
+        : validateDateRule(fields.dateRule),
   };
 }
 
@@ -154,6 +164,7 @@ export function buildTask(input: NewTaskInput, context: BuildTaskContext): Task 
     body: input.body ?? '',
     order: context.order,
     recurrence: input.recurrence ?? null,
+    dateRule: input.dateRule ?? null,
     inbox: input.inbox ?? false,
     color: input.color ?? null,
     calendarListId: input.calendarListId ?? null,
@@ -183,6 +194,7 @@ function editableFieldsOf(task: Task): TaskEditableFields {
     body: task.body,
     order: task.order,
     recurrence: task.recurrence,
+    dateRule: task.dateRule ?? null,
     inbox: task.inbox,
     color: task.color,
     calendarListId: task.calendarListId ?? null,

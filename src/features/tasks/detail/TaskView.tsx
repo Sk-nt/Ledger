@@ -9,6 +9,7 @@ import { dateTimeLabel } from '../../../lib/dateLabel';
 import { useCalendarLists, useProjects } from '../../../state/liveData';
 import { RelatedNotes } from './RelatedNotes';
 import { SubtaskSection } from './SubtaskSection';
+import { describeDateRule } from '../../../domain/dateRule';
 
 const MarkdownPreview = lazy(() => import('./MarkdownPreview'));
 
@@ -69,8 +70,12 @@ export function TaskView({
             {task.dueDate !== null && (
               <DetailRow label="期日">{dateTimeLabel(task.dueDate, task.dueTime)}</DetailRow>
             )}
-            {task.recurrence !== null && (
-              <DetailRow label="繰り返し">{describeRecurrence(task.recurrence)}</DetailRow>
+            {task.dateRule != null ? (
+              <DetailRow label="繰り返し">{describeDateRule(task.dateRule)}</DetailRow>
+            ) : (
+              task.recurrence !== null && (
+                <DetailRow label="繰り返し">{describeRecurrence(task.recurrence)}</DetailRow>
+              )
             )}
             {list && <DetailRow label="リスト">{list.name}</DetailRow>}
             {project && <DetailRow label="プロジェクト">{project.name}</DetailRow>}

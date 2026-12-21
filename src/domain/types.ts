@@ -84,6 +84,11 @@ export interface Task {
   deletedAt: Timestamp | null;
   /** 繰り返しのルール（期日があるときだけ設定できる）。完了すると次回分へ引き継ぐ */
   recurrence: Recurrence | null;
+  /**
+   * 日付のルール（5 のつく日・営業日・式など。2026-12-21 に予定と同じものをタスクにも足した）。
+   * あれば recurrence の代わりにこれで次回の期日を決める。ないか null ならなし
+   */
+  dateRule?: DateRule | null;
   /** 繰り返しで作られたときの、元（前回）のタスク */
   recurrenceSourceId: ID | null;
   /** 以前の仕分けの機能の印（2026-12-17 に機能をなくした。データの互換のために残し、画面では使わない） */

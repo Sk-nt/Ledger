@@ -306,15 +306,24 @@ function CalendarLinks({ onNavigate }: SidebarProps) {
 export function Sidebar({ onNavigate, drawer = false }: SidebarProps & { drawer?: boolean }) {
   const area = areaOf(useLocation().pathname);
   const panelOpen = useSidePanelOpen() || drawer || area === 'settings';
+  // 閉じるときも動かすため、消えるアニメーションが終わるまでパネルを残す（2026-12-21 の依頼）
+  const [shown, setShown] = useState(panelOpen);
+  if (panelOpen && !shown) setShown(true);
+  const closing = shown && !panelOpen;
   return (
     <nav aria-label="メインメニュー" className="flex h-full">
       <ActivityRail area={area} drawer={drawer} onNavigate={onNavigate} />
-      {panelOpen && (
+      {shown && (
         <div
+          // 閉じている途中は読み上げ・操作の対象から外す
+          inert={closing}
+          onAnimationEnd={(event) => {
+            if (closing && event.target === event.currentTarget) setShown(false);
+          }}
           className={cx(
             'flex min-w-0 flex-col gap-6 overflow-y-auto border-l border-line px-3 py-5',
             // 開くときに左から少しすべり込む（スマホのドロワーは、ドロワー自体が動くので付けない）
-            drawer ? 'flex-1' : 'w-60 animate-panel-in',
+            drawer ? 'flex-1' : cx('w-60', closing ? 'animate-panel-out' : 'animate-panel-in'),
           )}
         >
           {area === 'settings' ? (

@@ -11,6 +11,17 @@ import {
 } from '../../../domain/recurrence';
 import type { TaskPatch } from '../../../domain/task';
 import type { Recurrence, Task, Weekday } from '../../../domain/types';
+import { nextDateRuleDate, validateDateRule } from '../../../domain/dateRule';
+import { DEFAULT_CALENDAR_SETTINGS } from '../../../domain/workdays';
+import { useCalendarSettings } from '../../../state/liveData';
+import { DateRuleFields } from '../../calendar/DateRuleFields';
+import {
+  RULE_KIND_LABELS,
+  draftOf,
+  ruleOf,
+  type RuleDraft,
+  type RuleKind,
+} from '../../calendar/ruleDraft';
 import { cx } from '../../../lib/cx';
 import { useToday } from '../../../state/clock';
 
@@ -34,6 +45,9 @@ const UNITS: Record<Recurrence['frequency'], string> = {
 };
 
 const WEEKDAYS: Weekday[] = [0, 1, 2, 3, 4, 5, 6];
+
+/** 予定と同じ日付のルール（営業日・祝日を考える。式＝スプレッドシートの関数も使える。2026-12-21） */
+const RULE_KINDS: RuleKind[] = ['monthDays', 'workdays', 'nthWorkday', 'formula'];
 
 /** 選択肢の名前（期日から具体的に：「毎月 第2火曜日」など） */
 function presetLabel(preset: RecurrencePreset, dueDate: string): string {
@@ -81,7 +95,10 @@ function IntervalInput({
   );
 }
 
-/** 詳細パネルの「繰り返し」。期日がないときは設定できない */
+/**
+ * 詳細パネルの「繰り返し」。期日がないときは設定できない。
+ * ふつうの繰り返しのほか、予定と同じ日付のルール（5 のつく日・営業日・式など）も選べる（2026-12-21 の依頼）
+ */
 export function RecurrenceField({
   task,
   onSave,
@@ -95,6 +112,26 @@ export function RecurrenceField({
   const rule = task.recurrence;
   const dueDate = task.dueDate;
   const preset = rule === null ? '' : presetOf(rule);
+  const live = useCalendarSettings();
+  const settings = live.status === 'ready' ? live.data : DEFAULT_CALENDAR_SETTINGS;
+  // 日付のルールは、入力の途中（まだ正しくない間）も種類と値を覚えておく
+  const [ruleKind, setRuleKind] = useState<RuleKind | null>(task.dateRule?.kind ?? null);
+  const [ruleDraft, setRuleDraft] = useState<RuleDraft>(() => draftOf(task.dateRule ?? null));
+
+  /** 正しいルールなら保存する（まだ正しくなければ、繰り返しなしにしておく） */
+  function saveRule(kind: RuleKind, draft: RuleDraft) {
+    try {
+      onSave({ dateRule: validateDateRule(ruleOf(kind, draft)), recurrence: null });
+    } catch {
+      onSave({ dateRule: null, recurrence: null });
+    }
+  }
+
+  const savedRule = ruleKind === null ? null : (task.dateRule ?? null);
+  const nextByRule =
+    savedRule !== null && dueDate !== null
+      ? nextDateRuleDate(savedRule, dueDate, today, settings)
+      : null;
 
   return (
     <div className="grid grid-cols-[6.5rem_1fr] items-start gap-2 py-1">
@@ -104,13 +141,20 @@ export function RecurrenceField({
       <div className="min-w-0 space-y-1.5">
         <select
           id={selectId}
-          value={preset}
+          value={ruleKind === null ? preset : `rule:${ruleKind}`}
           disabled={dueDate === null}
           aria-describedby={dueDate === null ? `${selectId}-hint` : undefined}
           onChange={(event) => {
             const value = PRESETS.find((p) => p === event.target.value);
+            const kind = RULE_KINDS.find((k) => `rule:${k}` === event.target.value);
             if (dueDate === null) return;
-            onSave({ recurrence: value ? presetRecurrence(value, dueDate) : null });
+            if (kind) {
+              setRuleKind(kind);
+              saveRule(kind, ruleDraft);
+              return;
+            }
+            setRuleKind(null);
+            onSave({ recurrence: value ? presetRecurrence(value, dueDate) : null, dateRule: null });
           }}
           className={controlClass}
         >
@@ -121,6 +165,15 @@ export function RecurrenceField({
                 {presetLabel(p, dueDate)}
               </option>
             ))}
+          {dueDate !== null && (
+            <optgroup label="日付のルール（営業日・祝日を考える）">
+              {RULE_KINDS.map((kind) => (
+                <option key={kind} value={`rule:${kind}`}>
+                  {RULE_KIND_LABELS[kind]}
+                </option>
+              ))}
+            </optgroup>
+          )}
         </select>
         {dueDate === null && (
           <p id={`${selectId}-hint`} className="px-2 text-xs text-ink-muted">
@@ -128,7 +181,27 @@ export function RecurrenceField({
           </p>
         )}
 
-        {rule !== null && dueDate !== null && (
+        {ruleKind !== null && dueDate !== null && (
+          <>
+            <DateRuleFields
+              kind={ruleKind}
+              draft={ruleDraft}
+              startDate={dueDate}
+              onChange={(patch) => {
+                const next = { ...ruleDraft, ...patch };
+                setRuleDraft(next);
+                saveRule(ruleKind, next);
+              }}
+            />
+            {nextByRule !== null && (
+              <p className="px-2 text-xs text-ink-muted">
+                完了にすると、次回分（{shortDateLabel(nextByRule)}）を作ります
+              </p>
+            )}
+          </>
+        )}
+
+        {ruleKind === null && rule !== null && dueDate !== null && (
           <div className="space-y-2 rounded-md bg-paper-sunken px-2 py-2">
             {preset !== 'weekdays' && (
               <IntervalInput

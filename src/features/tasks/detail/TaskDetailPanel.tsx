@@ -30,7 +30,8 @@ import { autoColorOf } from '../../../domain/taskColor';
 
 /**
  * タスクの詳細（小窓。予定の小窓と同じ形、2026-12-17 の依頼）。まず見るだけの表示で開き、
- * 右上の鉛筆で編集に切り替える（2026-12-18 の依頼）。編集の「保存」「キャンセル」は、見るだけの表示に戻る
+ * 右上の鉛筆で編集に切り替える（2026-12-18 の依頼）。編集の「保存」は見るだけの表示に戻り、
+ * 「キャンセル」は小窓ごと閉じる（2026-12-21 の依頼）
  */
 function TaskDetailBody({
   task,
@@ -107,7 +108,7 @@ function TaskDetail({
   statuses: readonly StatusDef[];
   tags: readonly Tag[];
   onClose: () => void;
-  /** 保存・キャンセルのあと（見るだけの表示へ戻る） */
+  /** 保存のあと（見るだけの表示へ戻る） */
   onDone: () => void;
   onDirtyChange: (dirty: boolean) => void;
 }) {
@@ -219,7 +220,14 @@ function TaskDetail({
           削除
         </Button>
         <span className="flex-1" />
-        <Button variant="ghost" onClick={onDone}>
+        {/* キャンセルは見るだけの表示に戻らず、小窓ごと閉じる（2026-12-21 の依頼） */}
+        <Button
+          variant="ghost"
+          onClick={() => {
+            onDirtyChange(false);
+            onClose();
+          }}
+        >
           キャンセル
         </Button>
         <Button variant="primary" onClick={save}>

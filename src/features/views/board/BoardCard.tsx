@@ -64,7 +64,10 @@ const CardBody = memo(function CardBody({ task, statuses, tags, now }: CardConte
         />
         <span className="min-w-0">{displayTitle(task)}</span>
       </p>
-      {(task.dueDate !== null || task.recurrence !== null || assigned.length > 0) && (
+      {(task.dueDate !== null ||
+        task.recurrence !== null ||
+        task.dateRule != null ||
+        assigned.length > 0) && (
         <div className="flex flex-wrap items-center gap-1.5">
           {/* 未分類（仕分け）の印は出さない。仕分けの機能はなくした（2026-12-17） */}
           {task.dueDate !== null && (
@@ -79,7 +82,7 @@ const CardBody = memo(function CardBody({ task, statuses, tags, now }: CardConte
               {overdue && <span className="sr-only">（期限切れ）</span>}
             </span>
           )}
-          <RecurrenceBadge recurrence={task.recurrence} />
+          <RecurrenceBadge recurrence={task.recurrence} dateRule={task.dateRule ?? null} />
           {assigned.map((tag) => (
             <span
               key={tag.id}
