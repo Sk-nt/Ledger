@@ -303,7 +303,9 @@ test('リスト：仕事のリストを作って予定を入れ、チェック�
   await dialog(page).getByRole('checkbox', { name: '終日' }).uncheck();
   await dialog(page).getByLabel('開始時刻').fill('14:00');
   await dialog(page).getByLabel('終了時刻').fill('15:00');
-  await dialog(page).getByLabel('カレンダーリスト', { exact: true }).selectOption({ label: '仕事' });
+  await dialog(page)
+    .getByLabel('カレンダーリスト', { exact: true })
+    .selectOption({ label: '仕事' });
   // 色はタイトルの左の丸。作る時点で自動の色が決まっていて、その色の名前で読み上げる（2026-12-21）
   await expect(dialog(page).getByRole('button', { name: /^色：.+/ })).toBeVisible();
   await expect(dialog(page).getByRole('button', { name: /自動/ })).toHaveCount(0);
