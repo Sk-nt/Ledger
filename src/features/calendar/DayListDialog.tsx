@@ -115,7 +115,8 @@ export function DayListDialog({
                             <span className="w-10 shrink-0 text-ink-muted tabular-nums">
                               {row.time ?? '終日'}
                             </span>
-                            <span style={barProps(eventColor(event)).style}
+                            <span
+                              style={barProps(eventColor(event)).style}
                               aria-hidden="true"
                               className={cx(
                                 'size-2.5 shrink-0 self-center rounded-full ring-1 ring-ink/20',
@@ -146,7 +147,8 @@ export function DayListDialog({
                           <span className="w-10 shrink-0 text-ink-muted tabular-nums">
                             {time ?? '終日'}
                           </span>
-                          <span style={barProps(taskColor(task)).style}
+                          <span
+                            style={barProps(taskColor(task)).style}
                             aria-hidden="true"
                             className={cx(
                               'h-3 w-1 shrink-0 self-center rounded-full ring-1 ring-ink/20',

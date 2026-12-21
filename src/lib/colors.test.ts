@@ -1,5 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { barProps, colorLabel, hexToHsl, hslToHex, isCustomColor, readableTextColor } from './colors';
+import {
+  barProps,
+  colorLabel,
+  hexToHsl,
+  hslToHex,
+  isCustomColor,
+  readableTextColor,
+} from './colors';
 
 describe('細かく決めた色', () => {
   it('色相・彩度・輝度と #rrggbb を行き来できる', () => {

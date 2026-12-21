@@ -192,21 +192,21 @@ function QuickAddForm() {
               change({ color });
             }}
           />
-        <input
-          id={titleId}
-          data-autofocus
-          value={title}
-          onChange={(event) => {
-            setTitle(event.target.value);
-            setError(null);
-          }}
-          placeholder="タイトルを追加（必須）"
-          autoComplete="off"
-          aria-required="true"
-          aria-invalid={error !== null}
-          aria-describedby={error === null ? undefined : errorId}
-          className={EDIT_DIALOG_NAME_INPUT_CLASS}
-        />
+          <input
+            id={titleId}
+            data-autofocus
+            value={title}
+            onChange={(event) => {
+              setTitle(event.target.value);
+              setError(null);
+            }}
+            placeholder="タイトルを追加（必須）"
+            autoComplete="off"
+            aria-required="true"
+            aria-invalid={error !== null}
+            aria-describedby={error === null ? undefined : errorId}
+            className={EDIT_DIALOG_NAME_INPUT_CLASS}
+          />
         </div>
         {error !== null && (
           <p id={errorId} role="alert" className="mt-1.5 text-sm text-red-800">

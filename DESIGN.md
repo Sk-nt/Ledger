@@ -85,7 +85,17 @@ type Timestamp = string; // ISO 8601（作成・更新・完了・削除の記�
 type StatusCategory = 'todo' | 'in_progress' | 'done' | 'on_hold';
 type Priority = 'high' | 'medium' | 'low';
 type ColorToken =
-  | 'red' | 'orange' | 'yellow' | 'green' | 'cyan' | 'blue' | 'purple' | 'pink' | 'brown' | 'black' | 'gray';
+  | 'red'
+  | 'orange'
+  | 'yellow'
+  | 'green'
+  | 'cyan'
+  | 'blue'
+  | 'purple'
+  | 'pink'
+  | 'brown'
+  | 'black'
+  | 'gray';
 // タスク・予定の色は、名前の色か細かく決めた色（#rrggbb）。2026-12-21
 type ColorValue = ColorToken | `#${string}`;
 

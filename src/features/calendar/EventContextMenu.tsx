@@ -21,7 +21,10 @@ import { reportActionError } from '../tasks/taskActions';
 import { eventClipboard } from './eventCopy';
 import { requestRemoveEvent } from './eventDelete';
 import { useEvents } from '../../state/liveData';
-import { blockKeyboardContextMenu, blockKeyboardContextMenuKey } from '../../lib/keyboardContextMenu';
+import {
+  blockKeyboardContextMenu,
+  blockKeyboardContextMenuKey,
+} from '../../lib/keyboardContextMenu';
 
 const CONTENT_CLASS = 'z-[60] min-w-48 rounded-lg bg-paper-raised p-1 shadow-xl ring-1 ring-line';
 const ITEM_CLASS =

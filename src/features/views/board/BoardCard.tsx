@@ -53,7 +53,8 @@ const CardBody = memo(function CardBody({ task, statuses, tags, now }: CardConte
         )}
       >
         {/* タスクの色（タイムライン・カレンダーの帯と同じ色）。名前はタイトルのままにするので見た目だけ */}
-        <span style={barProps(taskColor(task)).style}
+        <span
+          style={barProps(taskColor(task)).style}
           aria-hidden="true"
           className={cx(
             // 色を選ぶ画面と同じ色。薄い色でも見えるよう細い縁を付ける
@@ -63,9 +64,7 @@ const CardBody = memo(function CardBody({ task, statuses, tags, now }: CardConte
         />
         <span className="min-w-0">{displayTitle(task)}</span>
       </p>
-      {(task.dueDate !== null ||
-        task.recurrence !== null ||
-        assigned.length > 0) && (
+      {(task.dueDate !== null || task.recurrence !== null || assigned.length > 0) && (
         <div className="flex flex-wrap items-center gap-1.5">
           {/* 未分類（仕分け）の印は出さない。仕分けの機能はなくした（2026-12-17） */}
           {task.dueDate !== null && (
@@ -244,7 +243,10 @@ export const BoardCard = memo(function BoardCard({
   now,
   subtasks,
   onOpen,
-}: CardContentProps & { subtasks: readonly Task[]; onOpen: (id: string, mode?: 'view' | 'edit') => void }) {
+}: CardContentProps & {
+  subtasks: readonly Task[];
+  onOpen: (id: string, mode?: 'view' | 'edit') => void;
+}) {
   const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({
     id: task.id,
     data: { type: 'card', statusId: task.statusId },

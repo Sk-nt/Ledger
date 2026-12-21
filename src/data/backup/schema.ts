@@ -14,7 +14,10 @@ const timestamp = z.string().refine((value) => !Number.isNaN(Date.parse(value)),
 });
 const color = z.enum(COLOR_TOKENS);
 /** タスク・予定の帯の色：名前の色か、細かく決めた色（#rrggbb） */
-const colorValue = z.union([color, z.custom<`#${string}`>((v) => typeof v === 'string' && /^#[0-9a-f]{6}$/.test(v))]);
+const colorValue = z.union([
+  color,
+  z.custom<`#${string}`>((v) => typeof v === 'string' && /^#[0-9a-f]{6}$/.test(v)),
+]);
 const interval = z.number().int().min(1).max(99);
 const weekday = z.union([
   z.literal(0),

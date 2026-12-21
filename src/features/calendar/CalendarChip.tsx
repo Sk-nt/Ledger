@@ -55,7 +55,8 @@ export function EventChip({
         )}
       >
         {!event.allDay && occurrence.startDate === occurrence.endDate && (
-          <span style={barProps(color).style}
+          <span
+            style={barProps(color).style}
             aria-hidden="true"
             className={cx(
               'size-2.5 shrink-0 rounded-full ring-1 ring-ink/20',
@@ -101,7 +102,8 @@ export function TaskChip({
           className,
         )}
       >
-        <span style={barProps(taskColor(task)).style}
+        <span
+          style={barProps(taskColor(task)).style}
           aria-hidden="true"
           className={cx(
             'h-3 w-1 shrink-0 rounded-full ring-1 ring-ink/20',

@@ -144,7 +144,8 @@ export function DayTimeline({
           {allDay.map((task) => (
             <li key={task.id} className="min-w-0 max-w-full">
               <TaskContextMenu task={task}>
-                <button style={barProps(taskColor(task)).style}
+                <button
+                  style={barProps(taskColor(task)).style}
                   type="button"
                   data-task-opener={task.id}
                   onClick={(event) => {
@@ -209,7 +210,8 @@ export function DayTimeline({
                     className="absolute z-10"
                   >
                     <TaskContextMenu task={block.task}>
-                      <button style={barProps(taskColor(block.task)).style}
+                      <button
+                        style={barProps(taskColor(block.task)).style}
                         type="button"
                         data-task-opener={block.task.id}
                         // 名前は中身の文字から決める（見えている文字と食い違わないよう aria-label は付けない）

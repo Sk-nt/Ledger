@@ -161,26 +161,26 @@ function TaskDetail({
               change({ color });
             }}
           />
-        <input
-          value={title}
-          aria-label="タイトル"
-          placeholder="タイトルを追加"
-          autoComplete="off"
-          // 鉛筆で編集に切り替えたら、すぐ入力できるように
-          autoFocus
-          onChange={(event) => {
-            setTitle(event.target.value);
-            setError(null);
-          }}
-          onKeyDown={(event) => {
-            // タイトルで Enter を押したら保存する（予定の小窓と同じ）
-            if (event.key === 'Enter' && !event.nativeEvent.isComposing) {
-              event.preventDefault();
-              save();
-            }
-          }}
-          className={EDIT_DIALOG_NAME_INPUT_CLASS}
-        />
+          <input
+            value={title}
+            aria-label="タイトル"
+            placeholder="タイトルを追加"
+            autoComplete="off"
+            // 鉛筆で編集に切り替えたら、すぐ入力できるように
+            autoFocus
+            onChange={(event) => {
+              setTitle(event.target.value);
+              setError(null);
+            }}
+            onKeyDown={(event) => {
+              // タイトルで Enter を押したら保存する（予定の小窓と同じ）
+              if (event.key === 'Enter' && !event.nativeEvent.isComposing) {
+                event.preventDefault();
+                save();
+              }
+            }}
+            className={EDIT_DIALOG_NAME_INPUT_CLASS}
+          />
         </div>
         <section aria-label="タスクの設定">
           {/* サブタスクの追加欄はタグの下に置く（2026-12-18 の依頼） */}

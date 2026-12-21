@@ -217,11 +217,7 @@ describe('dueBucketOf', () => {
 describe('applyQuery', () => {
   it('絞り込み → 並び替え → グループ化の順に行う', () => {
     const result = applyQuery(
-      [
-        task({ title: 'B' }),
-        task({ title: 'A' }),
-        task({ title: 'C', statusId: 'done' }),
-      ],
+      [task({ title: 'B' }), task({ title: 'A' }), task({ title: 'C', statusId: 'done' })],
       {
         filters: [cond({ field: 'status', operator: 'isNot', value: ['done'] })],
         sorts: [{ field: 'title', direction: 'asc' }],

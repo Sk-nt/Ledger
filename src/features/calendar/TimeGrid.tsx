@@ -433,7 +433,8 @@ export function TimeGrid({
                         style={place(`e:${ev.id}`, start, end)}
                       >
                         <EventContextMenu event={ev}>
-                          <button style={barProps(eventColor(ev)).style}
+                          <button
+                            style={barProps(eventColor(ev)).style}
                             type="button"
                             aria-label={`${eventTitle(ev)}、${timeRange(start, end)}`}
                             onPointerDown={(e) => {
@@ -480,7 +481,8 @@ export function TimeGrid({
                           }}
                           className="flex size-full items-start gap-1 overflow-hidden rounded-md bg-paper-raised px-1.5 py-0.5 text-left text-xs text-ink shadow-sm ring-1 ring-line"
                         >
-                          <span style={barProps(taskColor(task)).style}
+                          <span
+                            style={barProps(taskColor(task)).style}
                             aria-hidden="true"
                             className={cx(
                               'mt-0.5 h-3 w-1 shrink-0 rounded-full ring-1 ring-ink/20',

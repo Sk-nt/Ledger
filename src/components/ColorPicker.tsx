@@ -186,8 +186,7 @@ function CustomColorFields({
       key: 'hue' as const,
       label: '色相',
       max: 360,
-      track:
-        'linear-gradient(to right, #f00, #ff0, #0f0, #0ff, #00f, #f0f, #f00)',
+      track: 'linear-gradient(to right, #f00, #ff0, #0f0, #0ff, #00f, #f0f, #f00)',
     },
     {
       key: 'saturation' as const,
@@ -215,7 +214,10 @@ function CustomColorFields({
       </div>
       {sliders.map((slider) => (
         <div key={slider.key} className="space-y-1">
-          <label htmlFor={`${ids}-${slider.key}`} className="flex justify-between text-xs text-ink-muted">
+          <label
+            htmlFor={`${ids}-${slider.key}`}
+            className="flex justify-between text-xs text-ink-muted"
+          >
             <span>{slider.label}</span>
             <span className="tabular-nums">{hsl[slider.key]}</span>
           </label>

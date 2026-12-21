@@ -21,7 +21,10 @@ import { useMediaQuery } from '../../state/media';
 import { useRepositories } from '../../state/repositoriesContext';
 import { useTaskPanel } from '../../state/taskPanel';
 import { deleteTaskWithUndo, postponeTask, saveTaskPatch, setTaskDone } from './taskActions';
-import { blockKeyboardContextMenu, blockKeyboardContextMenuKey } from '../../lib/keyboardContextMenu';
+import {
+  blockKeyboardContextMenu,
+  blockKeyboardContextMenuKey,
+} from '../../lib/keyboardContextMenu';
 
 const itemClass =
   'flex min-h-8 cursor-pointer items-center gap-2 rounded px-2 text-sm text-ink outline-none select-none data-[disabled]:cursor-default data-[disabled]:opacity-40 data-[highlighted]:bg-paper-sunken';

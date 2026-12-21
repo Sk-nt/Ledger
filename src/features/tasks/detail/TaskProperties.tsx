@@ -145,7 +145,6 @@ export function TaskProperties({
           </select>
         </PropertyRow>
 
-
         <DateTimeInputs
           label="開始日"
           date={task.startDate}

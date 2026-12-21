@@ -47,8 +47,14 @@ export const SHORTCUT_GROUPS: ShortcutGroup[] = [
   {
     title: 'タスク',
     entries: [
-      { keys: [[MOUSE_CLICK]], description: 'タスクの詳細を見る（ボード・カレンダー・タイムライン）' },
-      { keys: [[MOUSE_DOUBLE_CLICK]], description: 'タスクを編集で開く（ボード・カレンダー・タイムライン）' },
+      {
+        keys: [[MOUSE_CLICK]],
+        description: 'タスクの詳細を見る（ボード・カレンダー・タイムライン）',
+      },
+      {
+        keys: [[MOUSE_DOUBLE_CLICK]],
+        description: 'タスクを編集で開く（ボード・カレンダー・タイムライン）',
+      },
       { keys: [['F2']], description: '選んだタスクの名前を変える' },
       { keys: [[MOD_KEY, 'Enter']], description: 'タスクの詳細を保存して閉じる' },
       { keys: [['Esc']], description: 'タスクの詳細の変更を取り消して閉じる' },

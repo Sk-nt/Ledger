@@ -29,12 +29,7 @@ function DoneRow({
   const title = task.title === '' ? '無題' : task.title;
   return (
     <TaskContextMenu task={task}>
-      <li
-        className={cx(
-          'flex items-center rounded-md',
-          'hover:bg-paper-sunken',
-        )}
-      >
+      <li className={cx('flex items-center rounded-md', 'hover:bg-paper-sunken')}>
         <span className="flex w-9 shrink-0 justify-center">
           <DoneCheckbox task={task} statuses={statuses} />
         </span>

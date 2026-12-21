@@ -46,7 +46,8 @@ function EventRow({ occurrence }: { occurrence: EventOccurrence }) {
           }}
           className="flex min-h-10 w-full min-w-0 items-center gap-3 rounded-md px-3 py-1.5 text-left text-sm hover:bg-paper-sunken"
         >
-          <span style={barProps(eventColor(event)).style}
+          <span
+            style={barProps(eventColor(event)).style}
             aria-hidden="true"
             className={cx(
               'size-2.5 shrink-0 rounded-full ring-1 ring-ink/20',
