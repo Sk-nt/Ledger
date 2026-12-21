@@ -5,6 +5,7 @@ import {
   ListBulletsIcon as ListBullets,
   ListDashesIcon as ListTodo,
   PlusIcon as Plus,
+  PencilSimpleIcon as Pencil,
   TrashIcon as Trash2,
 } from '../../components/icons';
 import { useMemo, useState, type ReactNode } from 'react';
@@ -96,6 +97,7 @@ function ProjectLinks({ onNavigate }: SidebarProps) {
   const [creating, setCreating] = useState(false);
   // 右クリックメニューから削除しようとしているプロジェクト
   const [deleting, setDeleting] = useState<Project | null>(null);
+  const [editing, setEditing] = useState<Project | null>(null);
   const deletingTaskCount =
     deleting !== null && tasks.status === 'ready'
       ? tasks.data.filter((task) => task.projectId === deleting.id && task.deletedAt === null)
@@ -159,6 +161,16 @@ function ProjectLinks({ onNavigate }: SidebarProps) {
                   collisionPadding={8}
                   className="z-40 min-w-44 rounded-lg bg-paper-raised p-1 shadow-xl ring-1 ring-line"
                 >
+                  {/* 編集（名前・印）。2026-12-21 に消えていたのを戻した */}
+                  <ContextMenu.Item
+                    onSelect={() => {
+                      setEditing(project);
+                    }}
+                    className="flex min-h-8 cursor-pointer items-center gap-2 rounded px-2 text-sm text-ink outline-none select-none data-[highlighted]:bg-paper-sunken"
+                  >
+                    <Pencil aria-hidden="true" className="size-4" />
+                    編集
+                  </ContextMenu.Item>
                   <ContextMenu.Item
                     onSelect={() => {
                       setDeleting(project);
@@ -195,6 +207,24 @@ function ProjectLinks({ onNavigate }: SidebarProps) {
           showToast({ message: `プロジェクト「${target.name}」を削除しました` });
           // 開いていたプロジェクトを消したら「すべてのタスク」へ
           if (location.pathname === `/projects/${target.id}`) void navigate('/');
+        }}
+      />
+      <ProjectDialog
+        open={editing !== null}
+        onOpenChange={(open) => {
+          if (!open) setEditing(null);
+        }}
+        title="プロジェクトを編集"
+        initial={
+          editing === null
+            ? { name: '', icon: '', color: 'gray' }
+            : { name: editing.name, icon: editing.icon, color: editing.color }
+        }
+        submitLabel="保存する"
+        onSubmit={async (input) => {
+          if (editing === null) return;
+          await repositories.projects.update(editing.id, input);
+          setEditing(null);
         }}
       />
       <ProjectDialog

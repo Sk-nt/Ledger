@@ -3,9 +3,7 @@ import { useId, useState, type SubmitEvent } from 'react';
 import { Button } from '../../components/ui/Button';
 import { isDomainError } from '../../domain/errors';
 import type { ProjectInput } from '../../data/repositories';
-import { ColorPicker } from '../../components/ColorPicker';
 import { EDIT_DIALOG_NAME_INPUT_CLASS } from '../../components/ui/dialogClasses';
-import { isCustomColor } from '../../lib/colors';
 import { ProjectIconPicker } from './ProjectIconPicker';
 
 interface ProjectDialogProps {
@@ -59,17 +57,17 @@ function ProjectForm({
         <label htmlFor={nameId} className="sr-only">
           プロジェクトの名前
         </label>
-        {/* タスクと同じ形：色の丸・アイコン・下線だけの名前の欄（2026-12-21 の依頼） */}
+        {/* タスクと同じ形：印のボタンと下線だけの名前の欄（2026-12-21 の依頼） */}
         <div className="flex items-end gap-1">
-          <ColorPicker
-            value={color}
-            autoColor={color}
-            allowCustom={false}
-            onChange={(value) => {
-              if (!isCustomColor(value)) setColor(value);
+          {/* 印は色の丸・Lucide のアイコン・絵文字から 1 つ（2026-12-21 の依頼） */}
+          <ProjectIconPicker
+            icon={icon}
+            color={color}
+            onChange={(next) => {
+              setIcon(next.icon);
+              setColor(next.color);
             }}
           />
-          <ProjectIconPicker icon={icon} color={color} onChange={setIcon} />
           <input
             id={nameId}
             value={name}

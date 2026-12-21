@@ -111,22 +111,44 @@ test('サイドバーのプロジェクトを右クリックして削除でき�
   await expect(card(page, '棚を拭く')).toBeVisible();
 });
 
-test('プロジェクトのアイコンは Lucide の一覧からも選べ、色の丸・名前の欄はタスクと同じ形', async ({
+test('サイドバーのプロジェクトを右クリックして編集できる', async ({ page }) => {
+  await createProject(page, '庭', '🌱');
+  await (await menu(page)).getByRole('link', { name: /^庭/ }).click({ button: 'right' });
+  await page
+    .getByRole('menu', { name: 'プロジェクト「庭」の操作' })
+    .getByRole('menuitem', { name: '編集' })
+    .click();
+  const dialog = page.getByRole('dialog', { name: 'プロジェクトを編集' });
+  await expect(dialog.getByLabel('プロジェクトの名前')).toHaveValue('庭');
+  await dialog.getByLabel('プロジェクトの名前').fill('庭の手入れ');
+  await dialog.getByRole('button', { name: '保存する' }).click();
+  await expect(dialog).toBeHidden();
+  await expect((await menu(page)).getByRole('link', { name: /^庭の手入れ/ })).toBeVisible();
+});
+
+test('プロジェクトの印は、色の丸・ジャンル別の Lucide のアイコン・絵文字から 1 つ選ぶ', async ({
   page,
 }) => {
   await (await menu(page)).getByRole('button', { name: 'プロジェクトを追加' }).click();
   const dialog = page.getByRole('dialog', { name: 'プロジェクトを追加' });
-  await expect(dialog.getByRole('button', { name: /^色：/ })).toBeVisible();
   await dialog.getByLabel('プロジェクトの名前').fill('新規事業');
   await dialog.getByRole('button', { name: /^アイコン：/ }).click();
   const picker = page.getByRole('dialog', { name: 'アイコンを選ぶ' });
-  await expect(picker.getByRole('group', { name: 'アイコン' }).getByRole('button')).toHaveCount(50);
+  // 色の丸の欄と、8 つのジャンルの欄
+  await expect(picker.getByRole('radiogroup', { name: '色' }).getByRole('radio')).toHaveCount(11);
+  const genres = ['生活', '仕事・学習', '健康', 'コミュニケーション', '整理', '時間', '趣味', 'お出かけ'];
+  for (const genre of genres) {
+    await expect(picker.getByRole('group', { name: genre, exact: true })).toBeVisible();
+  }
   await expectAccessible(page, 'プロジェクトのアイコンの一覧');
-  await picker.getByRole('button', { name: 'ロケット' }).click();
+  await picker.getByRole('button', { name: '飛行機' }).click();
   await expect(picker).toBeHidden();
-  await expect(dialog.getByRole('button', { name: 'アイコン：ロケット' })).toBeVisible();
+  await expect(dialog.getByRole('button', { name: 'アイコン：飛行機' })).toBeVisible();
+  // 色の丸を選び直すと、色の丸の印になる
+  await dialog.getByRole('button', { name: /^アイコン：/ }).click();
+  await picker.getByRole('radiogroup', { name: '色' }).getByTitle('グリーン').click();
+  await expect(dialog.getByRole('button', { name: 'アイコン：色 グリーン' })).toBeVisible();
   await dialog.getByRole('button', { name: '追加する' }).click();
   await expect(dialog).toBeHidden();
-  // Lucide のアイコンは見出しの文字には入れない
   await expect(page.getByRole('heading', { level: 1, name: '新規事業' })).toBeVisible();
 });

@@ -609,6 +609,12 @@ function ScrollTimeline({
     if (viewWidth > 0) pendingRef.current ??= { date: days[visibleRange().first] ?? span.start };
     setViewWidth(width);
   });
+  // はじめの幅は、画面に描く前に測る（2026-12-21 の依頼：開いたときに 2 か月前が一瞬見えないように）。
+  // ResizeObserver は描いたあとに届くので、それだけだと左端（描いている範囲の先頭）が一度見えてしまう
+  useLayoutEffect(() => {
+    const element = regionRef.current;
+    if (element) measure(element);
+  }, []);
   useEffect(() => {
     const element = regionRef.current;
     if (!element) return;
