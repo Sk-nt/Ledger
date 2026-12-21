@@ -1,6 +1,7 @@
 import * as Dialog from '@radix-ui/react-dialog';
 import { XIcon as X } from '../../components/icons';
 import { SubtaskAddInput } from './detail/SubtaskAddInput';
+import { ADD_CARD_CLASS, AddCardHeader } from '../../components/ui/AddCard';
 import { useId, useMemo, useRef, useState, type KeyboardEvent, type SubmitEvent } from 'react';
 import { Button } from '../../components/ui/Button';
 import { LoadingState } from '../../components/ui/States';
@@ -40,6 +41,8 @@ function DraftSubtasks({
 }) {
   const headingId = useId();
   const [draft, setDraft] = useState('');
+  const [inputOpen, setInputOpen] = useState(false);
+  const inputId = useId();
 
   function add() {
     const trimmed = draft.trim();
@@ -56,14 +59,31 @@ function DraftSubtasks({
   }
 
   return (
-    <section aria-labelledby={headingId} className="space-y-1.5">
-      {/* 左に「サブタスク」、右に追加の欄（2026-12-21 の依頼。ほかの日にも作成と同じ並び） */}
-      <div className="flex items-center justify-between gap-2">
-        <h3 id={headingId} className="text-sm text-ink">
-          サブタスク
-        </h3>
-        <SubtaskAddInput value={draft} onChange={setDraft} onKeyDown={handleKeyDown} onBlur={add} />
-      </div>
+    // 予定の「ほかの日にも作成」と同じ形（2026-12-21 の依頼）。「サブタスクを追加」で名前の欄を出す
+    <section aria-labelledby={headingId} className={ADD_CARD_CLASS}>
+      <AddCardHeader
+        heading={
+          <h3 id={headingId} className="text-sm text-ink">
+            サブタスク
+          </h3>
+        }
+        open={inputOpen}
+        onToggle={() => {
+          setInputOpen((open) => !open);
+        }}
+        controls={inputId}
+        addLabel="サブタスクを追加"
+      />
+      {inputOpen && (
+        <div id={inputId}>
+          <SubtaskAddInput
+            value={draft}
+            onChange={setDraft}
+            onKeyDown={handleKeyDown}
+            onBlur={add}
+          />
+        </div>
+      )}
       {titles.length > 0 && (
         <ul aria-labelledby={headingId} className="divide-y divide-line/60 border-y border-line/60">
           {titles.map((title, index) => (
@@ -231,12 +251,10 @@ function QuickAddForm() {
         <TaskProperties task={draft} statuses={statuses.data} tags={tags.data} onChange={change} />
       )}
 
-      {/* サブタスク → メモの順（2026-12-21 の依頼。タスクの編集と同じ） */}
+      {/* 項目 → サブタスク → 関連ノート → メモの順（2026-12-21 の依頼。タスクの編集と同じ） */}
       <DraftSubtasks titles={subtasks} onChange={setSubtasks} />
 
-      <MemoField value={body} onChange={setBody} />
-
-      {/* 関連ノート（2026-12-21 の依頼。編集と同じ形）。追加したときに、選んだノートへ紐づける */}
+      {/* 関連ノート。追加したときに、選んだノートへ紐づける */}
       <RelatedNotesField
         related={linkedNotes}
         others={sortNotes(allNotes.filter((note) => !noteIds.includes(note.id)))}
@@ -248,6 +266,8 @@ function QuickAddForm() {
           setNoteIds((ids) => ids.filter((id) => id !== noteId));
         }}
       />
+
+      <MemoField value={body} onChange={setBody} />
 
       <div className="sticky bottom-0 -mx-5 flex items-center justify-end gap-2 border-t border-line bg-paper-sunken px-5 pt-3 pb-1 sm:-mx-6 sm:px-6">
         <Dialog.Close asChild>

@@ -23,6 +23,10 @@ function panel(page: Page) {
 
 async function addSubtask(page: Page, title: string) {
   const input = panel(page).getByRole('textbox', { name: 'サブタスクを追加' });
+  // 「サブタスクを追加」を押すと名前の欄が出る（2026-12-21）
+  if ((await input.count()) === 0) {
+    await panel(page).getByRole('button', { name: 'サブタスクを追加' }).click();
+  }
   await input.fill(title);
   await input.press('Enter');
   await expect(input).toHaveValue('');
@@ -101,6 +105,10 @@ test('親を削除するとサブタスクも一緒に消える', async ({ page 
 
 test('Enter を押さずに欄の外へ出ても、入力したサブタスクは追加される', async ({ page }) => {
   const input = panel(page).getByRole('textbox', { name: 'サブタスクを追加' });
+  // 「サブタスクを追加」を押すと名前の欄が出る（2026-12-21）
+  if ((await input.count()) === 0) {
+    await panel(page).getByRole('button', { name: 'サブタスクを追加' }).click();
+  }
   await input.fill('荷物をまとめる');
   await panel(page).getByRole('heading', { name: 'サブタスク' }).click();
   await expect(input).toHaveValue('');

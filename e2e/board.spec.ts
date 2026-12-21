@@ -205,6 +205,10 @@ test('サブタスクは別のカードにならず、親のカードの中で�
   await addTask(page, '引っ越し');
   await card(page, '引っ越し').dblclick();
   const input = page.getByRole('dialog').getByRole('textbox', { name: 'サブタスクを追加' });
+  // 「サブタスクを追加」を押すと名前の欄が出る（2026-12-21）
+  if ((await input.count()) === 0) {
+    await page.getByRole('dialog').getByRole('button', { name: 'サブタスクを追加' }).click();
+  }
   await input.fill('見積もりを取る');
   await input.press('Enter');
   await expect(input).toHaveValue('');
@@ -235,6 +239,10 @@ test('ボードのサブタスクを右クリックすると、そのサブタ�
   await addTask(page, '大掃除');
   await card(page, '大掃除').dblclick();
   const input = page.getByRole('dialog').getByRole('textbox', { name: 'サブタスクを追加' });
+  // 「サブタスクを追加」を押すと名前の欄が出る（2026-12-21）
+  if ((await input.count()) === 0) {
+    await page.getByRole('dialog').getByRole('button', { name: 'サブタスクを追加' }).click();
+  }
   await input.fill('窓を拭く');
   await input.press('Enter');
   await expect(input).toHaveValue('');

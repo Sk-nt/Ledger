@@ -107,7 +107,7 @@ function valuesOf(event: CalendarEvent): FormValues {
 /**
  * 予定を作る・見る・変える小窓。繰り返しの予定は、全部の回をまとめて変える・消す。
  * 既にある予定は、まず見るだけの表示で開き、右上の鉛筆で編集に切り替える（2026-12-18 の依頼）。
- * 編集の「保存」「キャンセル」は、見るだけの表示に戻る
+ * 編集の「保存」「キャンセル」は、小窓ごと閉じる（2026-12-21 の依頼）
  */
 export function EventDialog() {
   const { target, serial } = useEventDialog();
@@ -206,13 +206,8 @@ function EventDialogBody({
         // 編集に切り替えるたび、いまの予定の中身から始める
         initial={editing ? valuesOf(editing) : initial}
         editing={editing}
-        onDone={
-          editing
-            ? () => {
-                setMode('view');
-              }
-            : close
-        }
+        // 保存・キャンセルのあとは、見るだけの表示に戻らず小窓ごと閉じる（2026-12-21 の依頼）
+        onDone={close}
       />
     </>
   );
@@ -225,7 +220,7 @@ function EventForm({
 }: {
   initial: FormValues;
   editing: CalendarEvent | null;
-  /** 保存・キャンセルのあと（編集なら見るだけの表示へ、作るときは閉じる） */
+  /** 保存・キャンセルのあと（小窓を閉じる） */
   onDone: () => void;
 }) {
   const repositories = useRepositories();

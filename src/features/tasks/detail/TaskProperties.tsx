@@ -103,6 +103,38 @@ export function TaskProperties({ task, statuses, tags, onChange }: TaskPropertie
 
   return (
     <div className="space-y-3">
+      {/* 並び：カレンダーリスト・プロジェクト → ステータス → 日付 → 繰り返し・リマインド → タグ（2026-12-21 の依頼） */}
+      <FormCard>
+        <PropertyRow label="カレンダーリスト" htmlFor={listId}>
+          <select
+            id={listId}
+            value={knownListId(taskListId(task), lists)}
+            onChange={(event) => {
+              const value = event.target.value;
+              save({ calendarListId: value === MAIN_LIST_ID ? null : value });
+            }}
+            className={FORM_CARD_SELECT_CLASS}
+          >
+            {lists.map((list) => (
+              <option key={list.id} value={list.id}>
+                {list.name}
+              </option>
+            ))}
+          </select>
+        </PropertyRow>
+
+        <PropertyRow label="プロジェクト" htmlFor={projectId}>
+          <ProjectSelect
+            id={projectId}
+            value={task.projectId}
+            onChange={(next) => {
+              save({ projectId: next });
+            }}
+            className={FORM_CARD_SELECT_CLASS}
+          />
+        </PropertyRow>
+      </FormCard>
+
       <FormCard>
         <PropertyRow label="ステータス" htmlFor={statusId}>
           <select
@@ -158,37 +190,6 @@ export function TaskProperties({ task, statuses, tags, onChange }: TaskPropertie
             onChange={(reminders) => {
               save({ reminders });
             }}
-          />
-        </PropertyRow>
-      </FormCard>
-
-      <FormCard>
-        <PropertyRow label="カレンダーリスト" htmlFor={listId}>
-          <select
-            id={listId}
-            value={knownListId(taskListId(task), lists)}
-            onChange={(event) => {
-              const value = event.target.value;
-              save({ calendarListId: value === MAIN_LIST_ID ? null : value });
-            }}
-            className={FORM_CARD_SELECT_CLASS}
-          >
-            {lists.map((list) => (
-              <option key={list.id} value={list.id}>
-                {list.name}
-              </option>
-            ))}
-          </select>
-        </PropertyRow>
-
-        <PropertyRow label="プロジェクト" htmlFor={projectId}>
-          <ProjectSelect
-            id={projectId}
-            value={task.projectId}
-            onChange={(next) => {
-              save({ projectId: next });
-            }}
-            className={FORM_CARD_SELECT_CLASS}
           />
         </PropertyRow>
       </FormCard>

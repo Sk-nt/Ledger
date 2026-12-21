@@ -39,8 +39,8 @@ test('＋ボタンで追加し、タップで開く詳細の小窓で編集で�
 
   // 狭い画面でも、項目は詳細の 1 列の中にそのまま並ぶ
   await panel.getByLabel('ステータス', { exact: true }).selectOption({ label: '進行中' });
+  // 保存すると小窓ごと閉じる（2026-12-21）
   await panel.getByRole('button', { name: '保存', exact: true }).tap();
-  await panel.getByRole('button', { name: '閉じる', exact: true }).tap();
   await expect(panel).toBeHidden();
   await expect(column(page, '進行中')).toContainText('スマホで追加');
 });

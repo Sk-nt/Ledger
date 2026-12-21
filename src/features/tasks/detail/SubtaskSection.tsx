@@ -14,6 +14,7 @@ import { ProgressBadge } from '../../views/tree/TreeControls';
 import { reportActionError, saveTaskPatch } from '../taskActions';
 import { TaskContextMenu } from '../TaskContextMenu';
 import { SubtaskAddInput } from './SubtaskAddInput';
+import { ADD_CARD_CLASS, AddCardHeader } from '../../../components/ui/AddCard';
 
 function displayTitle(task: Task): string {
   return task.title === '' ? '無題' : task.title;
@@ -39,6 +40,8 @@ export function SubtaskSection({
   const headingId = useId();
   const [title, setTitle] = useState('');
   const [adding, setAdding] = useState(false);
+  const [inputOpen, setInputOpen] = useState(false);
+  const inputId = useId();
 
   const parent = task.parentId === null ? undefined : allTasks.find((t) => t.id === task.parentId);
   const children = sortByOrder(allTasks.filter((t) => t.parentId === task.id));
@@ -77,7 +80,8 @@ export function SubtaskSection({
   }
 
   return (
-    <section aria-labelledby={headingId} className="space-y-2">
+    // 予定の「ほかの日にも作成」と同じ形：白い面に、左に名前・右に「サブタスクを追加」（2026-12-21 の依頼）
+    <section aria-labelledby={headingId} className={ADD_CARD_CLASS}>
       {parent && (
         <button
           type="button"
@@ -91,30 +95,42 @@ export function SubtaskSection({
         </button>
       )}
       {!(readOnly && children.length === 0) && (
-        <div className="flex items-center gap-2">
-          <h2 id={headingId} className={cx('text-sm text-ink', readOnly && 'font-medium')}>
-            サブタスク
-          </h2>
-          <ProgressBadge progress={children.length > 0 ? { done, total: children.length } : null} />
-          {/* 右に追加の欄（2026-12-21 の依頼。ほかの日にも作成と同じ並び） */}
-          {!readOnly && (
-            <form onSubmit={handleSubmit} className="ml-auto flex items-center gap-1.5">
-              <SubtaskAddInput value={title} onChange={setTitle} onBlur={add} />
-              {title.trim() !== '' && (
-                <button
-                  type="submit"
-                  // 押す前に欄から出て二重に追加しないよう、フォーカスを移さない
-                  onMouseDown={(event) => {
-                    event.preventDefault();
-                  }}
-                  className="min-h-8 shrink-0 rounded-md bg-ai-fill px-3 text-xs font-medium text-on-ai-fill hover:bg-ai-fill-hover"
-                >
-                  追加
-                </button>
-              )}
-            </form>
+        <AddCardHeader
+          heading={
+            <span className="flex items-center gap-2">
+              <h2 id={headingId} className={cx('text-sm text-ink', readOnly && 'font-medium')}>
+                サブタスク
+              </h2>
+              <ProgressBadge
+                progress={children.length > 0 ? { done, total: children.length } : null}
+              />
+            </span>
+          }
+          open={inputOpen}
+          onToggle={() => {
+            setInputOpen((open) => !open);
+          }}
+          controls={inputId}
+          addLabel="サブタスクを追加"
+          readOnly={readOnly}
+        />
+      )}
+      {!readOnly && inputOpen && (
+        <form id={inputId} onSubmit={handleSubmit} className="flex items-center gap-1.5">
+          <SubtaskAddInput value={title} onChange={setTitle} onBlur={add} />
+          {title.trim() !== '' && (
+            <button
+              type="submit"
+              // 押す前に欄から出て二重に追加しないよう、フォーカスを移さない
+              onMouseDown={(event) => {
+                event.preventDefault();
+              }}
+              className="min-h-9 shrink-0 rounded-md bg-ai-fill px-3 text-xs font-medium text-on-ai-fill hover:bg-ai-fill-hover"
+            >
+              追加
+            </button>
           )}
-        </div>
+        </form>
       )}
       {children.length > 0 && (
         <ul aria-labelledby={headingId} className="divide-y divide-line/60 border-y border-line/60">

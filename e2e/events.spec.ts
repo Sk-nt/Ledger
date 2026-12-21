@@ -81,7 +81,7 @@ test('予定を作って週・月で見て、変えて、消して元に戻せ�
   await page.getByRole('button', { name: '次の月' }).click();
   await expect(page.getByRole('button', { name: /定例\s*、/ }).nth(3)).toBeVisible();
 
-  // 押すと見るだけの小窓。右上の鉛筆で編集に切り替え、時刻を変えて保存すると見るだけの表示に戻る
+  // 押すと見るだけの小窓。右上の鉛筆で編集に切り替え、時刻を変えて保存すると小窓を閉じる
   await page.getByRole('button', { name: '今日' }).click();
   await setView(page, '週');
   await block.click();
@@ -89,9 +89,9 @@ test('予定を作って週・月で見て、変えて、消して元に戻せ�
   await expect(viewDialog(page, '定例').getByRole('textbox')).toHaveCount(0);
   await editEvent(page);
   await dialog(page).getByLabel('終了時刻').fill('12:00');
+  // 保存すると小窓ごと閉じる（2026-12-21 の依頼で、見るだけの表示に戻るのをやめた）
   await dialog(page).getByRole('button', { name: '保存' }).click();
-  await expect(viewDialog(page, '定例')).toContainText('10:00〜12:00');
-  await page.keyboard.press('Escape');
+  await expect(page.getByRole('dialog')).toBeHidden();
   await expect(page.getByRole('button', { name: '定例、10:00〜12:00' })).toBeVisible();
 
   // ダブルクリックすると、はじめから編集の形で開く（2026-12-21）
@@ -716,13 +716,11 @@ test('予定は見るだけの表示で開き、入っている項目だけを�
   await expect(link).toHaveAttribute('rel', /noopener/);
   await expectAccessible(page, '予定の詳細');
 
-  // 鉛筆で編集に切り替え、キャンセルすると見るだけの表示に戻る
+  // 鉛筆で編集に切り替え、キャンセルすると小窓ごと閉じる（2026-12-21 の依頼）
   await editEvent(page);
   await expect(dialog(page).getByRole('textbox', { name: 'タイトル' })).toHaveValue('説明会');
   await dialog(page).getByRole('button', { name: 'キャンセル' }).click();
-  await expect(view.getByRole('button', { name: '予定を編集' })).toBeVisible();
-  await view.getByRole('button', { name: '閉じる', exact: true }).click();
-  await expect(view).toBeHidden();
+  await expect(page.getByRole('dialog')).toBeHidden();
 });
 
 test('見出しは「年月」‹ 今日 › の順で、月の表示ではカレンダーのボタンから年と月を選んで移れる', async ({

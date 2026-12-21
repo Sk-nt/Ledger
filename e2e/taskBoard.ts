@@ -55,13 +55,11 @@ export async function openTask(page: Page, title: string) {
 }
 
 /**
- * 詳細の小窓で「保存」を押し（見るだけの表示に戻る）、右上の × で閉じる
+ * 詳細の小窓で「保存」を押して閉じる（保存すると小窓ごと閉じる。2026-12-21）
  * （小窓の中の変更は保存するまで反映されない）
  */
 export async function closeTask(page: Page) {
   await detail(page).getByRole('button', { name: '保存', exact: true }).click();
-  await expect(detail(page).getByRole('button', { name: 'タスクを編集' })).toBeVisible();
-  await detail(page).getByRole('button', { name: '閉じる', exact: true }).click();
   await expect(detail(page)).toBeHidden();
 }
 

@@ -80,9 +80,10 @@ function TaskDetailBody({
       statuses={statuses}
       tags={tags}
       onClose={onClose}
+      // 保存したら、見るだけの表示に戻らず小窓ごと閉じる（2026-12-21 の依頼。キャンセルと同じ）
       onDone={() => {
         onDirtyChange(false);
-        setMode('view');
+        onClose();
       }}
       onDirtyChange={onDirtyChange}
     />
@@ -108,7 +109,7 @@ function TaskDetail({
   statuses: readonly StatusDef[];
   tags: readonly Tag[];
   onClose: () => void;
-  /** 保存のあと（見るだけの表示へ戻る） */
+  /** 保存のあと（小窓を閉じる） */
   onDone: () => void;
   onDirtyChange: (dirty: boolean) => void;
 }) {
@@ -152,7 +153,7 @@ function TaskDetail({
       className="flex min-h-0 flex-col"
     >
       <Dialog.Title className={EDIT_DIALOG_TITLE_CLASS}>タスクを編集</Dialog.Title>
-      {/* 追加の画面と同じ形・同じ並び（2026-12-21 の依頼）：タイトル → 項目 → サブタスク → メモ → 関連ノート */}
+      {/* 追加の画面と同じ形・同じ並び（2026-12-21 の依頼）：タイトル → 項目 → サブタスク → 関連ノート → メモ */}
       <div className="-mx-1 min-h-0 flex-1 space-y-4 overflow-y-auto px-1 pb-1">
         {/* タイトルの欄は予定の小窓と同じ形。色はタイトルの左の丸から選ぶ（2026-12-21 の依頼） */}
         <div className="flex items-end gap-2">
@@ -188,13 +189,13 @@ function TaskDetail({
           <TaskProperties task={view} statuses={statuses} tags={tags} onChange={change} />
         </section>
         <SubtaskSection task={task} allTasks={allTasks} statuses={statuses} />
+        <RelatedNotes task={task} />
         <MemoField
           value={view.body}
           onChange={(body) => {
             change({ body });
           }}
         />
-        <RelatedNotes task={task} />
       </div>
       {error !== null && (
         <p role="alert" className="mt-3 shrink-0 text-sm text-red-800">

@@ -184,6 +184,8 @@ test('フォルダを消すと、中のノートは残ってフォルダなし�
 test('タスクの詳細パネルから、紐づいたノートを作れる', async ({ page }) => {
   await addTask(page, '旅行の計画');
   await openTask(page, '旅行の計画');
+  // 関連ノートの「ノートを追加」で、作るボタンと紐づけられるノートを出す（2026-12-21）
+  await page.getByRole('dialog').getByRole('button', { name: 'ノートを追加' }).click();
   await page.getByRole('dialog').getByRole('button', { name: 'ノートを作る' }).click();
   await expect(page.getByRole('textbox', { name: 'ノートのタイトル' })).toBeFocused();
   await page.keyboard.type('持ち物リスト');

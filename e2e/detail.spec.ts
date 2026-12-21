@@ -58,7 +58,7 @@ test('カードをダブルクリックすると詳細が小窓で開き、URL �
       .getByLabel('ステータス', { exact: true }),
   ).toBeVisible();
   await expect(panel(page).getByRole('textbox', { name: 'メモ', exact: true })).toBeVisible();
-  await expect(panel(page).getByRole('textbox', { name: 'サブタスクを追加' })).toBeAttached();
+  await expect(panel(page).getByRole('button', { name: 'サブタスクを追加' })).toBeVisible();
 
   // リロードすると、見るだけの表示で開き直す
   await page.reload();
@@ -131,18 +131,15 @@ test('メモを Markdown で書くと、保存したあとの見るだけの表�
     .fill('## 議題\n\n- [ ] 予算の確認\n- **日程**を決める\n\n<script>alert(1)</script>');
   // 編集の画面は追加の画面と同じ形（プレビューの切り替えはない。2026-12-21）
   await expect(p.getByRole('button', { name: 'プレビュー' })).toHaveCount(0);
+  // 保存すると小窓ごと閉じる。1 回押して見るだけの表示で開くと、整えて出す
   await p.getByRole('button', { name: '保存', exact: true }).click();
+  await expect(p).toBeHidden();
+  await card(page, '会議の準備').click();
   await expect(p.getByRole('heading', { name: '議題' })).toBeVisible();
   await expect(p.getByRole('checkbox')).toBeVisible();
   await expect(p.locator('.markdown strong')).toHaveText('日程');
   // 生の HTML は要素として出力しない
   await expect(p.locator('.markdown script')).toHaveCount(0);
-
-  // 閉じて開き直しても残っている
-  await p.getByRole('button', { name: '閉じる', exact: true }).click();
-  await expect(p).toBeHidden();
-  await card(page, '会議の準備').click();
-  await expect(panel(page).getByRole('heading', { name: '議題' })).toBeVisible();
 });
 
 test('詳細から削除すると閉じて、「元に戻す」で戻せる', async ({ page }) => {
@@ -232,20 +229,24 @@ test('詳細は見るだけの表示で開き、入っている項目だけを�
   await expect(panel(page)).toBeHidden();
 });
 
-test('編集は追加と同じ並び（タグ → サブタスク → メモ → 関連ノート）で、見る画面では作成・更新の日時を下の欄に出す', async ({
+test('編集は追加と同じ並び（タグ → サブタスク → 関連ノート → メモ）で、見る画面では作成・更新の日時を下の欄に出す', async ({
   page,
 }) => {
   await addTask(page, '並びのタスク');
   const p = await openTask(page, '並びのタスク');
   const settings = p.getByRole('region', { name: 'タスクの設定' });
-  await expect(p.getByRole('textbox', { name: 'サブタスクを追加' })).toBeVisible();
+  await expect(p.getByRole('button', { name: 'サブタスクを追加' })).toBeVisible();
+  // 項目は カレンダーリスト → ステータス の順（2026-12-21 の依頼）
+  const listBox = await settings.getByLabel('カレンダーリスト', { exact: true }).boundingBox();
+  const statusBox = await settings.getByLabel('ステータス', { exact: true }).boundingBox();
+  expect(listBox?.y ?? 0).toBeLessThan(statusBox?.y ?? 0);
   const tagBox = await settings.getByRole('textbox', { name: 'タグを追加' }).boundingBox();
-  const subtaskBox = await p.getByRole('textbox', { name: 'サブタスクを追加' }).boundingBox();
-  const memoBox = await p.getByRole('textbox', { name: 'メモ', exact: true }).boundingBox();
+  const subtaskBox = await p.getByRole('button', { name: 'サブタスクを追加' }).boundingBox();
   const notesBox = await p.getByRole('heading', { name: '関連ノート' }).boundingBox();
+  const memoBox = await p.getByRole('textbox', { name: 'メモ', exact: true }).boundingBox();
   expect(subtaskBox?.y ?? 0).toBeGreaterThan(tagBox?.y ?? 0);
-  expect(subtaskBox?.y ?? 0).toBeLessThan(memoBox?.y ?? 0);
-  expect(notesBox?.y ?? 0).toBeGreaterThan(memoBox?.y ?? 0);
+  expect(notesBox?.y ?? 0).toBeGreaterThan(subtaskBox?.y ?? 0);
+  expect(memoBox?.y ?? 0).toBeGreaterThan(notesBox?.y ?? 0);
   // 作成・更新の日時と +1 は、編集の画面には出さない
   await expect(p.getByText('作成', { exact: true })).toHaveCount(0);
 
