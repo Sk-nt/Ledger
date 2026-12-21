@@ -49,9 +49,9 @@ function SpanBar({
 const WHEEL_THRESHOLD = 40;
 /**
  * 月を動かしたあと、次に動かせるまでの時間（1 回のスクロールで何か月も飛ばないように）。
- * 2026-12-18 の依頼で、回し続けたときの間を 450ms → 200ms → 133ms（200ms の 2/3）と縮めた
+ * 2026-12-18 の依頼で、回し続けたときの間を 450ms → 200ms → 133ms（200ms の 2/3）→ 50ms（2026-12-21）と縮めた
  */
-const WHEEL_COOLDOWN_MS = 133;
+const WHEEL_COOLDOWN_MS = 50;
 
 /** 1 マスに出す数（それより多ければ「ほか N 件」） */
 const MAX_ITEMS = 3;
