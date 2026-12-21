@@ -92,7 +92,7 @@ function MenuItems({ event }: { event: CalendarEvent }) {
         <span
           aria-hidden="true"
           className={cx(
-            'size-3.5 shrink-0 rounded-full ring-1 ring-ink/20',
+            'size-3.5 shrink-0 rounded-full',
             COLOR_STYLES[color].bar,
           )}
         />
@@ -136,7 +136,7 @@ function MenuItems({ event }: { event: CalendarEvent }) {
             aria-hidden="true"
             style={barProps(event.color ?? autoColor).style}
             className={cx(
-              'size-4 shrink-0 rounded-full ring-1 ring-ink/20',
+              'size-4 shrink-0 rounded-full',
               barProps(event.color ?? autoColor).className,
             )}
           />

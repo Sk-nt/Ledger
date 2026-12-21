@@ -202,7 +202,7 @@ export function QuickCalendar() {
                           style={barProps(eventColor(event)).style}
                           aria-hidden="true"
                           className={cx(
-                            'size-2.5 shrink-0 self-center rounded-full ring-1 ring-ink/20',
+                            'size-2.5 shrink-0 self-center rounded-full',
                             barProps(eventColor(event)).className,
                           )}
                         />
@@ -234,7 +234,7 @@ export function QuickCalendar() {
                       style={barProps(taskColor(task)).style}
                       aria-hidden="true"
                       className={cx(
-                        'h-3 w-1 shrink-0 self-center rounded-full ring-1 ring-ink/20',
+                        'h-3 w-1 shrink-0 self-center rounded-full',
                         barProps(taskColor(task)).className,
                       )}
                     />

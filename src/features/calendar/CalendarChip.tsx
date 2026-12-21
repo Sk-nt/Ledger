@@ -60,7 +60,7 @@ export function EventChip({
             style={barProps(color).style}
             aria-hidden="true"
             className={cx(
-              'size-2.5 shrink-0 rounded-full ring-1 ring-ink/20',
+              'size-2.5 shrink-0 rounded-full',
               barProps(color).className,
             )}
           />
@@ -107,7 +107,7 @@ export function TaskChip({
           style={barProps(taskColor(task)).style}
           aria-hidden="true"
           className={cx(
-            'h-3 w-1 shrink-0 rounded-full ring-1 ring-ink/20',
+            'h-3 w-1 shrink-0 rounded-full',
             barProps(taskColor(task)).className,
           )}
         />

@@ -488,7 +488,7 @@ export function TimeGrid({
                             style={barProps(taskColor(task)).style}
                             aria-hidden="true"
                             className={cx(
-                              'mt-0.5 h-3 w-1 shrink-0 rounded-full ring-1 ring-ink/20',
+                              'mt-0.5 h-3 w-1 shrink-0 rounded-full',
                               barProps(taskColor(task)).className,
                             )}
                           />

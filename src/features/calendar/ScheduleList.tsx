@@ -50,7 +50,7 @@ function EventRow({ occurrence }: { occurrence: EventOccurrence }) {
             style={barProps(eventColor(event)).style}
             aria-hidden="true"
             className={cx(
-              'size-2.5 shrink-0 rounded-full ring-1 ring-ink/20',
+              'size-2.5 shrink-0 rounded-full',
               barProps(eventColor(event)).className,
             )}
           />

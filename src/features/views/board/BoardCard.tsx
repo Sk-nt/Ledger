@@ -57,8 +57,8 @@ const CardBody = memo(function CardBody({ task, statuses, tags, now }: CardConte
           style={barProps(taskColor(task)).style}
           aria-hidden="true"
           className={cx(
-            // 色を選ぶ画面と同じ色。薄い色でも見えるよう細い縁を付ける
-            'mt-1 size-2.5 shrink-0 rounded-full ring-1 ring-ink/20',
+            // 色を選ぶ画面と同じ色。縁は付けない（2026-12-21 の依頼：枠不要）
+            'mt-1 size-2.5 shrink-0 rounded-full',
             barProps(taskColor(task)).className,
           )}
         />
