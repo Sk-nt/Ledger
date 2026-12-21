@@ -214,9 +214,7 @@ export function lucideIconValue(key: string): string {
  * 「lucide:キー」なら Lucide のアイコン、それ以外は絵文字。知らないキーの Lucide は色の丸にする
  */
 export type ProjectMark =
-  | { kind: 'color' }
-  | { kind: 'lucide'; item: ProjectIconItem }
-  | { kind: 'emoji'; text: string };
+  { kind: 'color' } | { kind: 'lucide'; item: ProjectIconItem } | { kind: 'emoji'; text: string };
 
 export function projectMarkOf(icon: string): ProjectMark {
   if (icon === '') return { kind: 'color' };

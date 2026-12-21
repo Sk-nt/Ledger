@@ -136,7 +136,16 @@ test('プロジェクトの印は、色の丸・ジャンル別の Lucide のア
   const picker = page.getByRole('dialog', { name: 'アイコンを選ぶ' });
   // 色の丸の欄と、8 つのジャンルの欄
   await expect(picker.getByRole('radiogroup', { name: '色' }).getByRole('radio')).toHaveCount(11);
-  const genres = ['生活', '仕事・学習', '健康', 'コミュニケーション', '整理', '時間', '趣味', 'お出かけ'];
+  const genres = [
+    '生活',
+    '仕事・学習',
+    '健康',
+    'コミュニケーション',
+    '整理',
+    '時間',
+    '趣味',
+    'お出かけ',
+  ];
   for (const genre of genres) {
     await expect(picker.getByRole('group', { name: genre, exact: true })).toBeVisible();
   }
