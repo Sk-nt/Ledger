@@ -19,7 +19,10 @@ export function ProjectIcon({
     return (
       <span
         aria-hidden="true"
-        className={cx('inline-flex size-4 shrink-0 items-center justify-center text-sm leading-none', className)}
+        className={cx(
+          'inline-flex size-4 shrink-0 items-center justify-center text-sm leading-none',
+          className,
+        )}
       >
         {project.icon}
       </span>

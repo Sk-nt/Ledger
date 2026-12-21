@@ -1,7 +1,14 @@
 import * as Popover from '@radix-ui/react-popover';
 import { useId, useState } from 'react';
 import { COLOR_TOKENS, type ColorToken, type ColorValue } from '../domain/types';
-import { COLOR_STYLES, barProps, colorLabel, hexToHsl, hslToHex, isCustomColor } from '../lib/colors';
+import {
+  COLOR_STYLES,
+  barProps,
+  colorLabel,
+  hexToHsl,
+  hslToHex,
+  isCustomColor,
+} from '../lib/colors';
 import { cx } from '../lib/cx';
 
 /** レインボーの丸（細かく色を決めるボタン） */
