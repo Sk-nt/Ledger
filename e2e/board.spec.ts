@@ -296,6 +296,29 @@ test('完了したタスクは下の一覧に出る', async ({ page }) => {
   await expect(done.getByText('完了したものはまだありません。')).toBeVisible();
 });
 
+test('完了したタスクは、確かめてからまとめて削除でき、「元に戻す」で戻せる', async ({ page }) => {
+  await addTask(page, '残すカード');
+  await addTask(page, '済んだ 1');
+  await addTask(page, '済んだ 2');
+  await page.getByRole('checkbox', { name: '「済んだ 1」を完了にする' }).click();
+  await page.getByRole('checkbox', { name: '「済んだ 2」を完了にする' }).click();
+
+  const done = page.getByRole('region', { name: /^完了したタスク/ });
+  await expect(done.getByRole('button', { name: /^完了したタスク/ })).toContainText('2 件');
+  await done.getByRole('button', { name: '完了したものをすべて削除' }).click();
+  const confirm = page.getByRole('alertdialog');
+  await expect(confirm).toContainText('完了したタスク 2 件');
+  await confirm.getByRole('button', { name: '削除する' }).click();
+  await expect(confirm).toBeHidden();
+  await expect(done.getByRole('button', { name: /^完了したタスク/ })).toContainText('0 件');
+  // 完了していないタスクは残る。完了したものがなければ押せない
+  await expect(card(page, '残すカード')).toBeVisible();
+  await expect(done.getByRole('button', { name: '完了したものをすべて削除' })).toBeDisabled();
+
+  await page.getByRole('button', { name: '元に戻す' }).click();
+  await expect(done.getByRole('button', { name: /^完了したタスク/ })).toContainText('2 件');
+});
+
 test('カードをダブルクリックしても、カードの文字は選択されない', async ({ page }) => {
   await addTask(page, '選ばれない文字');
   await card(page, '選ばれない文字').dblclick();

@@ -30,6 +30,27 @@ export async function deleteTaskWithUndo(repositories: Repositories, task: Task)
   }
 }
 
+/**
+ * 完了したタスクをまとめてゴミ箱に入れ、「元に戻す」トーストを出す（2026-12-21 の依頼）。
+ * サブタスクも一緒に入る。前のタスクを消したときに一緒に入ったものは飛ばす。
+ * 失敗したら例外を投げる（確認の小窓にエラーを出す）
+ */
+export async function deleteDoneTasksWithUndo(
+  repositories: Repositories,
+  tasks: readonly Task[],
+): Promise<void> {
+  const removed = new Set<string>();
+  for (const task of tasks) {
+    if (removed.has(task.id)) continue;
+    for (const id of await repositories.tasks.softDelete(task.id)) removed.add(id);
+  }
+  if (removed.size === 0) return;
+  const ids = [...removed];
+  showUndoToast(`完了したタスク ${String(tasks.length)} 件を削除しました`, async () => {
+    await repositories.tasks.restore(ids);
+  });
+}
+
 /** 繰り返しタスクを完了にして次回分ができたら、その日付を知らせる */
 export async function announceNextOccurrence(
   repositories: Repositories,

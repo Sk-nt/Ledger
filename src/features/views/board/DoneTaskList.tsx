@@ -14,6 +14,7 @@ import { useTaskPanel } from '../../../state/taskPanel';
 import { openTaskOnClick } from '../../tasks/taskClick';
 import type { StatusDef, Task } from '../../../domain/types';
 import { TaskContextMenu } from '../../tasks/TaskContextMenu';
+import { DeleteDoneTasksButton } from '../../tasks/DeleteDoneTasksButton';
 import { DoneCheckbox } from './BoardCard';
 import { preventDoubleClickSelection } from '../../../lib/preventDoubleClickSelection';
 
@@ -121,6 +122,9 @@ export function DoneTaskList() {
               </span>
             </button>
           </h2>
+          <span className="flex items-center gap-1">
+          {/* 完了したタスクをすべて削除（2026-12-21 の依頼。確かめてからゴミ箱へ） */}
+          <DeleteDoneTasksButton compact />
           {/* 「完了」の画面へ。見た目は矢印のボタン（読み上げでは行き先を言う） */}
           <Link
             to="/done"
@@ -130,6 +134,7 @@ export function DoneTaskList() {
           >
             <ArrowRight aria-hidden="true" className="size-4" />
           </Link>
+          </span>
         </div>
         <div id={listId} hidden={!open} className="flex min-h-0 flex-1 flex-col">
           {ready && done.length > 0 ? (
