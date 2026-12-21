@@ -20,7 +20,7 @@ import { cx } from '../../lib/cx';
 import { eventDialogStore, useEventDialog, type EventDraft } from '../../state/eventDialog';
 import { useCalendarLists, useEvents } from '../../state/liveData';
 import { MAIN_LIST, MAIN_LIST_ID, eventListId } from '../../domain/calendarLists';
-import { autoColorOf } from '../../domain/taskColor';
+import { autoColorOf, pickAutoColor } from '../../domain/taskColor';
 import { DateRuleFields } from './DateRuleFields';
 import {
   EMPTY_RULE_DRAFT,
@@ -221,8 +221,9 @@ function EventForm({
   const [pickerOpen, setPickerOpen] = useState(false);
   const listsLive = useCalendarLists();
   const lists = listsLive.status === 'ready' ? listsLive.data : [MAIN_LIST];
-  // 自動の色は予定の ID で決まる（作る前の予定は、保存したときに決まる）
-  const autoColor = editing ? autoColorOf(editing.id) : null;
+  // 自動の色は予定の ID で決まる。作る前の予定は、開いた時点で決めて見せる（2026-12-21 の依頼）
+  const [pickedColor] = useState(pickAutoColor);
+  const autoColor = editing ? autoColorOf(editing.id) : pickedColor;
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   // 新しく作るとき、同じ予定をほかの日にも作る（2026-12-17 の依頼。日ごとに別々の予定になる）
@@ -249,7 +250,7 @@ function EventForm({
       startTime: values.startTime,
       endDate: values.endDate,
       endTime: values.endTime,
-      color: values.color,
+      color: values.color ?? (editing ? null : autoColor),
       listId: values.listId === MAIN_LIST_ID ? null : values.listId,
       location: values.location.trim(),
       memo: values.memo,

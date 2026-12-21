@@ -12,7 +12,6 @@ import { useLocation, useNavigate } from 'react-router';
 import { ConfirmDialog } from '../../components/ui/ConfirmDialog';
 import { activeProjects, countOpenTasksByProject, nextProjectColor } from '../../domain/projects';
 import type { Project } from '../../domain/types';
-import { COLOR_STYLES } from '../../lib/colors';
 import { cx } from '../../lib/cx';
 import { SMART_VIEW_LABELS, countSmartView, type SmartViewId } from '../../domain/smartViews';
 import { useNow, useToday } from '../../state/clock';
@@ -29,6 +28,7 @@ import { areaOf } from './area';
 import { useSidePanelOpen } from '../../state/sidePanel';
 import { SettingsLinks } from './SettingsLinks';
 import { SidebarLink, type SidebarProps } from './SidebarLink';
+import { ProjectIcon } from '../projects/ProjectIcon';
 
 /** サイドバーに出すスマートビュー（「今日」「今週」はカレンダーの 1 日・週で見る） */
 const SIDEBAR_SMART_VIEWS: readonly SmartViewId[] = ['done', 'overdue'];
@@ -80,14 +80,9 @@ function SmartViewLinks({ onNavigate }: SidebarProps) {
   );
 }
 
-/** サイドバーに出すプロジェクトの印：絵文字があれば絵文字、なければ色の丸 */
+/** サイドバーに出すプロジェクトの印：Lucide のアイコンか絵文字のどちらか 1 つ（2026-12-21 の依頼） */
 function ProjectMark({ project }: { project: Project }) {
-  if (project.icon !== '') return <span className="text-sm leading-none">{project.icon}</span>;
-  return (
-    <span className="flex size-4 items-center justify-center">
-      <span className={cx('size-2.5 rounded-full', COLOR_STYLES[project.color].dot)} />
-    </span>
-  );
+  return <ProjectIcon project={project} />;
 }
 
 /** プロジェクトの一覧（アーカイブしたものは設定画面から） */

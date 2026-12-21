@@ -111,13 +111,12 @@ test('タグを作って付け外しでき、別のタスクでは候補とし�
   await remove.click();
   await expect(remove).toBeHidden();
 
-  // 入力しなくても、⌄ の一覧から選べる（2026-12-21）
-  await panel(page).getByRole('button', { name: 'タグを一覧から選ぶ' }).click();
-  const list = page.getByRole('dialog', { name: 'タグの一覧' });
-  await expectAccessible(page, 'タグの一覧');
-  await list.getByRole('button', { name: '仕事' }).click();
-  await expect(list.getByRole('button', { name: '仕事' })).toHaveAttribute('aria-pressed', 'true');
+  // 入力しなくても、行の先頭の選択（はじめは「なし」）から選べる（2026-12-21）
+  const select = panel(page).getByRole('combobox', { name: 'タグを選ぶ' });
+  await expect(select.locator('option:checked')).toHaveText('なし');
+  await select.selectOption({ label: '仕事' });
   await expect(remove).toBeVisible();
+  await expect(select.locator('option:checked')).toHaveText('なし');
 });
 
 test('メモを Markdown で書くとプレビューで表示され、保存すると残る', async ({ page }) => {
@@ -163,12 +162,13 @@ test('帯の色は最初は自動で、タイトルの左の丸から選び直�
   await addTask(page, '色のタスク');
   await openPanel(page, '色のタスク');
   const trigger = panel(page).getByRole('button', { name: /^色：/ });
-  await expect(trigger).toHaveAccessibleName(/^色：自動（.+）$/);
+  await expect(trigger).toHaveAccessibleName(/^色：.+$/);
   await trigger.click();
   const colors = page.getByRole('radiogroup', { name: '色' });
-  await expect(colors.getByRole('radio', { name: /^自動/ })).toBeChecked();
-  // 色の丸だけの一覧：自動・11 色・レインボー
-  await expect(colors.getByRole('radio')).toHaveCount(12);
+  // 色の丸だけの一覧：11 色とレインボー。「自動」の丸はなく、自動の色が選ばれた形で出る（2026-12-21）
+  await expect(colors.getByRole('radio')).toHaveCount(11);
+  await expect(colors.getByRole('radio', { checked: true })).toHaveCount(1);
+  await expect(colors.getByRole('radio', { name: /自動/ })).toHaveCount(0);
   await expectAccessible(page, '色の一覧');
   await colors.getByTitle('ブルー').click();
   await expect(trigger).toHaveAccessibleName('色：ブルー');

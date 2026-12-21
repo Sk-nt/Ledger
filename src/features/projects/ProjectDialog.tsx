@@ -3,7 +3,10 @@ import { useId, useState, type SubmitEvent } from 'react';
 import { Button } from '../../components/ui/Button';
 import { isDomainError } from '../../domain/errors';
 import type { ProjectInput } from '../../data/repositories';
-import { ColorSelect } from '../settings/SettingsFields';
+import { ColorPicker } from '../../components/ColorPicker';
+import { EDIT_DIALOG_NAME_INPUT_CLASS } from '../../components/ui/dialogClasses';
+import { isCustomColor } from '../../lib/colors';
+import { ProjectIconPicker } from './ProjectIconPicker';
 
 interface ProjectDialogProps {
   open: boolean;
@@ -15,16 +18,12 @@ interface ProjectDialogProps {
   onSubmit: (input: ProjectInput) => Promise<void>;
 }
 
-const fieldClass = 'rounded-md border border-line bg-paper-raised px-3 py-2 text-base text-ink';
-
 function ProjectForm({
   initial,
   submitLabel,
   onSubmit,
 }: Pick<ProjectDialogProps, 'initial' | 'submitLabel' | 'onSubmit'>) {
   const nameId = useId();
-  const iconId = useId();
-  const iconHintId = useId();
   const errorId = useId();
   const [name, setName] = useState(initial.name);
   const [icon, setIcon] = useState(initial.icon);
@@ -57,52 +56,40 @@ function ProjectForm({
   return (
     <form onSubmit={handleSubmit} noValidate className="space-y-4">
       <div className="space-y-1.5">
-        <label htmlFor={nameId} className="text-sm text-ink-muted">
+        <label htmlFor={nameId} className="sr-only">
           プロジェクトの名前
         </label>
-        <input
-          id={nameId}
-          value={name}
-          autoFocus
-          autoComplete="off"
-          aria-invalid={error !== null}
-          aria-describedby={error === null ? undefined : errorId}
-          onChange={(event) => {
-            setName(event.target.value);
-            setError(null);
-          }}
-          placeholder="例：引っ越し"
-          className={`${fieldClass} w-full`}
-        />
+        {/* タスクと同じ形：色の丸・アイコン・下線だけの名前の欄（2026-12-21 の依頼） */}
+        <div className="flex items-end gap-1">
+          <ColorPicker
+            value={color}
+            autoColor={color}
+            allowCustom={false}
+            onChange={(value) => {
+              if (!isCustomColor(value)) setColor(value);
+            }}
+          />
+          <ProjectIconPicker icon={icon} color={color} onChange={setIcon} />
+          <input
+            id={nameId}
+            value={name}
+            autoFocus
+            autoComplete="off"
+            aria-invalid={error !== null}
+            aria-describedby={error === null ? undefined : errorId}
+            onChange={(event) => {
+              setName(event.target.value);
+              setError(null);
+            }}
+            placeholder="プロジェクト名を追加"
+            className={EDIT_DIALOG_NAME_INPUT_CLASS}
+          />
+        </div>
         {error !== null && (
           <p id={errorId} role="alert" className="text-sm text-red-800">
             {error}
           </p>
         )}
-      </div>
-      <div className="flex flex-wrap items-end gap-4">
-        <div className="space-y-1.5">
-          <label htmlFor={iconId} className="text-sm text-ink-muted">
-            アイコン（絵文字 1 文字・任意）
-          </label>
-          <input
-            id={iconId}
-            value={icon}
-            autoComplete="off"
-            aria-describedby={iconHintId}
-            onChange={(event) => {
-              setIcon(event.target.value);
-            }}
-            placeholder="📦"
-            className={`${fieldClass} w-24 text-center`}
-          />
-          <p id={iconHintId} className="text-xs text-ink-muted">
-            Windows は「Win + .」で絵文字を選べます
-          </p>
-        </div>
-        <div className="space-y-1.5 pb-6">
-          <ColorSelect value={color} label="プロジェクトの色" onChange={setColor} />
-        </div>
       </div>
       <div className="flex justify-end gap-2">
         <Dialog.Close asChild>

@@ -19,6 +19,7 @@ import { TaskProperties } from './detail/TaskProperties';
 import { ColorPicker } from '../../components/ColorPicker';
 import { EDIT_DIALOG_NAME_INPUT_CLASS } from '../../components/ui/dialogClasses';
 import { reportActionError } from './taskActions';
+import { pickAutoColor } from '../../domain/taskColor';
 
 /** 下書きの仮の値（画面には出さない。保存するときは使わない） */
 const DRAFT_ID = 'draft';
@@ -113,6 +114,7 @@ function QuickAddForm() {
   const [edited, setEdited] = useState<Task | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
+  const [autoColor] = useState(pickAutoColor);
 
   // 項目の初期値（既定のステータス・カレンダーで選んだ日・開いているプロジェクト）
   const initial = useMemo(
@@ -154,7 +156,8 @@ function QuickAddForm() {
         body,
         recurrence: draft.recurrence,
         dateRule: draft.dateRule ?? null,
-        color: draft.color,
+        // 選んでいなければ、開いたときに決めた色（追加の時点で色を見せる。2026-12-21）
+        color: draft.color ?? autoColor,
       });
       for (const subtask of subtasks) {
         await repositories.tasks.create({
@@ -188,7 +191,7 @@ function QuickAddForm() {
         <div className="flex items-end gap-2">
           <ColorPicker
             value={draft?.color ?? null}
-            autoColor={null}
+            autoColor={autoColor}
             onChange={(color) => {
               change({ color });
             }}

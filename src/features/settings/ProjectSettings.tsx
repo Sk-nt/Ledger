@@ -13,6 +13,7 @@ import { useProjects, useTasks } from '../../state/liveData';
 import { useRepositories } from '../../state/repositoriesContext';
 import { reportActionError } from '../tasks/taskActions';
 import { ColorSelect, NameField } from './SettingsFields';
+import { ProjectIcon } from '../projects/ProjectIcon';
 
 /** プロジェクトの一覧。アーカイブしたプロジェクトもここから戻せる */
 export function ProjectSettings() {
@@ -53,8 +54,8 @@ export function ProjectSettings() {
     <ul aria-label="プロジェクト" className="divide-y divide-line border-y border-line">
       {list.map((project) => (
         <li key={project.id} className="flex flex-wrap items-center gap-x-2 gap-y-1 py-2">
-          <span aria-hidden="true" className="w-5 text-center">
-            {project.icon}
+          <span className="flex w-5 justify-center">
+            <ProjectIcon project={project} />
           </span>
           <span className="min-w-32 flex-1">
             <NameField

@@ -1,3 +1,4 @@
+import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
 import { card, closeTask, openTask } from './taskBoard';
 import { closeMenu, menu, openSettings } from './menu';
@@ -13,11 +14,30 @@ async function addTask(page: Page, title: string) {
   await expect(dialog).toBeHidden();
 }
 
+const WCAG_TAGS = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'];
+
+async function expectAccessible(page: Page, screen: string) {
+  const results = await new AxeBuilder({ page }).withTags(WCAG_TAGS).analyze();
+  const problems = results.violations.map(
+    (violation) =>
+      `${violation.id} ${violation.help} → ${violation.nodes
+        .slice(0, 3)
+        .map((node) => node.target.join(' '))
+        .join(' | ')}`,
+  );
+  expect(problems, `${screen}でアクセシビリティの問題が見つかりました`).toEqual([]);
+}
+
 async function createProject(page: Page, name: string, icon: string) {
   await (await menu(page)).getByRole('button', { name: 'プロジェクトを追加' }).click();
   const dialog = page.getByRole('dialog', { name: 'プロジェクトを追加' });
   await dialog.getByLabel('プロジェクトの名前').fill(name);
-  await dialog.getByLabel(/^アイコン/).fill(icon);
+  // アイコンは名前の左のボタンから。絵文字は自由に入れられる（2026-12-21）
+  await dialog.getByRole('button', { name: /^アイコン：/ }).click();
+  const picker = page.getByRole('dialog', { name: 'アイコンを選ぶ' });
+  await picker.getByLabel('絵文字（自由に入力）').fill(icon);
+  await page.keyboard.press('Escape');
+  await expect(picker).toBeHidden();
   await dialog.getByRole('button', { name: '追加する' }).click();
   await expect(dialog).toBeHidden();
   await expect(page.getByRole('heading', { level: 1, name: `${icon} ${name}` })).toBeVisible();
@@ -89,4 +109,24 @@ test('サイドバーのプロジェクトを右クリックして削除でき�
   await expect((await menu(page)).getByRole('link', { name: /^片付け/ })).toHaveCount(0);
   await expect(page.getByRole('heading', { level: 1, name: 'すべてのタスク' })).toBeVisible();
   await expect(card(page, '棚を拭く')).toBeVisible();
+});
+
+test('プロジェクトのアイコンは Lucide の一覧からも選べ、色の丸・名前の欄はタスクと同じ形', async ({
+  page,
+}) => {
+  await (await menu(page)).getByRole('button', { name: 'プロジェクトを追加' }).click();
+  const dialog = page.getByRole('dialog', { name: 'プロジェクトを追加' });
+  await expect(dialog.getByRole('button', { name: /^色：/ })).toBeVisible();
+  await dialog.getByLabel('プロジェクトの名前').fill('新規事業');
+  await dialog.getByRole('button', { name: /^アイコン：/ }).click();
+  const picker = page.getByRole('dialog', { name: 'アイコンを選ぶ' });
+  await expect(picker.getByRole('group', { name: 'アイコン' }).getByRole('button')).toHaveCount(50);
+  await expectAccessible(page, 'プロジェクトのアイコンの一覧');
+  await picker.getByRole('button', { name: 'ロケット' }).click();
+  await expect(picker).toBeHidden();
+  await expect(dialog.getByRole('button', { name: 'アイコン：ロケット' })).toBeVisible();
+  await dialog.getByRole('button', { name: '追加する' }).click();
+  await expect(dialog).toBeHidden();
+  // Lucide のアイコンは見出しの文字には入れない
+  await expect(page.getByRole('heading', { level: 1, name: '新規事業' })).toBeVisible();
 });

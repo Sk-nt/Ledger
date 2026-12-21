@@ -1,6 +1,7 @@
 import { activeProjects } from '../../domain/projects';
 import type { Project } from '../../domain/types';
 import { useProjects } from '../../state/liveData';
+import { projectLabel } from './projectIcons';
 
 interface ProjectSelectProps {
   value: string | null;
@@ -13,7 +14,7 @@ interface ProjectSelectProps {
 }
 
 function optionLabel(project: Project): string {
-  const name = project.icon === '' ? project.name : `${project.icon} ${project.name}`;
+  const name = projectLabel(project);
   return project.archived ? `${name}（アーカイブ）` : name;
 }
 

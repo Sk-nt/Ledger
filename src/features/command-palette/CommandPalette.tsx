@@ -40,6 +40,7 @@ import { openShortcuts } from '../../state/shortcutsStore';
 import { openQuickAdd } from '../../state/quickAddStore';
 import { useTaskPanel } from '../../state/taskPanel';
 import { newestByUpdatedAt } from './recent';
+import { projectLabel } from '../projects/projectIcons';
 
 type Section = '最近' | '操作' | '移動' | 'タスク' | 'ノート' | '予定';
 
@@ -154,7 +155,7 @@ function PaletteBody({ onRun }: { onRun: (run: () => void) => void }) {
         items.push({
           id: `project-${project.id}`,
           section: '移動',
-          label: project.icon === '' ? project.name : `${project.icon} ${project.name}`,
+          label: projectLabel(project),
           detail: 'プロジェクト',
           keywords: 'project ぷろじぇくと',
           icon: <FolderOpen />,

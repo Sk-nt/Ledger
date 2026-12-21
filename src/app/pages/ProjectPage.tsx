@@ -26,6 +26,7 @@ import { useQuickAddProject } from '../../state/quickAddStore';
 import { useRepositories } from '../../state/repositoriesContext';
 import { showToast, showUndoToast } from '../../state/toastStore';
 import { PageContainer } from './PageContainer';
+import { projectLabel } from '../../features/projects/projectIcons';
 
 type DialogKind = 'edit' | 'delete' | null;
 
@@ -39,7 +40,7 @@ function ProjectEditor({ project }: { project: Project }) {
   const [dialog, setDialog] = useState<DialogKind>(null);
   useQuickAddProject(project.id);
 
-  const title = project.icon === '' ? project.name : `${project.icon} ${project.name}`;
+  const title = projectLabel(project);
   const settings: ViewSettings = {
     layout: prefs.layout ?? 'board',
     query,

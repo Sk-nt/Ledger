@@ -42,7 +42,12 @@ async function createProject(page: Page, name: string, icon: string) {
   await (await menu(page)).getByRole('button', { name: 'プロジェクトを追加' }).click();
   const dialog = page.getByRole('dialog', { name: 'プロジェクトを追加' });
   await dialog.getByLabel('プロジェクトの名前').fill(name);
-  await dialog.getByLabel(/^アイコン/).fill(icon);
+  // アイコンは名前の左のボタンから。絵文字は自由に入れられる（2026-12-21）
+  await dialog.getByRole('button', { name: /^アイコン：/ }).click();
+  const picker = page.getByRole('dialog', { name: 'アイコンを選ぶ' });
+  await picker.getByLabel('絵文字（自由に入力）').fill(icon);
+  await page.keyboard.press('Escape');
+  await expect(picker).toBeHidden();
   await dialog.getByRole('button', { name: '追加する' }).click();
   await expect(dialog).toBeHidden();
   await expect(page.getByRole('heading', { level: 1, name: `${icon} ${name}` })).toBeVisible();

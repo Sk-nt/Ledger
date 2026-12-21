@@ -58,7 +58,7 @@ import {
 } from '../../../domain/timeline';
 import { taskColor } from '../../../domain/taskColor';
 import type { DateOnly, Project, StatusDef, Task } from '../../../domain/types';
-import { COLOR_STYLES, barProps } from '../../../lib/colors';
+import { barProps } from '../../../lib/colors';
 import { cx } from '../../../lib/cx';
 import { parseDateOnly, toDateOnly } from '../../../lib/date';
 import { useNow } from '../../../state/clock';
@@ -69,6 +69,7 @@ import { TaskContextMenu } from '../../tasks/TaskContextMenu';
 import { TaskCalendarView } from '../calendar/TaskCalendarView';
 import { DayTimeline } from './DayTimeline';
 import { openTaskOnClick } from '../../tasks/taskClick';
+import { ProjectIcon } from '../../projects/ProjectIcon';
 
 const RANGE_LABELS: Record<TimelineRange, string> = {
   day: '日',
@@ -955,16 +956,8 @@ function ScrollTimeline({
                         row.project ? 'text-ink' : 'text-ink-muted',
                       )}
                     >
-                      {row.project && (
-                        <span
-                          aria-hidden="true"
-                          className={cx(
-                            'size-2 shrink-0 rounded-full',
-                            COLOR_STYLES[row.project.color].dot,
-                          )}
-                        />
-                      )}
-                      {row.icon !== '' && <span aria-hidden="true">{row.icon}</span>}
+                      {/* 色の丸と絵文字は並べず、アイコン 1 つだけ（2026-12-21 の依頼） */}
+                      {row.project && <ProjectIcon project={row.project} />}
                       <span className="truncate">{row.name}</span>
                     </span>
                     <UndatedMenu row={row} tasks={undated} onOpen={openTask} />

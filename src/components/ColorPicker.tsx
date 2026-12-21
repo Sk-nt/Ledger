@@ -1,58 +1,49 @@
 import * as Popover from '@radix-ui/react-popover';
 import { useId, useState } from 'react';
 import { COLOR_TOKENS, type ColorToken, type ColorValue } from '../domain/types';
-import {
-  COLOR_STYLES,
-  barProps,
-  colorLabel,
-  hexToHsl,
-  hslToHex,
-  isCustomColor,
-} from '../lib/colors';
+import { COLOR_STYLES, barProps, colorLabel, hexToHsl, hslToHex, isCustomColor } from '../lib/colors';
 import { cx } from '../lib/cx';
 
 /** レインボーの丸（細かく色を決めるボタン） */
 const RAINBOW =
   'conic-gradient(#ef4444, #f97316, #facc15, #22c55e, #06b6d4, #3b82f6, #a855f7, #ec4899, #ef4444)';
 
-const SWATCH =
-  'relative block size-7 cursor-pointer rounded-full ring-1 ring-ink/15 ring-offset-2 ring-offset-paper-raised';
+const SWATCH = 'relative block size-7 cursor-pointer rounded-full';
 const SWATCH_INPUT =
   'peer absolute inset-0 z-10 cursor-pointer appearance-none rounded-full focus-visible:outline-none';
+/** 選んでいる色は黒い枠（2026-12-21 の依頼で、ほかの縁取りはなくした） */
 const SWATCH_MARK =
   'pointer-events-none absolute inset-0 rounded-full peer-checked:ring-2 peer-checked:ring-ink peer-checked:ring-offset-2 peer-checked:ring-offset-paper-raised peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-ai';
 
-/** 細かく色を決めるときの初めの色（いまの色が細かく決めた色ならその色） */
+/** 細かく決めるときの初めの色（いまの色が細かく決めた色ならその色） */
 const DEFAULT_CUSTOM = { hue: 210, saturation: 80, lightness: 50 };
 
 /**
- * タスク・予定の色を選ぶ丸いボタン（タイトルの左に置く。2026-12-21 の依頼）。
- * 押すと色の丸だけの一覧（自動・11 色・レインボー）を出す。
+ * タスク・予定・プロジェクトの色を選ぶ丸いボタン（タイトルの左に置く。2026-12-21 の依頼）。
+ * ボタンはいまの色で塗った丸だけ（破線・影・枠は付けない）。押すと色の丸だけの一覧（11 色・レインボー）を出す。
+ * 色を選んでいなければ（null）、自動で決まった色を一覧の中で選んだ形で見せる（「自動」の丸は置かない）。
  * レインボーを押すと、色相・彩度・輝度のスライダーで色を細かく決められる
  */
 export function ColorPicker({
   value,
   autoColor,
   onChange,
+  allowCustom = true,
 }: {
-  /** null は自動 */
+  /** null は自動（autoColor の色） */
   value: ColorValue | null;
-  /** 自動のときの色（まだ作っていない予定などで決まっていなければ null） */
-  autoColor: ColorToken | null;
-  onChange: (value: ColorValue | null) => void;
+  /** 自動で決まる色 */
+  autoColor: ColorToken;
+  onChange: (value: ColorValue) => void;
+  /** レインボー（細かく決める色）を出すか（プロジェクトは名前の色だけ） */
+  allowCustom?: boolean;
 }) {
   const [open, setOpen] = useState(false);
   const [custom, setCustom] = useState(false);
   const name = useId();
-  const shown = value ?? autoColor;
-  const currentLabel =
-    value === null
-      ? autoColor === null
-        ? '自動'
-        : `自動（${colorLabel(autoColor)}）`
-      : colorLabel(value);
-  const bar = shown === null ? null : barProps(shown);
-  const hsl = value !== null && isCustomColor(value) ? hexToHsl(value) : DEFAULT_CUSTOM;
+  const shown: ColorValue = value ?? autoColor;
+  const bar = barProps(shown);
+  const hsl = isCustomColor(shown) ? hexToHsl(shown) : DEFAULT_CUSTOM;
 
   return (
     <Popover.Root
@@ -60,23 +51,20 @@ export function ColorPicker({
       onOpenChange={(next) => {
         setOpen(next);
         // 開くたびに、細かく決めた色ならスライダーから見せる
-        if (next) setCustom(value !== null && isCustomColor(value));
+        if (next) setCustom(isCustomColor(shown));
       }}
     >
       <Popover.Trigger asChild>
         <button
           type="button"
-          aria-label={`色：${currentLabel}`}
-          title={`色：${currentLabel}`}
+          aria-label={`色：${colorLabel(shown)}`}
+          title={`色：${colorLabel(shown)}`}
           className="inline-flex size-9 shrink-0 items-center justify-center rounded-full hover:bg-paper-sunken"
         >
           <span
             aria-hidden="true"
-            style={bar?.style}
-            className={cx(
-              'size-5 rounded-full ring-1 ring-ink/20',
-              bar === null ? 'border border-dashed border-ink-muted bg-paper' : bar.className,
-            )}
+            style={bar.style}
+            className={cx('size-5 rounded-full', bar.className)}
           />
         </button>
       </Popover.Trigger>
@@ -89,37 +77,12 @@ export function ColorPicker({
           className="z-[60] w-64 rounded-xl bg-paper-raised p-3 shadow-xl ring-1 ring-line focus:outline-none"
         >
           <div role="radiogroup" aria-label="色" className="grid grid-cols-6 gap-2.5">
-            <label title="自動" className={SWATCH}>
-              <input
-                type="radio"
-                name={name}
-                checked={value === null}
-                aria-label={autoColor === null ? '自動' : `自動（${colorLabel(autoColor)}）`}
-                onChange={() => {
-                  onChange(null);
-                  setOpen(false);
-                }}
-                className={SWATCH_INPUT}
-              />
-              <span
-                aria-hidden="true"
-                className={cx(
-                  'absolute inset-0 rounded-full',
-                  // 自動は、自動で決まる色の丸（白い破線は付けない。2026-12-21 の依頼）。
-                  // まだ決まっていない新しい予定だけは点線の丸
-                  autoColor === null
-                    ? 'border border-dashed border-ink-muted bg-paper'
-                    : COLOR_STYLES[autoColor].bar,
-                )}
-              />
-              <span className={SWATCH_MARK} />
-            </label>
             {COLOR_TOKENS.map((token) => (
               <label key={token} title={COLOR_STYLES[token].label} className={SWATCH}>
                 <input
                   type="radio"
                   name={name}
-                  checked={value === token}
+                  checked={shown === token}
                   aria-label={COLOR_STYLES[token].label}
                   onChange={() => {
                     onChange(token);
@@ -134,30 +97,25 @@ export function ColorPicker({
                 <span className={SWATCH_MARK} />
               </label>
             ))}
-            {/* レインボー：押すとスライダーを出す（細かく決めた色を選んでいるときは丸に枠） */}
-            <button
-              type="button"
-              aria-label="色を細かく決める"
-              title="色を細かく決める"
-              aria-expanded={custom}
-              onClick={() => {
-                setCustom((on) => !on);
-              }}
-              style={{ background: RAINBOW }}
-              className={cx(
-                'size-7 rounded-full ring-1 ring-ink/15 ring-offset-2 ring-offset-paper-raised',
-                value !== null && isCustomColor(value) && 'ring-2 ring-ink',
-              )}
-            />
+            {allowCustom && (
+              // レインボー：押すとスライダーを出す（細かく決めた色を選んでいるときは黒い枠）
+              <button
+                type="button"
+                aria-label="色を細かく決める"
+                title="色を細かく決める"
+                aria-expanded={custom}
+                onClick={() => {
+                  setCustom((on) => !on);
+                }}
+                style={{ background: RAINBOW }}
+                className={cx(
+                  'size-7 rounded-full',
+                  isCustomColor(shown) && 'ring-2 ring-ink ring-offset-2 ring-offset-paper-raised',
+                )}
+              />
+            )}
           </div>
-          {custom && (
-            <CustomColorFields
-              initial={hsl}
-              onChange={(color) => {
-                onChange(color);
-              }}
-            />
-          )}
+          {allowCustom && custom && <CustomColorFields initial={hsl} onChange={onChange} />}
         </Popover.Content>
       </Popover.Portal>
     </Popover.Root>
@@ -209,7 +167,7 @@ function CustomColorFields({
         <span
           aria-hidden="true"
           style={{ backgroundColor: color }}
-          className="size-6 shrink-0 rounded-full ring-1 ring-ink/20"
+          className="size-6 shrink-0 rounded-full"
         />
         <span className="text-xs text-ink-muted tabular-nums">{color}</span>
       </div>
