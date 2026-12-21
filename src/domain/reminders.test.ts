@@ -96,7 +96,7 @@ describe('remindersBetween', () => {
     const list = remindersBetween(
       {
         events: [event({ allDay: true, title: '出張' })],
-        tasks: [task('請求書', { dueDate: '2026-12-14' })],
+        tasks: [task('請求書', { dueDate: '2026-12-14', reminders: [0] })],
         statuses,
       },
       DEFAULT_REMINDER_SETTINGS,
@@ -124,9 +124,11 @@ describe('remindersBetween', () => {
 
   it('時刻のある期限は前に知らせ、終わった・消したタスクは知らせない', () => {
     const tasks = [
-      task('提出', { dueDate: '2026-12-14', dueTime: '17:00' }),
-      task('済み', { dueDate: '2026-12-14', dueTime: '17:00', statusId: 'done' }),
-      task('消した', { dueDate: '2026-12-14', dueTime: '17:00', deletedAt: T }),
+      task('提出', { dueDate: '2026-12-14', dueTime: '17:00', reminders: [60] }),
+      task('済み', { dueDate: '2026-12-14', dueTime: '17:00', statusId: 'done', reminders: [60] }),
+      task('消した', { dueDate: '2026-12-14', dueTime: '17:00', deletedAt: T, reminders: [60] }),
+      // リマインドを選んでいないタスクは知らせない（2026-12-21）
+      task('未設定', { dueDate: '2026-12-14', dueTime: '17:00' }),
     ];
     const list = remindersBetween(
       { events: [], tasks, statuses },
@@ -138,10 +140,13 @@ describe('remindersBetween', () => {
     expect(list[0]?.body).toBe('17:00 が期限のタスク（1 時間前）');
   });
 
-  it('予定・タスクの片方を切ると、そちらは知らせない', () => {
+  it('予定の既定を切ると予定は知らせず、タスクは選んだリマインドだけ知らせる', () => {
     const input = {
       events: [event({ startTime: '09:00' })],
-      tasks: [task('請求書', { dueDate: '2026-12-14' })],
+      tasks: [
+        task('請求書', { dueDate: '2026-12-14', reminders: [0] }),
+        task('未設定', { dueDate: '2026-12-14' }),
+      ],
       statuses,
     };
     const onlyTasks = remindersBetween(
@@ -150,14 +155,7 @@ describe('remindersBetween', () => {
       at(8, 59),
       at(9, 0),
     );
-    expect(onlyTasks.map((r) => r.kind)).toEqual(['task']);
-    const onlyEvents = remindersBetween(
-      input,
-      { ...DEFAULT_REMINDER_SETTINGS, tasks: false, leadMinutes: 0 },
-      at(8, 59),
-      at(9, 0),
-    );
-    expect(onlyEvents.map((r) => r.kind)).toEqual(['event']);
+    expect(onlyTasks.map((r) => [r.kind, r.title])).toEqual([['task', '請求書']]);
   });
 });
 

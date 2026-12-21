@@ -86,17 +86,10 @@ export function NotificationSettings() {
                 />
                 予定の始まりを知らせる
               </label>
-              <label className="flex items-center gap-2">
-                <input
-                  type="checkbox"
-                  checked={prefs.tasks}
-                  onChange={(event) => {
-                    setReminderPrefs({ tasks: event.target.checked });
-                  }}
-                  className="size-4 accent-ai"
-                />
-                タスクの期限を知らせる（終わったタスクは知らせません）
-              </label>
+              {/* タスクはタスクごとに選んだリマインドだけで知らせる（2026-12-21 の依頼で切り替えをなくした） */}
+              <p className="text-ink-muted">
+                タスクは、タスクごとに選んだリマインドで知らせます（終わったタスクは知らせません）
+              </p>
             </div>
 
             <div className="flex flex-wrap items-center gap-2">

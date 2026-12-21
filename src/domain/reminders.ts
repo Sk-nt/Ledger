@@ -18,7 +18,10 @@ export type ReminderLead = (typeof REMINDER_LEAD_OPTIONS)[number];
 export interface ReminderSettings {
   /** 予定を知らせる */
   events: boolean;
-  /** タスクの期限を知らせる */
+  /**
+   * タスクの期限を知らせる（前の設定の名残り。2026-12-21 から、タスクはタスクごとに
+   * 選んだリマインドだけで知らせ、この値は使わない）
+   */
   tasks: boolean;
   /** 時刻のある予定・期限を、何分前に知らせるか */
   leadMinutes: ReminderLead;
@@ -173,7 +176,8 @@ export function remindersBetween(
     if (task.deletedAt !== null || task.dueDate === null) continue;
     if (isTaskDone(task, input.statuses)) continue;
     const allDay = task.dueTime === null;
-    const offsets = offsetsOf(task.reminders, allDay, settings.tasks);
+    // タスクは選んだリマインドだけ知らせる（決めていなければ「しない」。2026-12-21 の依頼）
+    const offsets = task.reminders ?? [];
     const title = task.title.trim() === '' ? '無題のタスク' : task.title;
     const base = dateTime(task.dueDate, task.dueTime ?? settings.allDayTime);
     for (const minutes of offsets) {

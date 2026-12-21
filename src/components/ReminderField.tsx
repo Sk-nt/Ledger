@@ -18,8 +18,11 @@ export function ReminderField({
   value,
   allDay,
   onChange,
+  allowDefault = true,
 }: {
   id?: string;
+  /** 「設定の既定に戻す」を出す（タスクは既定がなく「しない」から始めるので出さない。2026-12-21） */
+  allowDefault?: boolean;
   value: readonly number[] | null;
   allDay: boolean;
   onChange: (value: number[] | null) => void;
@@ -92,16 +95,18 @@ export function ReminderField({
               >
                 しない
               </button>
-              <button
-                type="button"
-                aria-pressed={value === null}
-                onClick={() => {
-                  onChange(null);
-                }}
-                className="min-h-8 rounded-md px-2 text-xs text-ink-muted hover:bg-paper-sunken hover:text-ink aria-pressed:font-medium aria-pressed:text-ink"
-              >
-                設定の既定に戻す
-              </button>
+              {allowDefault && (
+                <button
+                  type="button"
+                  aria-pressed={value === null}
+                  onClick={() => {
+                    onChange(null);
+                  }}
+                  className="min-h-8 rounded-md px-2 text-xs text-ink-muted hover:bg-paper-sunken hover:text-ink aria-pressed:font-medium aria-pressed:text-ink"
+                >
+                  設定の既定に戻す
+                </button>
+              )}
             </div>
             {!prefs.enabled && (
               <p className="mt-2 px-2 text-xs text-ink-muted">

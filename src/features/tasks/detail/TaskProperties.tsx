@@ -185,7 +185,9 @@ export function TaskProperties({ task, statuses, tags, onChange }: TaskPropertie
         <PropertyRow label="リマインド" htmlFor={reminderId}>
           <ReminderField
             id={reminderId}
-            value={task.reminders ?? null}
+            // 選んでいないタスクは「しない」（2026-12-21 の依頼。既定はなく、通知も出さない）
+            value={task.reminders ?? []}
+            allowDefault={false}
             allDay={task.dueTime === null}
             onChange={(reminders) => {
               save({ reminders });

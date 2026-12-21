@@ -35,7 +35,8 @@ test('期日がないと繰り返しは選べない', async ({ page }) => {
   await addTask(page, '期日なし');
   await openTask(page, '期日なし');
   await expect(panel(page).getByLabel('繰り返し')).toBeDisabled();
-  await expect(panel(page).getByText('期日を入れると設定できます')).toBeVisible();
+  // 「期日を入れると設定できます」の文言はなくした（2026-12-21 の依頼）
+  await expect(panel(page).getByText('期日を入れると設定できます')).toHaveCount(0);
 });
 
 test('毎週の繰り返しを完了にすると、次回分ができ、取り消すと消える', async ({ page }) => {

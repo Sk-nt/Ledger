@@ -23,6 +23,7 @@ import {
   type RuleKind,
 } from '../../calendar/ruleDraft';
 import { cx } from '../../../lib/cx';
+import { FORM_CARD_SELECT_CLASS } from '../../../components/ui/FormCard';
 import { useToday } from '../../../state/clock';
 
 const controlClass =
@@ -144,7 +145,6 @@ export function RecurrenceField({
           id={selectId}
           value={ruleKind === null ? preset : `rule:${ruleKind}`}
           disabled={dueDate === null}
-          aria-describedby={dueDate === null ? `${selectId}-hint` : undefined}
           onChange={(event) => {
             const value = PRESETS.find((p) => p === event.target.value);
             const kind = RULE_KINDS.find((k) => `rule:${k}` === event.target.value);
@@ -157,7 +157,8 @@ export function RecurrenceField({
             setRuleKind(null);
             onSave({ recurrence: value ? presetRecurrence(value, dueDate) : null, dateRule: null });
           }}
-          className={controlClass}
+          // ほかの行の選択と同じく右にそろえる（2026-12-21 の依頼）
+          className={cx(FORM_CARD_SELECT_CLASS, 'block ml-auto disabled:opacity-40')}
         >
           <option value="">しない</option>
           {dueDate !== null &&
@@ -176,12 +177,6 @@ export function RecurrenceField({
             </optgroup>
           )}
         </select>
-        {dueDate === null && (
-          <p id={`${selectId}-hint`} className="px-2 text-xs text-ink-muted">
-            期日を入れると設定できます
-          </p>
-        )}
-
         {ruleKind !== null && dueDate !== null && (
           <>
             <DateRuleFields

@@ -215,7 +215,6 @@ test('設定の「通知」でオンにでき、試しの通知が出る', async
   const lead = page.getByRole('combobox', { name: '時刻のある予定・期限は' });
   await expect(lead).toBeEnabled();
   await lead.selectOption({ label: '30 分前' });
-  await page.getByRole('checkbox', { name: /タスクの期限を知らせる/ }).uncheck();
 
   await page.getByRole('button', { name: '試しに通知する' }).click();
   await expect(page.getByText('試しの通知を出しました')).toBeVisible();
@@ -228,5 +227,4 @@ test('設定の「通知」でオンにでき、試しの通知が出る', async
   // この端末に覚えている
   await page.reload();
   await expect(page.getByRole('combobox', { name: '時刻のある予定・期限は' })).toHaveValue('30');
-  await expect(page.getByRole('checkbox', { name: /タスクの期限を知らせる/ })).not.toBeChecked();
 });
