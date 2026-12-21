@@ -95,9 +95,9 @@ export function TaskChip({
           e.stopPropagation();
         }}
         aria-label={`タスク「${task.title}」`}
-        // 枠は付けない（2026-12-21 の依頼）。予定のチップと同じく、指を乗せたときだけ面を付ける
+        // タスクの帯の枠は残す（2026-12-21：色の印の枠だけ消し、帯の枠は戻した）
         className={cx(
-          'flex w-full min-w-0 items-center gap-1 truncate rounded px-1.5 py-0.5 text-left text-xs text-ink hover:bg-paper-sunken',
+          'flex w-full min-w-0 items-center gap-1 truncate rounded bg-paper-raised px-1.5 py-0.5 text-left text-xs text-ink ring-1 ring-line hover:bg-paper-sunken',
           className,
         )}
       >

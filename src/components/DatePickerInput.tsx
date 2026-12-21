@@ -87,13 +87,16 @@ function PickerInput({
         }}
         onKeyDown={handleKeyDown}
         onClick={(event) => {
+          // ブラウザ自身のアイコンの動き（開く・閉じる）と重ならないよう、開くのはこちらだけにする
+          event.preventDefault();
           openPicker(event.currentTarget);
         }}
         onPaste={(event) => {
           event.preventDefault();
         }}
         // 枠全体に透明に重ねる（どこを押してもこの input に届く）。フォーカスの枠は外側の枠に出す
-        className="absolute inset-0 size-full cursor-pointer opacity-0 focus:outline-none disabled:cursor-default"
+        // ブラウザ自身のカレンダー・時計のアイコンは消し、アイコンの所を押しても同じく開く（2026-12-21）
+        className="absolute inset-0 size-full cursor-pointer opacity-0 focus:outline-none disabled:cursor-default [&::-webkit-calendar-picker-indicator]:hidden"
       />
     </span>
   );

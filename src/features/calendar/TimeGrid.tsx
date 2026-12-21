@@ -482,8 +482,8 @@ export function TimeGrid({
                           onClick={(event) => {
                             openTaskOnClick(event, task.id, onOpenTask);
                           }}
-                          // 枠・影は付けない（2026-12-21 の依頼）。時間の線と分けるため薄い面だけ付ける
-                          className="flex size-full items-start gap-1 overflow-hidden rounded-md bg-paper-sunken px-1.5 py-0.5 text-left text-xs text-ink"
+                          // 帯の枠と影は残す（2026-12-21：色の丸の枠だけ消し、帯の枠は戻した）
+                          className="flex size-full items-start gap-1 overflow-hidden rounded-md bg-paper-raised px-1.5 py-0.5 text-left text-xs text-ink shadow-sm ring-1 ring-line"
                         >
                           <span
                             style={barProps(taskColor(task)).style}

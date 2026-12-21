@@ -235,8 +235,9 @@ function QuickAddForm() {
           onChange={(event) => {
             setBody(event.target.value);
           }}
-          rows={3}
-          className="field-sizing-content min-h-20 w-full resize-y rounded-md border border-line bg-paper-raised px-3 py-2 font-mono text-sm leading-relaxed text-ink"
+          // はじめは 1 行。高さは中身に合わせて伸びる（右下の高さを変える印はなし。2026-12-21 の依頼）
+          rows={1}
+          className="field-sizing-content w-full resize-none rounded-md border border-line bg-paper-raised px-3 py-2 font-mono text-sm leading-relaxed text-ink"
         />
       </div>
 

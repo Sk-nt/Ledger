@@ -588,11 +588,12 @@ function EventForm({
             aria-label="メモ"
             placeholder="メモを追加"
             value={values.memo}
-            rows={3}
+            // はじめは 1 行。高さは中身に合わせて伸びる（右下の高さを変える印はなし。2026-12-21 の依頼）
+            rows={1}
             onChange={(event) => {
               set({ memo: event.target.value });
             }}
-            className={FORM_CARD_INPUT_CLASS}
+            className={cx(FORM_CARD_INPUT_CLASS, 'field-sizing-content resize-none')}
           />
         </FormCard>
       </div>
