@@ -91,10 +91,7 @@ function MenuItems({ event }: { event: CalendarEvent }) {
       >
         <span
           aria-hidden="true"
-          className={cx(
-            'size-3.5 shrink-0 rounded-full',
-            COLOR_STYLES[color].bar,
-          )}
+          className={cx('size-3.5 shrink-0 rounded-full', COLOR_STYLES[color].bar)}
         />
         <span className="flex-1">{label}</span>
         {event.color === value && <Check aria-hidden="true" className="size-4" />}

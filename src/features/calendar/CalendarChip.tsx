@@ -59,10 +59,7 @@ export function EventChip({
           <span
             style={barProps(color).style}
             aria-hidden="true"
-            className={cx(
-              'size-2.5 shrink-0 rounded-full',
-              barProps(color).className,
-            )}
+            className={cx('size-2.5 shrink-0 rounded-full', barProps(color).className)}
           />
         )}
         {!event.allDay && <span className="shrink-0 tabular-nums">{event.startTime}</span>}
@@ -106,10 +103,7 @@ export function TaskChip({
         <span
           style={barProps(taskColor(task)).style}
           aria-hidden="true"
-          className={cx(
-            'h-3 w-1 shrink-0 rounded-full',
-            barProps(taskColor(task)).className,
-          )}
+          className={cx('h-3 w-1 shrink-0 rounded-full', barProps(taskColor(task)).className)}
         />
         <CheckSquare aria-hidden="true" className="size-3.5 shrink-0 text-ink-muted" />
         {task.dueTime !== null && <span className="shrink-0 tabular-nums">{task.dueTime}</span>}

@@ -49,10 +49,7 @@ function EventRow({ occurrence }: { occurrence: EventOccurrence }) {
           <span
             style={barProps(eventColor(event)).style}
             aria-hidden="true"
-            className={cx(
-              'size-2.5 shrink-0 rounded-full',
-              barProps(eventColor(event)).className,
-            )}
+            className={cx('size-2.5 shrink-0 rounded-full', barProps(eventColor(event)).className)}
           />
           <span className="w-28 shrink-0 text-xs text-ink-muted tabular-nums">
             {range === null ? time : `${range} ${event.allDay ? '' : time}`.trim()}
