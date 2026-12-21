@@ -1,5 +1,5 @@
 import * as Popover from '@radix-ui/react-popover';
-import { useId, useState } from 'react';
+import { useState } from 'react';
 import {
   REMINDER_ALL_DAY_OPTIONS,
   REMINDER_TIMED_OPTIONS,
@@ -17,21 +17,15 @@ export function ReminderField({
   id,
   value,
   allDay,
-  disabled = false,
-  disabledHint,
   onChange,
 }: {
   id?: string;
   value: readonly number[] | null;
   allDay: boolean;
-  disabled?: boolean;
-  /** 使えないときに添える説明 */
-  disabledHint?: string;
   onChange: (value: number[] | null) => void;
 }) {
   const prefs = useReminderPrefs();
   const [open, setOpen] = useState(false);
-  const hintId = useId();
   const options: readonly number[] = allDay ? REMINDER_ALL_DAY_OPTIONS : REMINDER_TIMED_OPTIONS;
   const defaults = [allDay ? 0 : prefs.leadMinutes];
   const current = value ?? defaults;
@@ -51,12 +45,10 @@ export function ReminderField({
           <button
             id={id}
             type="button"
-            disabled={disabled}
-            aria-label={`リマインド：${disabled ? 'なし' : summary}`}
-            aria-describedby={disabled && disabledHint !== undefined ? hintId : undefined}
-            className="inline-flex min-h-8 max-w-full items-center gap-1 rounded-md px-2 text-right text-sm text-ink-muted hover:bg-paper-sunken hover:text-ink disabled:opacity-60"
+            aria-label={`リマインド：${summary}`}
+            className="inline-flex min-h-8 max-w-full items-center gap-1 rounded-md px-2 text-right text-sm text-ink-muted hover:bg-paper-sunken hover:text-ink"
           >
-            <span className="truncate">{disabled ? 'なし' : summary}</span>
+            <span className="truncate">{summary}</span>
             <CaretDown aria-hidden="true" className="size-4 shrink-0 -rotate-90" />
           </button>
         </Popover.Trigger>
@@ -98,7 +90,7 @@ export function ReminderField({
                 }}
                 className="min-h-8 rounded-md px-2 text-xs text-ink-muted hover:bg-paper-sunken hover:text-ink"
               >
-                なしにする
+                しない
               </button>
               <button
                 type="button"
@@ -119,11 +111,6 @@ export function ReminderField({
           </Popover.Content>
         </Popover.Portal>
       </Popover.Root>
-      {disabled && disabledHint !== undefined && (
-        <p id={hintId} className="w-full text-right text-xs text-ink-muted">
-          {disabledHint}
-        </p>
-      )}
     </>
   );
 }

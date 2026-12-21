@@ -37,7 +37,7 @@ import {
   EDIT_DIALOG_NAME_INPUT_CLASS,
   EDIT_DIALOG_TITLE_CLASS,
 } from '../../components/ui/dialogClasses';
-import { DatePickerInput, DATE_PICKER_CLASS } from '../../components/DatePickerInput';
+import { DatePickerInput, TimePickerInput } from '../../components/DatePickerInput';
 import { ReminderField } from '../../components/ReminderField';
 import {
   FORM_CARD_INPUT_CLASS,
@@ -125,7 +125,8 @@ export function EventDialog() {
           location: '',
           url: '',
           memo: '',
-          reminders: null,
+          // リマインドの既定は「しない」（2026-12-21 の依頼）
+          reminders: [],
           repeat: '',
           rule: EMPTY_RULE_DRAFT,
           until: '',
@@ -396,15 +397,13 @@ function EventForm({
               }}
             />
             {!values.allDay && (
-              <input
-                type="time"
-                aria-label="開始時刻"
+              <TimePickerInput
+                label="開始時刻"
                 required
                 value={values.startTime}
-                onChange={(event) => {
-                  set({ startTime: event.target.value });
+                onChange={(startTime) => {
+                  set({ startTime });
                 }}
-                className={DATE_PICKER_CLASS}
               />
             )}
           </FormRow>
@@ -419,15 +418,13 @@ function EventForm({
               }}
             />
             {!values.allDay && (
-              <input
-                type="time"
-                aria-label="終了時刻"
+              <TimePickerInput
+                label="終了時刻"
                 required
                 value={values.endTime}
-                onChange={(event) => {
-                  set({ endTime: event.target.value });
+                onChange={(endTime) => {
+                  set({ endTime });
                 }}
-                className={DATE_PICKER_CLASS}
               />
             )}
           </FormRow>

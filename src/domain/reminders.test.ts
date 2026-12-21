@@ -203,7 +203,7 @@ describe('タスク・予定ごとのリマインド（2026-12-21）', () => {
     expect(reminderLabel(90, false, '09:00')).toBe('90 分前');
     expect(reminderLabel(1440, true, '09:00')).toBe('前日 09:00');
     expect(remindersSummary(null, false, DEFAULT_REMINDER_SETTINGS)).toBe('既定（10 分前）');
-    expect(remindersSummary([], true, DEFAULT_REMINDER_SETTINGS)).toBe('なし');
+    expect(remindersSummary([], true, DEFAULT_REMINDER_SETTINGS)).toBe('しない');
     expect(remindersSummary([0, 60], false, DEFAULT_REMINDER_SETTINGS)).toBe('開始時刻、1 時間前');
   });
 });

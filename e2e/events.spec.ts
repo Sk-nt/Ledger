@@ -774,8 +774,8 @@ test('予定にリマインドをいくつでも付けられ、場所の下の U
   await dialog(page).getByLabel('開始時刻').fill('15:00');
   await dialog(page).getByLabel('終了時刻').fill('16:00');
 
-  // はじめは設定の既定。押すとチェックで何分前かを選べる
-  const reminder = dialog(page).getByRole('button', { name: /^リマインド：既定/ });
+  // はじめは「しない」（2026-12-21）。押すとチェックで何分前かを選べる
+  const reminder = dialog(page).getByRole('button', { name: 'リマインド：しない' });
   await reminder.click();
   const picker = page.getByRole('dialog', { name: 'リマインドを選ぶ' });
   await picker.getByRole('checkbox', { name: '1 時間前' }).check();
@@ -784,7 +784,7 @@ test('予定にリマインドをいくつでも付けられ、場所の下の U
   await page.keyboard.press('Escape');
   await expect(picker).toBeHidden();
   await expect(
-    dialog(page).getByRole('button', { name: 'リマインド：10 分前、1 時間前、1 日前' }),
+    dialog(page).getByRole('button', { name: 'リマインド：1 時間前、1 日前' }),
   ).toBeVisible();
 
   await dialog(page).getByRole('textbox', { name: '場所' }).fill('本社 3F');
@@ -795,7 +795,7 @@ test('予定にリマインドをいくつでも付けられ、場所の下の U
 
   await page.getByRole('button', { name: '面接、15:00〜16:00' }).click();
   const view = viewDialog(page, '面接');
-  await expect(view).toContainText('10 分前、1 時間前、1 日前');
+  await expect(view).toContainText('1 時間前、1 日前');
   await expect(view.getByRole('link', { name: 'https://example.com/meet' })).toHaveAttribute(
     'href',
     'https://example.com/meet',

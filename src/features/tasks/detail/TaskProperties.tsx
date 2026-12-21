@@ -11,7 +11,7 @@ import { PostponeButton } from '../PostponeButton';
 import { saveTaskPatch } from '../taskActions';
 import { RecurrenceField } from './RecurrenceField';
 import { TagField } from './TagField';
-import { DatePickerInput } from '../../../components/DatePickerInput';
+import { DatePickerInput, TimePickerInput } from '../../../components/DatePickerInput';
 import { ReminderField } from '../../../components/ReminderField';
 import { FORM_CARD_SELECT_CLASS, FormCard, FormRow } from '../../../components/ui/FormCard';
 
@@ -30,8 +30,6 @@ interface TaskPropertiesProps {
   afterTags?: ReactNode;
 }
 
-const controlClass =
-  'min-h-8 rounded-md border border-ink/20 bg-paper-raised px-2 text-sm text-ink hover:border-ink/40 focus:border-ai disabled:opacity-40';
 
 /** 面の中の 1 行（2026-12-21 の依頼：面の中に「項目名と値」の行を並べる形） */
 function PropertyRow({
@@ -82,15 +80,13 @@ function DateTimeInputs({
             onDateChange(value === '' ? null : value);
           }}
         />
-        <input
-          type="time"
-          aria-label={`${label}の時刻`}
+        <TimePickerInput
+          label={`${label}の時刻`}
           value={time ?? ''}
           disabled={date === null}
-          onChange={(event) => {
-            onTimeChange(event.target.value === '' ? null : event.target.value);
+          onChange={(value) => {
+            onTimeChange(value === '' ? null : value);
           }}
-          className={controlClass}
         />
         {action}
       </div>
@@ -190,14 +186,12 @@ export function TaskProperties({
 
       <FormCard>
         <RecurrenceField task={task} onSave={save} />
-        {/* リマインド（2026-12-21 の依頼）。期日から何分前か。期日がなければ使えない */}
+        {/* リマインド（2026-12-21 の依頼）。期日から何分前か。予定と同じ形（期日がなければ知らせない） */}
         <PropertyRow label="リマインド" htmlFor={reminderId}>
           <ReminderField
             id={reminderId}
             value={task.reminders ?? null}
             allDay={task.dueTime === null}
-            disabled={task.dueDate === null}
-            disabledHint="期日を入れると使えます"
             onChange={(reminders) => {
               save({ reminders });
             }}

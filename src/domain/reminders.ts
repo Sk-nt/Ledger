@@ -96,7 +96,7 @@ export function remindersSummary(
     const lead = allDay ? 0 : settings.leadMinutes;
     return `既定（${reminderLabel(lead, allDay, settings.allDayTime)}）`;
   }
-  if (reminders.length === 0) return 'なし';
+  if (reminders.length === 0) return 'しない';
   return reminders.map((minutes) => reminderLabel(minutes, allDay, settings.allDayTime)).join('、');
 }
 

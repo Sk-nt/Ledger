@@ -111,7 +111,13 @@ function QuickAddForm() {
     () =>
       statuses.status === 'ready'
         ? buildTask(
-            { title: DRAFT_TITLE, dueDate: initialDueDate, projectId: initialProjectId },
+            // リマインドの既定は「しない」（2026-12-21 の依頼）
+            {
+              title: DRAFT_TITLE,
+              dueDate: initialDueDate,
+              projectId: initialProjectId,
+              reminders: [],
+            },
             { id: DRAFT_ID, now: DRAFT_TIME, order: 0, statuses: statuses.data },
           )
         : null,
@@ -216,6 +222,9 @@ function QuickAddForm() {
         <TaskProperties task={draft} statuses={statuses.data} tags={tags.data} onChange={change} />
       )}
 
+      {/* サブタスク → メモの順（2026-12-21 の依頼。タスクの編集と同じ） */}
+      <DraftSubtasks titles={subtasks} onChange={setSubtasks} />
+
       <div className="space-y-1.5">
         <label htmlFor={memoId} className="text-sm text-ink-muted">
           メモ
@@ -230,8 +239,6 @@ function QuickAddForm() {
           className="field-sizing-content min-h-20 w-full resize-y rounded-md border border-line bg-paper-raised px-3 py-2 font-mono text-sm leading-relaxed text-ink"
         />
       </div>
-
-      <DraftSubtasks titles={subtasks} onChange={setSubtasks} />
 
       <div className="sticky bottom-0 -mx-5 flex items-center justify-end gap-2 border-t border-line bg-paper-sunken px-5 pt-3 pb-1 sm:-mx-6 sm:px-6">
         <Dialog.Close asChild>

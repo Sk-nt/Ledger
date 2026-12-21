@@ -49,7 +49,7 @@ export function EventView({
             {event.recurrenceUntil !== null && `（${dateLabel(event.recurrenceUntil)}まで）`}
           </DetailRow>
         )}
-        {event.reminders != null && (
+        {event.reminders != null && event.reminders.length > 0 && (
           <DetailRow label="リマインド">
             {remindersSummary(event.reminders, event.allDay, prefs)}
           </DetailRow>

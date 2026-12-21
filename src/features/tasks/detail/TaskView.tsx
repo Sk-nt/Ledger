@@ -80,7 +80,7 @@ export function TaskView({
                 <DetailRow label="繰り返し">{describeRecurrence(task.recurrence)}</DetailRow>
               )
             )}
-            {task.dueDate !== null && task.reminders != null && (
+            {task.dueDate !== null && task.reminders != null && task.reminders.length > 0 && (
               <DetailRow label="リマインド">
                 {remindersSummary(task.reminders, task.dueTime === null, prefs)}
               </DetailRow>

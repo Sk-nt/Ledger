@@ -1,11 +1,12 @@
-import type { KeyboardEvent, MouseEvent } from 'react';
+import type { KeyboardEvent, ReactNode } from 'react';
 import { cx } from '../lib/cx';
+import { CalendarBlankIcon as CalendarIcon, ClockIcon } from './icons';
 
-/** タスクの期日と同じ見た目（予定の日付もこれにそろえる。2026-12-21 の依頼） */
+/** タスクの期日と同じ見た目（予定の日付・時刻もこれにそろえる。2026-12-21 の依頼） */
 export const DATE_PICKER_CLASS =
   'min-h-8 rounded-md border border-ink/20 bg-paper-raised px-2 text-sm text-ink hover:border-ink/40 focus:border-ai disabled:opacity-40';
 
-/** カレンダーを開く（開けないブラウザ・場面では何もしない） */
+/** ピッカーを開く（開けないブラウザ・場面では何もしない） */
 function openPicker(input: HTMLInputElement) {
   try {
     input.showPicker();
@@ -14,13 +15,30 @@ function openPicker(input: HTMLInputElement) {
   }
 }
 
+interface PickerProps {
+  /** 日付は 'yyyy-MM-dd'、時刻は 'HH:mm'。空なら '' */
+  value: string;
+  onChange: (value: string) => void;
+  id?: string;
+  /** 見える label がないときの名前 */
+  label?: string;
+  required?: boolean;
+  disabled?: boolean;
+  /** 選べるいちばん前の日（日付だけ） */
+  min?: string;
+  className?: string;
+}
+
 /**
- * 日付の欄（2026-12-21 の依頼）。文字では入力させず、カレンダーから選ぶだけにする。
- * - 押す・Enter・Space・↓ でカレンダーを開く
- * - Delete・Backspace で空にする（required でなければ）
- * - 空のときは「年/月/日」などの既定の文字ではなく「----/--/--」と見せる
+ * 日付・時刻の欄の共通の作り（2026-12-21 の依頼）。
+ * 枠ごと 1 つのボタンのように見せ、どこを押してもカレンダー（時刻の一覧）から選ぶ。文字では入力させない。
+ * 中身は本物の input（読み上げ・キーボード・テストのため）を、見た目の枠の上に透明に重ねている。
+ * 押したときに年・月・日の一部が青く選ばれて見えるのは、透明な input の中なので見えない
  */
-export function DatePickerInput({
+function PickerInput({
+  type,
+  icon,
+  shown,
   value,
   onChange,
   id,
@@ -29,21 +47,7 @@ export function DatePickerInput({
   disabled = false,
   min,
   className,
-}: {
-  /** 'yyyy-MM-dd'。空なら '' */
-  value: string;
-  onChange: (value: string) => void;
-  id?: string;
-  /** 見える label がないときの名前 */
-  label?: string;
-  required?: boolean;
-  disabled?: boolean;
-  /** 選べるいちばん前の日 */
-  min?: string;
-  className?: string;
-}) {
-  const empty = value === '';
-
+}: PickerProps & { type: 'date' | 'time'; icon: ReactNode; shown: string }) {
   function handleKeyDown(event: KeyboardEvent<HTMLInputElement>) {
     // Tab（フォーカスの移動）と Esc（小窓を閉じる）はそのまま
     if (event.key === 'Tab' || event.key === 'Escape') return;
@@ -55,15 +59,24 @@ export function DatePickerInput({
     }
   }
 
-  function handleClick(event: MouseEvent<HTMLInputElement>) {
-    openPicker(event.currentTarget);
-  }
-
   return (
-    <span className="relative inline-flex">
+    <span
+      className={cx(
+        DATE_PICKER_CLASS,
+        'relative inline-flex items-center gap-1.5 focus-within:border-ai focus-within:ring-1 focus-within:ring-ai',
+        disabled ? 'opacity-40' : 'cursor-pointer',
+        className,
+      )}
+    >
+      <span aria-hidden="true" className={cx('tabular-nums', value === '' && 'text-ink-muted')}>
+        {shown}
+      </span>
+      <span aria-hidden="true" className="text-ink-muted">
+        {icon}
+      </span>
       <input
         id={id}
-        type="date"
+        type={type}
         aria-label={label}
         required={required}
         disabled={disabled}
@@ -73,27 +86,39 @@ export function DatePickerInput({
           onChange(event.target.value);
         }}
         onKeyDown={handleKeyDown}
-        onClick={handleClick}
+        onClick={(event) => {
+          openPicker(event.currentTarget);
+        }}
         onPaste={(event) => {
           event.preventDefault();
         }}
-        className={cx(
-          DATE_PICKER_CLASS,
-          'cursor-pointer',
-          // 空のときは、ブラウザの「yyyy/mm/dd」の文字を透明にして隠し、「----/--/--」を重ねる
-          // （中の文字の部分だけを消す書き方は効かないことがあったので、欄の文字の色ごと消す。2026-12-21）
-          empty && 'text-transparent',
-          className,
-        )}
+        // 枠全体に透明に重ねる（どこを押してもこの input に届く）。フォーカスの枠は外側の枠に出す
+        className="absolute inset-0 size-full cursor-pointer opacity-0 focus:outline-none disabled:cursor-default"
       />
-      {empty && (
-        <span
-          aria-hidden="true"
-          className="pointer-events-none absolute inset-y-0 left-2 flex items-center text-sm text-ink-muted tabular-nums"
-        >
-          ----/--/--
-        </span>
-      )}
     </span>
+  );
+}
+
+/** 日付の欄：カレンダーから選ぶだけ。空なら「----/--/--」 */
+export function DatePickerInput(props: PickerProps) {
+  return (
+    <PickerInput
+      {...props}
+      type="date"
+      icon={<CalendarIcon className="size-4" />}
+      shown={props.value === '' ? '----/--/--' : props.value.replaceAll('-', '/')}
+    />
+  );
+}
+
+/** 時刻の欄：時刻の一覧から選ぶだけ。空なら「--:--」 */
+export function TimePickerInput(props: Omit<PickerProps, 'min'>) {
+  return (
+    <PickerInput
+      {...props}
+      type="time"
+      icon={<ClockIcon className="size-4" />}
+      shown={props.value === '' ? '--:--' : props.value}
+    />
   );
 }
