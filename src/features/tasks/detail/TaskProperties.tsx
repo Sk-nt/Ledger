@@ -33,7 +33,7 @@ interface TaskPropertiesProps {
 const controlClass =
   'min-h-8 rounded-md border border-ink/20 bg-paper-raised px-2 text-sm text-ink hover:border-ink/40 focus:border-ai disabled:opacity-40';
 
-/** 面の中の 1 行（2026-12-21 の依頼：面の中に「項目名　値」の行を並べる形） */
+/** 面の中の 1 行（2026-12-21 の依頼：面の中に「項目名と値」の行を並べる形） */
 function PropertyRow({
   label,
   labelId,

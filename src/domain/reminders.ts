@@ -185,7 +185,7 @@ export function remindersBetween(
         title,
         body: allDay
           ? `${dayWord(Math.floor(minutes / 1440))}が期限のタスク`
-          : `${task.dueTime} が期限のタスク${leadLabel(minutes)}`,
+          : `${task.dueTime ?? ''} が期限のタスク${leadLabel(minutes)}`,
         at,
         path: `/?task=${task.id}`,
       });
