@@ -67,6 +67,7 @@ describe('buildTask', () => {
       completedAt: null,
       deletedAt: null,
       recurrence: null,
+      dateRule: null,
       recurrenceSourceId: null,
       inbox: false,
       color: null,
