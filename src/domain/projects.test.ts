@@ -59,6 +59,10 @@ describe('normalizeProjectIcon', () => {
     expect(normalizeProjectIcon('家族')).toBe('家');
     expect(normalizeProjectIcon('  ')).toBe('');
   });
+
+  it('Lucide のアイコン（lucide:キー）は縮めずに残す', () => {
+    expect(normalizeProjectIcon('lucide:house')).toBe('lucide:house');
+  });
 });
 
 describe('activeProjects', () => {

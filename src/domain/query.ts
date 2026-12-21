@@ -22,6 +22,7 @@ import {
   type TaskField,
 } from './types';
 import { sortByOrder } from './order';
+import { projectLabel } from './projects';
 
 export interface TaskQuery {
   filters: FilterCondition[];
@@ -317,8 +318,7 @@ export function groupTasks(
       break;
     case 'project':
       for (const project of sortByOrder(ctx.projects)) {
-        const label = project.icon === '' ? project.name : `${project.icon} ${project.name}`;
-        add(project.id, label, project.color, (t) => t.projectId === project.id);
+        add(project.id, projectLabel(project), project.color, (t) => t.projectId === project.id);
       }
       add('none', 'プロジェクトなし', null, (t) => t.projectId === null);
       break;

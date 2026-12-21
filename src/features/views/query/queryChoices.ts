@@ -6,6 +6,7 @@ import {
   type Tag,
   type TaskField,
 } from '../../../domain/types';
+import { projectLabel } from '../../../domain/projects';
 
 export interface Choice {
   value: string;
@@ -32,7 +33,7 @@ export function choicesFor(
         .sort((a, b) => Number(a.archived) - Number(b.archived))
         .map((p) => ({
           value: p.id,
-          label: `${p.icon === '' ? '' : `${p.icon} `}${p.name}${p.archived ? '（アーカイブ）' : ''}`,
+          label: `${projectLabel(p)}${p.archived ? '（アーカイブ）' : ''}`,
         }));
     default:
       return [];

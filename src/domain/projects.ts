@@ -4,11 +4,24 @@ import { COLOR_TOKENS, type ColorToken, type Project, type StatusDef, type Task 
 
 const segmenter = new Intl.Segmenter('ja', { granularity: 'grapheme' });
 
-/** アイコンの入力を整える：前後の空白を除き、最初の 1 文字（絵文字 1 つ）だけ残す。空なら '' */
+/** Lucide のアイコンを指す Project.icon の頭（2026-12-21） */
+export const LUCIDE_ICON_PREFIX = 'lucide:';
+
+/**
+ * アイコンの入力を整える：前後の空白を除き、最初の 1 文字（絵文字 1 つ）だけ残す。空なら ''。
+ * Lucide のアイコン（lucide:キー）はそのまま残す（前は 1 文字に縮めて「l」になっていた）
+ */
 export function normalizeProjectIcon(value: string): string {
   const trimmed = value.trim();
+  if (trimmed.startsWith(LUCIDE_ICON_PREFIX)) return trimmed;
   for (const { segment } of segmenter.segment(trimmed)) return segment;
   return '';
+}
+
+/** 文字だけで出す所（見出し・選択肢・検索・まとめ方）の名前。絵文字なら前に付け、色の丸・Lucide は付けない */
+export function projectLabel(project: Pick<Project, 'icon' | 'name'>): string {
+  if (project.icon === '' || project.icon.startsWith(LUCIDE_ICON_PREFIX)) return project.name;
+  return `${project.icon} ${project.name}`;
 }
 
 /** アーカイブしていないプロジェクトを並び順に */

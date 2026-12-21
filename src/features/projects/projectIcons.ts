@@ -73,7 +73,7 @@ import {
   WashingMachine,
   type LucideIcon,
 } from 'lucide-react';
-import type { Project } from '../../domain/types';
+import { LUCIDE_ICON_PREFIX } from '../../domain/projects';
 
 export interface ProjectIconItem {
   key: string;
@@ -202,7 +202,7 @@ export const PROJECT_ICON_GROUPS: readonly { label: string; icons: readonly Proj
 
 const ALL_ICONS = PROJECT_ICON_GROUPS.flatMap((group) => group.icons);
 
-const LUCIDE_PREFIX = 'lucide:';
+const LUCIDE_PREFIX = LUCIDE_ICON_PREFIX;
 
 /** Lucide のアイコンを Project.icon に入れる形にする */
 export function lucideIconValue(key: string): string {
@@ -224,8 +224,5 @@ export function projectMarkOf(icon: string): ProjectMark {
   return item ? { kind: 'lucide', item } : { kind: 'color' };
 }
 
-/** 文字だけで出す所（見出し・選択肢・検索）の名前。絵文字なら前に付け、色の丸・Lucide は付けない */
-export function projectLabel(project: Pick<Project, 'icon' | 'name'>): string {
-  const mark = projectMarkOf(project.icon);
-  return mark.kind === 'emoji' ? `${mark.text} ${project.name}` : project.name;
-}
+/** 文字だけで出す所の名前（domain に置いた。ここからも使えるように） */
+export { projectLabel } from '../../domain/projects';

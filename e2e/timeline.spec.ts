@@ -182,18 +182,17 @@ test('日表示では短い時刻付きタスクにもタスク名が表示さ�
   await expect(task.getByText('09:00〜09:30')).toHaveClass(/\bsr-only\b/);
 });
 
-test('プロジェクトのページの 1 か月は、週ごとの行に分けたカレンダーの形になる', async ({
+test('プロジェクトのページの 1 か月も、すべてのタスクと同じ横に流れるタイムラインになる', async ({
   page,
 }) => {
   await (await menu(page)).getByRole('link', { name: /引っ越し/ }).click();
   await page.getByRole('button', { name: 'タイムライン', exact: true }).click();
   await page.getByRole('button', { name: '1か月', exact: true }).click();
-  const calendar = page.getByRole('region', { name: '引っ越しのカレンダー' });
-  await expect(calendar).toBeVisible();
-  await expect(calendar.getByRole('button', { name: /^見積もり/ })).toBeVisible();
-  // 2 週に戻すと、横に流れるタイムライン
-  await page.getByRole('button', { name: '2週', exact: true }).click();
-  await expect(page.getByRole('region', { name: '引っ越しのタイムライン' })).toBeVisible();
+  // 前は月間カレンダーの形だった（2026-12-21 の依頼で変更）
+  const timeline = page.getByRole('region', { name: '引っ越しのタイムライン' });
+  await expect(timeline).toBeVisible();
+  await expect(timeline.getByRole('button', { name: /^見積もり/ })).toBeVisible();
+  await expect(page.getByRole('region', { name: '引っ越しのカレンダー' })).toHaveCount(0);
 });
 
 test('日付のないタスクは行に件数が出て、押すと一覧から開ける', async ({ page }) => {

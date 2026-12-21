@@ -66,7 +66,6 @@ import { useRepositories } from '../../../state/repositoriesContext';
 import { useTaskPanel } from '../../../state/taskPanel';
 import { saveTaskPatch } from '../../tasks/taskActions';
 import { TaskContextMenu } from '../../tasks/TaskContextMenu';
-import { TaskCalendarView } from '../calendar/TaskCalendarView';
 import { DayTimeline } from './DayTimeline';
 import { openTaskOnClick } from '../../tasks/taskClick';
 import { ProjectIcon } from '../../projects/ProjectIcon';
@@ -387,8 +386,8 @@ export function TaskTimelineView({
   const [scrollTitle, setScrollTitle] = useState('');
   const scrollRef = useRef<ScrollHandle>(null);
 
-  const calendarMonth = projectId !== null && range === 'month';
-  const scrolling = range !== 'day' && !calendarMonth;
+  // プロジェクトでも、月はすべてのタスクと同じ横スクロールのタイムライン（前は月間カレンダー。2026-12-21 の依頼で変更）
+  const scrolling = range !== 'day';
   const anchorDate = parseDateOnly(anchor);
   const title = scrolling
     ? scrollTitle
@@ -486,15 +485,6 @@ export function TaskTimelineView({
           label={label}
           now={now}
           onOpen={openTask}
-        />
-      ) : calendarMonth ? (
-        <TaskCalendarView
-          tasks={tasks}
-          statuses={statuses}
-          label={label}
-          modes={['month']}
-          anchor={anchor}
-          hideControls
         />
       ) : (
         <ScrollTimeline
