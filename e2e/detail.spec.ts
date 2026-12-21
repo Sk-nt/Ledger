@@ -119,7 +119,9 @@ test('タグを作って付け外しでき、別のタスクでは候補とし�
   await expect(select.locator('option:checked')).toHaveText('なし');
 });
 
-test('メモを Markdown で書くと、保存したあとの見るだけの表示で整えて出し、残る', async ({ page }) => {
+test('メモを Markdown で書くと、保存したあとの見るだけの表示で整えて出し、残る', async ({
+  page,
+}) => {
   await addTask(page, '会議の準備');
   await openPanel(page, '会議の準備');
   const p = panel(page);

@@ -5,7 +5,13 @@ import { useId } from 'react';
  * はじめは 1 行で、中身に合わせて高さが伸びる（右下の高さを変える印はなし）。
  * Markdown の見た目は、見るだけの表示で確かめる
  */
-export function MemoField({ value, onChange }: { value: string; onChange: (value: string) => void }) {
+export function MemoField({
+  value,
+  onChange,
+}: {
+  value: string;
+  onChange: (value: string) => void;
+}) {
   const id = useId();
   return (
     <div className="space-y-1.5">

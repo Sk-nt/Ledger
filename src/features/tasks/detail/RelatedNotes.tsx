@@ -1,10 +1,6 @@
 import { useId } from 'react';
 import { Link, useNavigate } from 'react-router';
-import {
-  NoteIcon as Notebook,
-  PlusIcon as Plus,
-  XIcon as X,
-} from '../../../components/icons';
+import { NoteIcon as Notebook, PlusIcon as Plus, XIcon as X } from '../../../components/icons';
 import { noteTitle, notesForTask, sortNotes } from '../../../domain/notes';
 import type { Note, Task } from '../../../domain/types';
 import { cx } from '../../../lib/cx';
@@ -43,10 +39,7 @@ export function RelatedNotesField({
   return (
     <section aria-labelledby={headingId} className="space-y-1.5">
       <div className="flex items-center justify-between gap-2">
-        <h2
-          id={headingId}
-          className={cx('text-sm text-ink', readOnly && 'font-medium')}
-        >
+        <h2 id={headingId} className={cx('text-sm text-ink', readOnly && 'font-medium')}>
           関連ノート
         </h2>
         {!readOnly && (

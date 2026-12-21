@@ -86,12 +86,7 @@ function DateTimeInputs({
 }
 
 /** ステータス・日付・タグなど、タスクの項目の編集欄 */
-export function TaskProperties({
-  task,
-  statuses,
-  tags,
-  onChange,
-}: TaskPropertiesProps) {
+export function TaskProperties({ task, statuses, tags, onChange }: TaskPropertiesProps) {
   const repositories = useRepositories();
   const statusId = useId();
   const tagLabelId = useId();
@@ -213,7 +208,6 @@ export function TaskProperties({
           />
         </PropertyRow>
       </FormCard>
-
     </div>
   );
 }
