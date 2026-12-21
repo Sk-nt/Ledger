@@ -206,7 +206,6 @@ export function TaskProperties({
       </FormCard>
 
       <FormCard>
-
         <PropertyRow label="カレンダーリスト" htmlFor={listId}>
           <select
             id={listId}

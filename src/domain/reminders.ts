@@ -69,7 +69,9 @@ export function reminderLabel(minutes: number, allDay: boolean, allDayTime: Time
     if (minutes === 0) return `当日 ${allDayTime}`;
     if (minutes % 10_080 === 0) return `${String(minutes / 10_080)} 週間前 ${allDayTime}`;
     if (minutes % 1440 === 0) {
-      return minutes === 1440 ? `前日 ${allDayTime}` : `${String(minutes / 1440)} 日前 ${allDayTime}`;
+      return minutes === 1440
+        ? `前日 ${allDayTime}`
+        : `${String(minutes / 1440)} 日前 ${allDayTime}`;
     }
     return `${durationLabel(minutes)}前`;
   }
@@ -131,7 +133,11 @@ export function remindersBetween(
   const firstDay = toDateOnly(addDays(from, -1));
   const lastDay = toDateOnly(addDays(to, 31));
   /** その項目で知らせる、何分前の並び（決めていなければ設定の既定。既定で切っている種類は知らせない） */
-  const offsetsOf = (reminders: readonly number[] | null | undefined, allDay: boolean, on: boolean) => {
+  const offsetsOf = (
+    reminders: readonly number[] | null | undefined,
+    allDay: boolean,
+    on: boolean,
+  ) => {
     if (reminders != null) return reminders;
     if (!on) return [];
     return [allDay ? 0 : settings.leadMinutes];
@@ -142,7 +148,10 @@ export function remindersBetween(
     if (offsets.length === 0) continue;
     const title = eventTitle(event);
     for (const occurrence of eventOccurrences(event, firstDay, lastDay, input.calendarSettings)) {
-      const base = dateTime(occurrence.startDate, event.allDay ? settings.allDayTime : event.startTime);
+      const base = dateTime(
+        occurrence.startDate,
+        event.allDay ? settings.allDayTime : event.startTime,
+      );
       for (const minutes of offsets) {
         const at = new Date(base.getTime() - minutes * 60_000);
         if (!inRange(at)) continue;

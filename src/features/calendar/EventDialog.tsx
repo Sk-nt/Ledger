@@ -365,53 +365,53 @@ function EventForm({
             />
           </FormRow>
           <FormRow label="開始">
-          <DatePickerInput
-            label="開始日"
-            required
-            value={values.startDate}
-            onChange={(startDate) => {
-              // 終了日は、開始日との間隔を保つのではなく、開始日より前にならないようにだけする
-              set({
-                startDate,
-                endDate: values.endDate < startDate ? startDate : values.endDate,
-              });
-            }}
-          />
-          {!values.allDay && (
-            <input
-              type="time"
-              aria-label="開始時刻"
+            <DatePickerInput
+              label="開始日"
               required
-              value={values.startTime}
-              onChange={(event) => {
-                set({ startTime: event.target.value });
+              value={values.startDate}
+              onChange={(startDate) => {
+                // 終了日は、開始日との間隔を保つのではなく、開始日より前にならないようにだけする
+                set({
+                  startDate,
+                  endDate: values.endDate < startDate ? startDate : values.endDate,
+                });
               }}
-              className={cx(DATE_PICKER_CLASS, 'w-28')}
             />
-          )}
+            {!values.allDay && (
+              <input
+                type="time"
+                aria-label="開始時刻"
+                required
+                value={values.startTime}
+                onChange={(event) => {
+                  set({ startTime: event.target.value });
+                }}
+                className={cx(DATE_PICKER_CLASS, 'w-28')}
+              />
+            )}
           </FormRow>
           <FormRow label="終了">
-          <DatePickerInput
-            label="終了日"
-            required
-            min={values.startDate}
-            value={values.endDate}
-            onChange={(endDate) => {
-              set({ endDate });
-            }}
-          />
-          {!values.allDay && (
-            <input
-              type="time"
-              aria-label="終了時刻"
+            <DatePickerInput
+              label="終了日"
               required
-              value={values.endTime}
-              onChange={(event) => {
-                set({ endTime: event.target.value });
+              min={values.startDate}
+              value={values.endDate}
+              onChange={(endDate) => {
+                set({ endDate });
               }}
-              className={cx(DATE_PICKER_CLASS, 'w-28')}
             />
-          )}
+            {!values.allDay && (
+              <input
+                type="time"
+                aria-label="終了時刻"
+                required
+                value={values.endTime}
+                onChange={(event) => {
+                  set({ endTime: event.target.value });
+                }}
+                className={cx(DATE_PICKER_CLASS, 'w-28')}
+              />
+            )}
           </FormRow>
         </FormCard>
 
@@ -466,59 +466,59 @@ function EventForm({
 
         <FormCard>
           <FormRow label="繰り返し" htmlFor={`${ids}-repeat`}>
-          <select
-            id={`${ids}-repeat`}
-            value={values.repeat}
-            onChange={(event) => {
-              const value = event.target.value;
-              const preset = PRESETS.find((p) => p === value);
-              const kind = RULE_KINDS.find((k) => `rule:${k}` === value);
-              set({ repeat: preset ?? (kind ? `rule:${kind}` : '') });
-            }}
-            className={FORM_CARD_SELECT_CLASS}
-          >
-            <option value="">しない</option>
-            {values.startDate !== '' &&
-              PRESETS.map((preset) => (
-                <option key={preset} value={preset}>
-                  {describeRecurrence(presetRecurrence(preset, values.startDate))}
-                </option>
-              ))}
-            <optgroup label="日付のルール（営業日・祝日を考える）">
-              {RULE_KINDS.map((kind) => (
-                <option key={kind} value={`rule:${kind}`}>
-                  {RULE_KIND_LABELS[kind]}
-                </option>
-              ))}
-            </optgroup>
-          </select>
+            <select
+              id={`${ids}-repeat`}
+              value={values.repeat}
+              onChange={(event) => {
+                const value = event.target.value;
+                const preset = PRESETS.find((p) => p === value);
+                const kind = RULE_KINDS.find((k) => `rule:${k}` === value);
+                set({ repeat: preset ?? (kind ? `rule:${kind}` : '') });
+              }}
+              className={FORM_CARD_SELECT_CLASS}
+            >
+              <option value="">しない</option>
+              {values.startDate !== '' &&
+                PRESETS.map((preset) => (
+                  <option key={preset} value={preset}>
+                    {describeRecurrence(presetRecurrence(preset, values.startDate))}
+                  </option>
+                ))}
+              <optgroup label="日付のルール（営業日・祝日を考える）">
+                {RULE_KINDS.map((kind) => (
+                  <option key={kind} value={`rule:${kind}`}>
+                    {RULE_KIND_LABELS[kind]}
+                  </option>
+                ))}
+              </optgroup>
+            </select>
           </FormRow>
           {values.repeat !== '' && (
-          <div className="space-y-1.5 px-3 py-2">
-          {ruleKindOf(values.repeat) !== null && (
-            <DateRuleFields
-              kind={ruleKindOf(values.repeat) ?? 'workdays'}
-              draft={values.rule}
-              startDate={values.startDate}
-              onChange={(patch) => {
-                setValues((current) => ({ ...current, rule: { ...current.rule, ...patch } }));
-              }}
-            />
-          )}
-          {values.repeat !== '' && (
-            <label className="flex items-center gap-2 text-sm text-ink-muted">
-              <span className="shrink-0">終わりの日</span>
-              <DatePickerInput
-                label="繰り返しの終わりの日"
-                value={values.until}
-                min={values.startDate}
-                onChange={(until) => {
-                  set({ until });
-                }}
-              />
-            </label>
-          )}
-          </div>
+            <div className="space-y-1.5 px-3 py-2">
+              {ruleKindOf(values.repeat) !== null && (
+                <DateRuleFields
+                  kind={ruleKindOf(values.repeat) ?? 'workdays'}
+                  draft={values.rule}
+                  startDate={values.startDate}
+                  onChange={(patch) => {
+                    setValues((current) => ({ ...current, rule: { ...current.rule, ...patch } }));
+                  }}
+                />
+              )}
+              {values.repeat !== '' && (
+                <label className="flex items-center gap-2 text-sm text-ink-muted">
+                  <span className="shrink-0">終わりの日</span>
+                  <DatePickerInput
+                    label="繰り返しの終わりの日"
+                    value={values.until}
+                    min={values.startDate}
+                    onChange={(until) => {
+                      set({ until });
+                    }}
+                  />
+                </label>
+              )}
+            </div>
           )}
           {/* リマインド（2026-12-21 の依頼）。開始の何分前か。いくつでも選べる */}
           <FormRow label="リマインド" htmlFor={`${ids}-reminders`}>
@@ -535,20 +535,20 @@ function EventForm({
 
         <FormCard>
           <FormRow label="カレンダーリスト" htmlFor={`${ids}-list`}>
-          <select
-            id={`${ids}-list`}
-            value={values.listId}
-            onChange={(e) => {
-              set({ listId: e.target.value });
-            }}
-            className={FORM_CARD_SELECT_CLASS}
-          >
-            {lists.map((list) => (
-              <option key={list.id} value={list.id}>
-                {list.name}
-              </option>
-            ))}
-          </select>
+            <select
+              id={`${ids}-list`}
+              value={values.listId}
+              onChange={(e) => {
+                set({ listId: e.target.value });
+              }}
+              className={FORM_CARD_SELECT_CLASS}
+            >
+              {lists.map((list) => (
+                <option key={list.id} value={list.id}>
+                  {list.name}
+                </option>
+              ))}
+            </select>
           </FormRow>
         </FormCard>
 
