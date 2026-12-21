@@ -1,7 +1,6 @@
 import {
   ArrowElbowLeftUpIcon as CornerLeftUp,
   ArrowRightIcon as ArrowRight,
-  PlusIcon as Plus,
 } from '../../../components/icons';
 import { useId, useState, type SubmitEvent } from 'react';
 import { statusIdForCompletion } from '../../../domain/completion';
@@ -14,6 +13,7 @@ import { useTaskPanel } from '../../../state/taskPanel';
 import { ProgressBadge } from '../../views/tree/TreeControls';
 import { reportActionError, saveTaskPatch } from '../taskActions';
 import { TaskContextMenu } from '../TaskContextMenu';
+import { SubtaskAddInput } from './SubtaskAddInput';
 
 function displayTitle(task: Task): string {
   return task.title === '' ? '無題' : task.title;
@@ -96,6 +96,24 @@ export function SubtaskSection({
             サブタスク
           </h2>
           <ProgressBadge progress={children.length > 0 ? { done, total: children.length } : null} />
+          {/* 右に追加の欄（2026-12-21 の依頼。ほかの日にも作成と同じ並び） */}
+          {!readOnly && (
+            <form onSubmit={handleSubmit} className="ml-auto flex items-center gap-1.5">
+              <SubtaskAddInput value={title} onChange={setTitle} onBlur={add} />
+              {title.trim() !== '' && (
+                <button
+                  type="submit"
+                  // 押す前に欄から出て二重に追加しないよう、フォーカスを移さない
+                  onMouseDown={(event) => {
+                    event.preventDefault();
+                  }}
+                  className="min-h-8 shrink-0 rounded-md bg-ai-fill px-3 text-xs font-medium text-on-ai-fill hover:bg-ai-fill-hover"
+                >
+                  追加
+                </button>
+              )}
+            </form>
+          )}
         </div>
       )}
       {children.length > 0 && (
@@ -157,35 +175,6 @@ export function SubtaskSection({
             );
           })}
         </ul>
-      )}
-      {!readOnly && (
-        <form onSubmit={handleSubmit} className="flex items-center gap-1.5">
-          <Plus aria-hidden="true" className="size-4 shrink-0 text-ink-muted" />
-          <input
-            value={title}
-            aria-label="サブタスクを追加"
-            placeholder="サブタスクを追加（Enter）"
-            autoComplete="off"
-            onChange={(event) => {
-              setTitle(event.target.value);
-            }}
-            // Enter を押さずに欄の外へ出ても（パネルを閉じても）、入力したものは追加する
-            onBlur={add}
-            className="min-h-8 min-w-0 flex-1 rounded-md border border-transparent bg-transparent px-2 text-sm text-ink placeholder:text-ink-muted hover:border-line focus:border-line focus:bg-paper-raised"
-          />
-          {title.trim() !== '' && (
-            <button
-              type="submit"
-              // 押す前に欄から出て二重に追加しないよう、フォーカスを移さない
-              onMouseDown={(event) => {
-                event.preventDefault();
-              }}
-              className="min-h-8 shrink-0 rounded-md bg-ai-fill px-3 text-xs font-medium text-on-ai-fill hover:bg-ai-fill-hover"
-            >
-              追加
-            </button>
-          )}
-        </form>
       )}
     </section>
   );

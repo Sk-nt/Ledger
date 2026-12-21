@@ -64,7 +64,6 @@ function ruleKindOf(repeat: RepeatValue): RuleKind | null {
   return RULE_KINDS.find((kind) => `rule:${kind}` === repeat) ?? null;
 }
 
-const labelClass = 'text-xs font-medium text-ink-muted';
 
 interface FormValues extends EventDraft {
   title: string;
@@ -351,6 +350,26 @@ function EventForm({
           />
         </div>
 
+        {/* 並びはタイトル・カレンダーリスト・日付・繰り返し・リマインド・場所・URL・メモ（2026-12-21 の依頼） */}
+        <FormCard>
+          <FormRow label="カレンダーリスト" htmlFor={`${ids}-list`}>
+            <select
+              id={`${ids}-list`}
+              value={values.listId}
+              onChange={(e) => {
+                set({ listId: e.target.value });
+              }}
+              className={FORM_CARD_SELECT_CLASS}
+            >
+              {lists.map((list) => (
+                <option key={list.id} value={list.id}>
+                  {list.name}
+                </option>
+              ))}
+            </select>
+          </FormRow>
+        </FormCard>
+
         {/* 面の中に「項目名と値」の行を並べる（2026-12-21 の依頼）。日付はカレンダーから選ぶだけ */}
         <FormCard>
           <FormRow label="終日" htmlFor={`${ids}-all-day`}>
@@ -386,7 +405,7 @@ function EventForm({
                 onChange={(event) => {
                   set({ startTime: event.target.value });
                 }}
-                className={cx(DATE_PICKER_CLASS, 'w-28')}
+                className={DATE_PICKER_CLASS}
               />
             )}
           </FormRow>
@@ -409,17 +428,25 @@ function EventForm({
                 onChange={(event) => {
                   set({ endTime: event.target.value });
                 }}
-                className={cx(DATE_PICKER_CLASS, 'w-28')}
+                className={DATE_PICKER_CLASS}
               />
             )}
           </FormRow>
         </FormCard>
 
         {canAddDates && (
-          <fieldset className="space-y-1.5 rounded-xl bg-paper-sunken px-3 py-2">
-            <legend className={labelClass}>ほかの日にも作成</legend>
+          <div
+            role="group"
+            aria-labelledby={`${ids}-extra`}
+            className="space-y-1.5 rounded-xl bg-paper-raised px-3 py-2"
+          >
             {/* カレンダーで押した日をまとめて選ぶ（もう一度押すと外す。2026-12-17 の依頼で、1 日ずつ足す形から変更） */}
             {/* カレンダーは「日付を追加」を押したときだけ出す（2026-12-18 の依頼） */}
+            {/* 左に「ほかの日にも作成」、右に「日付を追加」（2026-12-21 の依頼。サブタスクと同じ並び） */}
+            <div className="flex items-center justify-between gap-2">
+            <span id={`${ids}-extra`} className="text-sm text-ink">
+              ほかの日にも作成
+            </span>
             <Button
               variant="ghost"
               aria-expanded={pickerOpen}
@@ -436,6 +463,7 @@ function EventForm({
               )}
               {pickerOpen ? 'カレンダーを閉じる' : '日付を追加'}
             </Button>
+            </div>
             {pickerOpen && (
               <div id={`${ids}-picker`}>
                 <MultiDatePicker
@@ -461,7 +489,7 @@ function EventForm({
                     )
                     .join('、')}`}
             </p>
-          </fieldset>
+          </div>
         )}
 
         <FormCard>
@@ -533,37 +561,6 @@ function EventForm({
         </FormCard>
 
         <FormCard>
-          <FormRow label="カレンダーリスト" htmlFor={`${ids}-list`}>
-            <select
-              id={`${ids}-list`}
-              value={values.listId}
-              onChange={(e) => {
-                set({ listId: e.target.value });
-              }}
-              className={FORM_CARD_SELECT_CLASS}
-            >
-              {lists.map((list) => (
-                <option key={list.id} value={list.id}>
-                  {list.name}
-                </option>
-              ))}
-            </select>
-          </FormRow>
-        </FormCard>
-
-        <FormCard>
-          <textarea
-            aria-label="メモ"
-            placeholder="メモを追加"
-            value={values.memo}
-            rows={3}
-            onChange={(event) => {
-              set({ memo: event.target.value });
-            }}
-            className={FORM_CARD_INPUT_CLASS}
-          />
-        </FormCard>
-        <FormCard>
           <input
             aria-label="場所"
             placeholder="場所を追加"
@@ -586,6 +583,18 @@ function EventForm({
             autoComplete="off"
             onChange={(event) => {
               set({ url: event.target.value });
+            }}
+            className={FORM_CARD_INPUT_CLASS}
+          />
+        </FormCard>
+        <FormCard>
+          <textarea
+            aria-label="メモ"
+            placeholder="メモを追加"
+            value={values.memo}
+            rows={3}
+            onChange={(event) => {
+              set({ memo: event.target.value });
             }}
             className={FORM_CARD_INPUT_CLASS}
           />

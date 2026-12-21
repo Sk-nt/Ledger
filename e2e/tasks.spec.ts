@@ -70,7 +70,7 @@ test('詳細パネルと同じ項目・メモ・サブタスクを指定して�
   await dialog.getByRole('textbox', { name: 'タグを追加' }).fill('仕事');
   await dialog.getByRole('textbox', { name: 'タグを追加' }).press('Enter');
   await expect(dialog.getByRole('button', { name: 'タグ「仕事」を外す' })).toBeVisible();
-  await dialog.getByLabel('メモ（Markdown）').fill('持ち物を確認');
+  await dialog.getByLabel('メモ', { exact: true }).fill('持ち物を確認');
   const subtask = dialog.getByRole('textbox', { name: 'サブタスクを追加' });
   await subtask.fill('切符を取る');
   await subtask.press('Enter');

@@ -80,8 +80,9 @@ export function DatePickerInput({
         className={cx(
           DATE_PICKER_CLASS,
           'cursor-pointer',
-          // 空のときは、ブラウザの「yyyy/mm/dd」を隠して「----/--/--」を重ねる
-          empty && '[&::-webkit-datetime-edit]:opacity-0',
+          // 空のときは、ブラウザの「yyyy/mm/dd」の文字を透明にして隠し、「----/--/--」を重ねる
+          // （中の文字の部分だけを消す書き方は効かないことがあったので、欄の文字の色ごと消す。2026-12-21）
+          empty && 'text-transparent',
           className,
         )}
       />

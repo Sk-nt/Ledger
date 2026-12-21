@@ -147,7 +147,7 @@ export function MarkdownEditor({
               handleChange(event.target.value);
             }}
             onBlur={flush}
-            aria-label={`${heading}（Markdown）`}
+            aria-label={heading}
             placeholder={
               'Markdown で書けます。例：\n- [ ] 見積もりを確認\n**太字**、[リンク](https://example.com)'
             }

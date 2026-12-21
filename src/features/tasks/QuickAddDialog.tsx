@@ -1,5 +1,6 @@
 import * as Dialog from '@radix-ui/react-dialog';
-import { PlusIcon as Plus, XIcon as X } from '../../components/icons';
+import { XIcon as X } from '../../components/icons';
+import { SubtaskAddInput } from './detail/SubtaskAddInput';
 import { useId, useMemo, useRef, useState, type KeyboardEvent, type SubmitEvent } from 'react';
 import { Button } from '../../components/ui/Button';
 import { LoadingState } from '../../components/ui/States';
@@ -53,9 +54,18 @@ function DraftSubtasks({
 
   return (
     <section aria-labelledby={headingId} className="space-y-1.5">
-      <h3 id={headingId} className="text-sm text-ink-muted">
-        サブタスク
-      </h3>
+      {/* 左に「サブタスク」、右に追加の欄（2026-12-21 の依頼。ほかの日にも作成と同じ並び） */}
+      <div className="flex items-center justify-between gap-2">
+        <h3 id={headingId} className="text-sm text-ink">
+          サブタスク
+        </h3>
+        <SubtaskAddInput
+          value={draft}
+          onChange={setDraft}
+          onKeyDown={handleKeyDown}
+          onBlur={add}
+        />
+      </div>
       {titles.length > 0 && (
         <ul aria-labelledby={headingId} className="divide-y divide-line/60 border-y border-line/60">
           {titles.map((title, index) => (
@@ -75,21 +85,6 @@ function DraftSubtasks({
           ))}
         </ul>
       )}
-      <div className="flex items-center gap-1.5">
-        <Plus aria-hidden="true" className="size-4 shrink-0 text-ink-muted" />
-        <input
-          value={draft}
-          aria-label="サブタスクを追加"
-          placeholder="サブタスクを追加（Enter）"
-          autoComplete="off"
-          onChange={(event) => {
-            setDraft(event.target.value);
-          }}
-          onKeyDown={handleKeyDown}
-          onBlur={add}
-          className="min-h-8 min-w-0 flex-1 rounded-md border border-transparent bg-transparent px-2 text-sm text-ink placeholder:text-ink-muted hover:border-line focus:border-line focus:bg-paper-raised"
-        />
-      </div>
     </section>
   );
 }
@@ -205,7 +200,7 @@ function QuickAddForm() {
               setTitle(event.target.value);
               setError(null);
             }}
-            placeholder="タイトルを追加（必須）"
+            placeholder="タイトルを追加"
             autoComplete="off"
             aria-required="true"
             aria-invalid={error !== null}
@@ -228,7 +223,7 @@ function QuickAddForm() {
 
       <div className="space-y-1.5">
         <label htmlFor={memoId} className="text-sm text-ink-muted">
-          メモ（Markdown）
+          メモ
         </label>
         <textarea
           id={memoId}
@@ -243,7 +238,7 @@ function QuickAddForm() {
 
       <DraftSubtasks titles={subtasks} onChange={setSubtasks} />
 
-      <div className="sticky bottom-0 -mx-5 flex items-center justify-end gap-2 border-t border-line bg-paper px-5 pt-3 pb-1 sm:-mx-6 sm:px-6">
+      <div className="sticky bottom-0 -mx-5 flex items-center justify-end gap-2 border-t border-line bg-paper-sunken px-5 pt-3 pb-1 sm:-mx-6 sm:px-6">
         <Dialog.Close asChild>
           <Button variant="ghost">キャンセル</Button>
         </Dialog.Close>
@@ -281,7 +276,7 @@ export function QuickAddDialog() {
               titleInput.focus();
             }
           }}
-          className="fixed top-[4vh] left-1/2 z-50 max-h-[92dvh] w-[calc(100%-2rem)] max-w-xl -translate-x-1/2 overflow-y-auto rounded-xl bg-paper p-5 pb-4 shadow-2xl ring-1 ring-line focus:outline-none sm:p-6 sm:pb-4"
+          className="fixed top-[4vh] left-1/2 z-50 max-h-[92dvh] w-[calc(100%-2rem)] max-w-xl -translate-x-1/2 overflow-y-auto rounded-xl bg-paper-sunken p-5 pb-4 shadow-2xl ring-1 ring-line focus:outline-none sm:p-6 sm:pb-4"
         >
           <div className="mb-4 flex items-center justify-between">
             <Dialog.Title className="text-base font-medium text-ink">タスクを追加</Dialog.Title>

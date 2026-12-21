@@ -54,7 +54,7 @@ export function ReminderField({
             disabled={disabled}
             aria-label={`リマインド：${disabled ? 'なし' : summary}`}
             aria-describedby={disabled && disabledHint !== undefined ? hintId : undefined}
-            className="inline-flex min-h-8 max-w-full items-center gap-1 rounded-md px-2 text-right text-sm text-ink-muted hover:bg-paper-raised hover:text-ink disabled:opacity-60"
+            className="inline-flex min-h-8 max-w-full items-center gap-1 rounded-md px-2 text-right text-sm text-ink-muted hover:bg-paper-sunken hover:text-ink disabled:opacity-60"
           >
             <span className="truncate">{disabled ? 'なし' : summary}</span>
             <CaretDown aria-hidden="true" className="size-4 shrink-0 -rotate-90" />

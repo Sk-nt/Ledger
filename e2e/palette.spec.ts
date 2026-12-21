@@ -58,7 +58,7 @@ test('メモの中身でも探せ、抜粋を表示する', async ({ page }) => 
   await openTask(page, '旅行の準備');
   await page
     .getByRole('dialog')
-    .getByRole('textbox', { name: 'メモ（Markdown）' })
+    .getByRole('textbox', { name: 'メモ', exact: true })
     .fill('- [ ] パスポートを探す');
   await closeTask(page);
 

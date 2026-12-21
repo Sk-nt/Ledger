@@ -3,11 +3,11 @@ import { cx } from '../../lib/cx';
 
 /**
  * 項目をまとめる角の丸い面（2026-12-21 の依頼：予定・タスクの編集を、面の中に行を並べる形に）。
- * 枠線は付けず、薄い面の色だけで区切る
+ * 枠線は付けず、薄いグレーの背景の上に白い面を置いて区切る（2026-12-21）
  */
 export function FormCard({ children, className }: { children: ReactNode; className?: string }) {
   return (
-    <div className={cx('divide-y divide-line rounded-xl bg-paper-sunken', className)}>
+    <div className={cx('divide-y divide-line rounded-xl bg-paper-raised', className)}>
       {children}
     </div>
   );
@@ -52,4 +52,4 @@ export const FORM_CARD_INPUT_CLASS =
 
 /** 面の中の選択（右寄せ・枠なし） */
 export const FORM_CARD_SELECT_CLASS =
-  'min-h-8 max-w-full rounded-md bg-transparent px-2 text-right text-sm text-ink-muted hover:bg-paper-raised hover:text-ink';
+  'min-h-8 max-w-full rounded-md bg-transparent px-2 text-right text-sm text-ink-muted hover:bg-paper-sunken hover:text-ink';

@@ -57,7 +57,7 @@ test('カードをダブルクリックすると詳細が小窓で開き、URL �
       .getByRole('region', { name: 'タスクの設定' })
       .getByLabel('ステータス', { exact: true }),
   ).toBeVisible();
-  await expect(panel(page).getByRole('textbox', { name: 'メモ（Markdown）' })).toBeVisible();
+  await expect(panel(page).getByRole('textbox', { name: 'メモ', exact: true })).toBeVisible();
   await expect(panel(page).getByRole('textbox', { name: 'サブタスクを追加' })).toBeAttached();
 
   // リロードすると、見るだけの表示で開き直す
@@ -125,7 +125,7 @@ test('メモを Markdown で書くとプレビューで表示され、保存す�
   const p = panel(page);
 
   await p
-    .getByRole('textbox', { name: 'メモ（Markdown）' })
+    .getByRole('textbox', { name: 'メモ', exact: true })
     .fill('## 議題\n\n- [ ] 予算の確認\n- **日程**を決める\n\n<script>alert(1)</script>');
   await p.getByRole('button', { name: 'プレビュー' }).click();
   await expect(p.getByRole('heading', { name: '議題' })).toBeVisible();
@@ -199,7 +199,7 @@ test('詳細は見るだけの表示で開き、入っている項目だけを�
   const p = await openTask(page, '申し込み');
   await p.getByLabel('ステータス', { exact: true }).selectOption({ label: '進行中' });
   await p
-    .getByRole('textbox', { name: 'メモ（Markdown）' })
+    .getByRole('textbox', { name: 'メモ', exact: true })
     .fill('受付は https://example.com/form から');
   await closeTask(page);
 
@@ -238,7 +238,7 @@ test('編集ではサブタスクの欄がタグのすぐ下にあり、見る�
   const subtaskBox = await settings
     .getByRole('textbox', { name: 'サブタスクを追加' })
     .boundingBox();
-  const memoBox = await p.getByRole('textbox', { name: 'メモ（Markdown）' }).boundingBox();
+  const memoBox = await p.getByRole('textbox', { name: 'メモ', exact: true }).boundingBox();
   expect(subtaskBox?.y ?? 0).toBeGreaterThan(tagBox?.y ?? 0);
   expect(subtaskBox?.y ?? 0).toBeLessThan(memoBox?.y ?? 0);
 
