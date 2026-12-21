@@ -761,3 +761,43 @@ test('見出しは「年月」‹ 今日 › の順で、月の表示ではカ�
   await setView(page, '週');
   await expect(page.getByRole('button', { name: '年と月を選んで移動' })).toHaveCount(0);
 });
+
+test('予定にリマインドをいくつでも付けられ、場所の下の URL も入れられる（2026-12-21）', async ({
+  page,
+}) => {
+  await openCalendar(page);
+  await setView(page, '週');
+  await page.getByRole('main').getByRole('button', { name: '予定を作成' }).click();
+  await dialog(page).getByRole('textbox', { name: 'タイトル' }).fill('面接');
+  await dialog(page).getByLabel('開始日').fill(iso(0));
+  await dialog(page).getByRole('checkbox', { name: '終日' }).uncheck();
+  await dialog(page).getByLabel('開始時刻').fill('15:00');
+  await dialog(page).getByLabel('終了時刻').fill('16:00');
+
+  // はじめは設定の既定。押すとチェックで何分前かを選べる
+  const reminder = dialog(page).getByRole('button', { name: /^リマインド：既定/ });
+  await reminder.click();
+  const picker = page.getByRole('dialog', { name: 'リマインドを選ぶ' });
+  await picker.getByRole('checkbox', { name: '1 時間前' }).check();
+  await picker.getByRole('checkbox', { name: '1 日前' }).check();
+  await expectAccessible(page, 'リマインドを選ぶ');
+  await page.keyboard.press('Escape');
+  await expect(picker).toBeHidden();
+  await expect(
+    dialog(page).getByRole('button', { name: 'リマインド：10 分前、1 時間前、1 日前' }),
+  ).toBeVisible();
+
+  await dialog(page).getByRole('textbox', { name: '場所' }).fill('本社 3F');
+  await dialog(page).getByRole('textbox', { name: 'URL' }).fill('https://example.com/meet');
+  await expectAccessible(page, '予定の小窓（面と行の形）');
+  await dialog(page).getByRole('button', { name: '保存' }).click();
+  await expect(dialog(page)).toBeHidden();
+
+  await page.getByRole('button', { name: '面接、15:00〜16:00' }).click();
+  const view = viewDialog(page, '面接');
+  await expect(view).toContainText('10 分前、1 時間前、1 日前');
+  await expect(view.getByRole('link', { name: 'https://example.com/meet' })).toHaveAttribute(
+    'href',
+    'https://example.com/meet',
+  );
+});

@@ -38,6 +38,13 @@ import {
   EDIT_DIALOG_TITLE_CLASS,
 } from '../../components/ui/dialogClasses';
 import { DatePickerInput, DATE_PICKER_CLASS } from '../../components/DatePickerInput';
+import { ReminderField } from '../../components/ReminderField';
+import {
+  FORM_CARD_INPUT_CLASS,
+  FORM_CARD_SELECT_CLASS,
+  FormCard,
+  FormRow,
+} from '../../components/ui/FormCard';
 
 const PRESETS: RecurrencePreset[] = [
   'daily',
@@ -57,8 +64,6 @@ function ruleKindOf(repeat: RepeatValue): RuleKind | null {
   return RULE_KINDS.find((kind) => `rule:${kind}` === repeat) ?? null;
 }
 
-const fieldClass =
-  'min-h-9 w-full rounded-md border border-line bg-paper-raised px-3 text-sm text-ink';
 const labelClass = 'text-xs font-medium text-ink-muted';
 
 interface FormValues extends EventDraft {
@@ -67,8 +72,11 @@ interface FormValues extends EventDraft {
   color: ColorValue | null;
   listId: string;
   location: string;
+  url: string;
   memo: string;
   repeat: RepeatValue;
+  /** リマインド（null は設定の既定） */
+  reminders: number[] | null;
   rule: RuleDraft;
   until: string;
 }
@@ -84,7 +92,9 @@ function valuesOf(event: CalendarEvent): FormValues {
     color: event.color,
     listId: eventListId(event),
     location: event.location,
+    url: event.url ?? '',
     memo: event.memo,
+    reminders: event.reminders ?? null,
     repeat: event.dateRule
       ? `rule:${event.dateRule.kind}`
       : event.recurrence === null
@@ -115,7 +125,9 @@ export function EventDialog() {
           color: null,
           listId: MAIN_LIST_ID,
           location: '',
+          url: '',
           memo: '',
+          reminders: null,
           repeat: '',
           rule: EMPTY_RULE_DRAFT,
           until: '',
@@ -254,7 +266,9 @@ function EventForm({
       color: values.color ?? (editing ? null : autoColor),
       listId: values.listId === MAIN_LIST_ID ? null : values.listId,
       location: values.location.trim(),
+      url: values.url.trim(),
       memo: values.memo,
+      reminders: values.reminders,
       recurrence: preset === undefined ? null : presetRecurrence(preset, values.startDate),
       recurrenceUntil: values.repeat === '' || values.until === '' ? null : values.until,
       dateRule: ruleKind === null ? null : ruleOf(ruleKind, values.rule),
@@ -337,21 +351,20 @@ function EventForm({
           />
         </div>
 
-        <label className="flex items-center gap-2 text-sm text-ink">
-          <input
-            type="checkbox"
-            checked={values.allDay}
-            onChange={(event) => {
-              set({ allDay: event.target.checked });
-            }}
-            className="size-4 accent-ai"
-          />
-          終日
-        </label>
-
-        {/* 日付はカレンダーから選ぶだけ。幅・見た目はタスクの期日と同じ（2026-12-21 の依頼） */}
-        <div className="grid grid-cols-[auto_auto_1fr] items-center gap-x-2 gap-y-2">
-          <span className={labelClass}>開始</span>
+        {/* 面の中に「項目名　値」の行を並べる（2026-12-21 の依頼）。日付はカレンダーから選ぶだけ */}
+        <FormCard>
+          <FormRow label="終日" htmlFor={`${ids}-all-day`}>
+            <input
+              id={`${ids}-all-day`}
+              type="checkbox"
+              checked={values.allDay}
+              onChange={(event) => {
+                set({ allDay: event.target.checked });
+              }}
+              className="size-5 accent-ai"
+            />
+          </FormRow>
+          <FormRow label="開始">
           <DatePickerInput
             label="開始日"
             required
@@ -364,9 +377,7 @@ function EventForm({
               });
             }}
           />
-          {values.allDay ? (
-            <span />
-          ) : (
+          {!values.allDay && (
             <input
               type="time"
               aria-label="開始時刻"
@@ -375,10 +386,11 @@ function EventForm({
               onChange={(event) => {
                 set({ startTime: event.target.value });
               }}
-              className={cx(DATE_PICKER_CLASS, 'w-28 justify-self-start')}
+              className={cx(DATE_PICKER_CLASS, 'w-28')}
             />
           )}
-          <span className={labelClass}>終了</span>
+          </FormRow>
+          <FormRow label="終了">
           <DatePickerInput
             label="終了日"
             required
@@ -388,9 +400,7 @@ function EventForm({
               set({ endDate });
             }}
           />
-          {values.allDay ? (
-            <span />
-          ) : (
+          {!values.allDay && (
             <input
               type="time"
               aria-label="終了時刻"
@@ -399,13 +409,14 @@ function EventForm({
               onChange={(event) => {
                 set({ endTime: event.target.value });
               }}
-              className={cx(DATE_PICKER_CLASS, 'w-28 justify-self-start')}
+              className={cx(DATE_PICKER_CLASS, 'w-28')}
             />
           )}
-        </div>
+          </FormRow>
+        </FormCard>
 
         {canAddDates && (
-          <fieldset className="space-y-1.5">
+          <fieldset className="space-y-1.5 rounded-xl bg-paper-sunken px-3 py-2">
             <legend className={labelClass}>ほかの日にも作成</legend>
             {/* カレンダーで押した日をまとめて選ぶ（もう一度押すと外す。2026-12-17 の依頼で、1 日ずつ足す形から変更） */}
             {/* カレンダーは「日付を追加」を押したときだけ出す（2026-12-18 の依頼） */}
@@ -453,10 +464,8 @@ function EventForm({
           </fieldset>
         )}
 
-        <div className="space-y-1.5">
-          <label htmlFor={`${ids}-repeat`} className={labelClass}>
-            繰り返し
-          </label>
+        <FormCard>
+          <FormRow label="繰り返し" htmlFor={`${ids}-repeat`}>
           <select
             id={`${ids}-repeat`}
             value={values.repeat}
@@ -466,7 +475,7 @@ function EventForm({
               const kind = RULE_KINDS.find((k) => `rule:${k}` === value);
               set({ repeat: preset ?? (kind ? `rule:${kind}` : '') });
             }}
-            className={fieldClass}
+            className={FORM_CARD_SELECT_CLASS}
           >
             <option value="">しない</option>
             {values.startDate !== '' &&
@@ -483,6 +492,9 @@ function EventForm({
               ))}
             </optgroup>
           </select>
+          </FormRow>
+          {values.repeat !== '' && (
+          <div className="space-y-1.5 px-3 py-2">
           {ruleKindOf(values.repeat) !== null && (
             <DateRuleFields
               kind={ruleKindOf(values.repeat) ?? 'workdays'}
@@ -506,19 +518,30 @@ function EventForm({
               />
             </label>
           )}
-        </div>
+          </div>
+          )}
+          {/* リマインド（2026-12-21 の依頼）。開始の何分前か。いくつでも選べる */}
+          <FormRow label="リマインド" htmlFor={`${ids}-reminders`}>
+            <ReminderField
+              id={`${ids}-reminders`}
+              value={values.reminders}
+              allDay={values.allDay}
+              onChange={(reminders) => {
+                set({ reminders });
+              }}
+            />
+          </FormRow>
+        </FormCard>
 
-        <div className="space-y-1.5">
-          <label htmlFor={`${ids}-list`} className={labelClass}>
-            カレンダーリスト
-          </label>
+        <FormCard>
+          <FormRow label="カレンダーリスト" htmlFor={`${ids}-list`}>
           <select
             id={`${ids}-list`}
             value={values.listId}
             onChange={(e) => {
               set({ listId: e.target.value });
             }}
-            className={fieldClass}
+            className={FORM_CARD_SELECT_CLASS}
           >
             {lists.map((list) => (
               <option key={list.id} value={list.id}>
@@ -526,37 +549,48 @@ function EventForm({
               </option>
             ))}
           </select>
-        </div>
+          </FormRow>
+        </FormCard>
 
-        <div className="space-y-1.5">
-          <label htmlFor={`${ids}-location`} className={labelClass}>
-            場所
-          </label>
-          <input
-            id={`${ids}-location`}
-            value={values.location}
-            autoComplete="off"
-            onChange={(event) => {
-              set({ location: event.target.value });
-            }}
-            className={fieldClass}
-          />
-        </div>
-
-        <div className="space-y-1.5">
-          <label htmlFor={`${ids}-memo`} className={labelClass}>
-            メモ
-          </label>
+        <FormCard>
           <textarea
-            id={`${ids}-memo`}
+            aria-label="メモ"
+            placeholder="メモを追加"
             value={values.memo}
             rows={3}
             onChange={(event) => {
               set({ memo: event.target.value });
             }}
-            className={cx(fieldClass, 'py-2')}
+            className={FORM_CARD_INPUT_CLASS}
           />
-        </div>
+        </FormCard>
+        <FormCard>
+          <input
+            aria-label="場所"
+            placeholder="場所を追加"
+            value={values.location}
+            autoComplete="off"
+            onChange={(event) => {
+              set({ location: event.target.value });
+            }}
+            className={FORM_CARD_INPUT_CLASS}
+          />
+        </FormCard>
+        {/* URL は場所の下（2026-12-21 の依頼） */}
+        <FormCard>
+          <input
+            type="url"
+            inputMode="url"
+            aria-label="URL"
+            placeholder="URLを追加"
+            value={values.url}
+            autoComplete="off"
+            onChange={(event) => {
+              set({ url: event.target.value });
+            }}
+            className={FORM_CARD_INPUT_CLASS}
+          />
+        </FormCard>
       </div>
 
       {(editing?.recurrence ?? editing?.dateRule) && (

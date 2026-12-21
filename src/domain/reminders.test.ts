@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { DEFAULT_REMINDER_SETTINGS, remindersBetween } from './reminders';
+import {
+  DEFAULT_REMINDER_SETTINGS,
+  normalizeReminders,
+  reminderLabel,
+  remindersBetween,
+  remindersSummary,
+} from './reminders';
 import type { CalendarEvent, StatusDef, Task } from './types';
 
 const T = '2026-12-01T00:00:00.000Z';
@@ -152,5 +158,52 @@ describe('remindersBetween', () => {
       at(9, 0),
     );
     expect(onlyEvents.map((r) => r.kind)).toEqual(['event']);
+  });
+});
+
+describe('タスク・予定ごとのリマインド（2026-12-21）', () => {
+  it('決めた分だけ前に、いくつでも知らせる。既定の設定や切り替えより優先する', () => {
+    const list = remindersBetween(
+      { events: [event({ reminders: [60, 1440] })], tasks: [], statuses },
+      { ...DEFAULT_REMINDER_SETTINGS, events: false },
+      at(8, 0, 13),
+      at(9, 0),
+    );
+    expect(list.map((r) => [r.at, r.body])).toEqual([
+      [at(10, 0, 13), '10:00 からの予定（1 日前）'],
+      [at(9, 0), '10:00 からの予定（1 時間前）'],
+    ]);
+  });
+
+  it('[] は知らせない。終日の前日は、前の日の決めた時刻に知らせる', () => {
+    const none = remindersBetween(
+      { events: [event({ reminders: [] })], tasks: [], statuses },
+      DEFAULT_REMINDER_SETTINGS,
+      at(0, 0),
+      at(23, 0),
+    );
+    expect(none).toEqual([]);
+    const list = remindersBetween(
+      {
+        events: [],
+        tasks: [task('請求書', { dueDate: '2026-12-14', reminders: [1440] })],
+        statuses,
+      },
+      DEFAULT_REMINDER_SETTINGS,
+      at(8, 59, 13),
+      at(9, 0, 13),
+    );
+    expect(list.map((r) => r.body)).toEqual(['明日が期限のタスク']);
+  });
+
+  it('並びを整え、呼び名を作る', () => {
+    expect(normalizeReminders([30, 10, 30, -1, 1.5])).toEqual([10, 30]);
+    expect(normalizeReminders(null)).toBeNull();
+    expect(reminderLabel(0, false, '09:00')).toBe('開始時刻');
+    expect(reminderLabel(90, false, '09:00')).toBe('90 分前');
+    expect(reminderLabel(1440, true, '09:00')).toBe('前日 09:00');
+    expect(remindersSummary(null, false, DEFAULT_REMINDER_SETTINGS)).toBe('既定（10 分前）');
+    expect(remindersSummary([], true, DEFAULT_REMINDER_SETTINGS)).toBe('なし');
+    expect(remindersSummary([0, 60], false, DEFAULT_REMINDER_SETTINGS)).toBe('開始時刻、1 時間前');
   });
 });

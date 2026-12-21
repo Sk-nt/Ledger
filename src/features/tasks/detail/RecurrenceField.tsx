@@ -134,11 +134,12 @@ export function RecurrenceField({
       : null;
 
   return (
-    <div className="grid grid-cols-[6.5rem_1fr] items-start gap-2 py-1">
-      <label htmlFor={selectId} className="pt-1.5 text-sm text-ink-muted">
+    // 面の中の 1 行（2026-12-21 の依頼）
+    <div className="flex min-h-11 flex-wrap items-start gap-x-3 gap-y-1.5 px-3 py-1.5">
+      <label htmlFor={selectId} className="w-24 shrink-0 pt-1.5 text-sm text-ink">
         繰り返し
       </label>
-      <div className="min-w-0 space-y-1.5">
+      <div className="min-w-0 flex-1 space-y-1.5">
         <select
           id={selectId}
           value={ruleKind === null ? preset : `rule:${ruleKind}`}

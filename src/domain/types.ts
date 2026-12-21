@@ -97,6 +97,11 @@ export interface Task {
   color: ColorValue | null;
   /** カレンダーのリスト（2026-12-16 に追加。ないか null ならメイン） */
   calendarListId?: ID | null;
+  /**
+   * リマインド：期限の何分前に知らせるか（2026-12-21 に追加）。
+   * ないか null なら設定の既定で知らせ、[] なら知らせない
+   */
+  reminders?: number[] | null;
 }
 
 export interface StatusDef {
@@ -200,6 +205,8 @@ export interface CalendarEvent {
   /** カレンダーのリスト（2026-12-16 に追加。ないか null ならメイン） */
   listId?: ID | null;
   location: string;
+  /** 予定の URL（2026-12-21 に追加。ないか空ならなし） */
+  url?: string;
   memo: string;
   recurrence: Recurrence | null;
   recurrenceUntil: DateOnly | null;
@@ -213,6 +220,11 @@ export interface CalendarEvent {
    * 消すときに、この予定だけか、組の全部かを選べる。ないか null なら組はない
    */
   groupId?: ID | null;
+  /**
+   * リマインド：開始の何分前に知らせるか（2026-12-21 に追加。終日は「終日の通知の時刻」から）。
+   * ないか null なら設定の既定で知らせ、[] なら知らせない
+   */
+  reminders?: number[] | null;
   createdAt: Timestamp;
   updatedAt: Timestamp;
 }

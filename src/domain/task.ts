@@ -16,6 +16,7 @@ import {
   type Timestamp,
 } from './types';
 import { MAX_TITLE_LENGTH, isDateOnly, isTimeOfDay } from './validation';
+import { normalizeReminders } from './reminderList';
 
 /** 利用者が編集できるタスクの項目 */
 export type TaskEditableFields = Pick<
@@ -36,6 +37,7 @@ export type TaskEditableFields = Pick<
   | 'inbox'
   | 'color'
   | 'calendarListId'
+  | 'reminders'
 >;
 
 /** 部分更新。undefined の項目は変更しない。null は「値を消す」 */
@@ -64,6 +66,8 @@ export interface NewTaskInput {
   color?: ColorValue | null;
   /** カレンダーのリスト（省略するとメイン） */
   calendarListId?: ID | null;
+  /** リマインド（省略すると設定の既定） */
+  reminders?: number[] | null;
 }
 
 export interface BuildTaskContext {
@@ -142,6 +146,7 @@ function normalizeTaskFields(fields: TaskEditableFields): TaskEditableFields {
     // 日付のルールも期日から次回を決めるので、期日がなければ外す（ふつうの繰り返しより優先）
     dateRule:
       fields.dueDate === null || fields.dateRule == null ? null : validateDateRule(fields.dateRule),
+    reminders: normalizeReminders(fields.reminders),
   };
 }
 
@@ -166,6 +171,7 @@ export function buildTask(input: NewTaskInput, context: BuildTaskContext): Task 
     inbox: input.inbox ?? false,
     color: input.color ?? null,
     calendarListId: input.calendarListId ?? null,
+    reminders: input.reminders ?? null,
   });
   return {
     id: context.id,
@@ -196,6 +202,7 @@ function editableFieldsOf(task: Task): TaskEditableFields {
     inbox: task.inbox,
     color: task.color,
     calendarListId: task.calendarListId ?? null,
+    reminders: task.reminders ?? null,
   };
 }
 

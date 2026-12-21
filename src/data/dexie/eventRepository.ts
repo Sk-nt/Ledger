@@ -7,6 +7,7 @@ import { mergeDefined } from '../../lib/object';
 import type { CalendarEventRepository } from '../repositories';
 import type { KinariDB } from './db';
 import { subscribeQuery, timestamp, type RepositoryDeps } from './shared';
+import { normalizeReminders } from '../../domain/reminderList';
 
 function sortEvents(events: CalendarEvent[]): CalendarEvent[] {
   return events.sort(
@@ -42,11 +43,13 @@ export function createEventRepository(db: KinariDB, deps: RepositoryDeps): Calen
         color: input.color ?? null,
         listId: input.listId ?? null,
         location: input.location?.trim() ?? '',
+        url: input.url?.trim() ?? '',
         memo: input.memo ?? '',
         recurrence: input.recurrence ? validateRecurrence(input.recurrence) : null,
         recurrenceUntil: input.recurrenceUntil ?? null,
         dateRule: input.dateRule ? validateDateRule(input.dateRule) : null,
         groupId: input.groupId ?? null,
+        reminders: normalizeReminders(input.reminders),
         createdAt: now,
         updatedAt: now,
       };
@@ -64,6 +67,8 @@ export function createEventRepository(db: KinariDB, deps: RepositoryDeps): Calen
         if (patch.dateRule) next.dateRule = validateDateRule(patch.dateRule);
         // mergeDefined は null を残すので、ルールを外したときもそのまま null になる
         if (patch.title !== undefined) next.title = patch.title.trim();
+        if (patch.url !== undefined) next.url = patch.url.trim();
+        if (patch.reminders !== undefined) next.reminders = normalizeReminders(patch.reminders);
         validateEventRange(next);
         next.updatedAt = timestamp(deps);
         await db.events.put(next);

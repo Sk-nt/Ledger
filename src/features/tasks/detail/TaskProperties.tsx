@@ -12,6 +12,8 @@ import { saveTaskPatch } from '../taskActions';
 import { RecurrenceField } from './RecurrenceField';
 import { TagField } from './TagField';
 import { DatePickerInput } from '../../../components/DatePickerInput';
+import { ReminderField } from '../../../components/ReminderField';
+import { FORM_CARD_SELECT_CLASS, FormCard, FormRow } from '../../../components/ui/FormCard';
 
 interface TaskPropertiesProps {
   task: Task;
@@ -31,24 +33,24 @@ interface TaskPropertiesProps {
 const controlClass =
   'min-h-8 rounded-md border border-ink/20 bg-paper-raised px-2 text-sm text-ink hover:border-ink/40 focus:border-ai disabled:opacity-40';
 
+/** 面の中の 1 行（2026-12-21 の依頼：面の中に「項目名　値」の行を並べる形） */
 function PropertyRow({
   label,
   labelId,
   htmlFor,
+  align,
   children,
 }: {
   label: string;
   labelId?: string;
   htmlFor?: string;
+  align?: 'end' | 'start';
   children: ReactNode;
 }) {
   return (
-    <div className="grid grid-cols-[6.5rem_1fr] items-start gap-2 py-1">
-      <label id={labelId} htmlFor={htmlFor} className="pt-1.5 text-sm text-ink-muted">
-        {label}
-      </label>
-      <div className="min-w-0">{children}</div>
-    </div>
+    <FormRow label={label} labelId={labelId} htmlFor={htmlFor} align={align}>
+      {children}
+    </FormRow>
   );
 }
 
@@ -114,6 +116,7 @@ export function TaskProperties({
   const tagLabelId = useId();
   const projectId = useId();
   const listId = useId();
+  const reminderId = useId();
   const listsLive = useCalendarLists();
   const lists = listsLive.status === 'ready' ? listsLive.data : [MAIN_LIST];
 
@@ -126,8 +129,8 @@ export function TaskProperties({
   }
 
   return (
-    <div className="divide-y divide-line/60">
-      <div className="pb-2">
+    <div className="space-y-3">
+      <FormCard>
         <PropertyRow label="ステータス" htmlFor={statusId}>
           <select
             id={statusId}
@@ -135,7 +138,7 @@ export function TaskProperties({
             onChange={(event) => {
               save({ statusId: event.target.value });
             }}
-            className={controlClass}
+            className={FORM_CARD_SELECT_CLASS}
           >
             {sortByOrder(statuses).map((status) => (
               <option key={status.id} value={status.id}>
@@ -144,7 +147,9 @@ export function TaskProperties({
             ))}
           </select>
         </PropertyRow>
+      </FormCard>
 
+      <FormCard>
         <DateTimeInputs
           label="開始日"
           date={task.startDate}
@@ -181,8 +186,26 @@ export function TaskProperties({
             save({ dueTime });
           }}
         />
+      </FormCard>
 
+      <FormCard>
         <RecurrenceField task={task} onSave={save} />
+        {/* リマインド（2026-12-21 の依頼）。期日から何分前か。期日がなければ使えない */}
+        <PropertyRow label="リマインド" htmlFor={reminderId}>
+          <ReminderField
+            id={reminderId}
+            value={task.reminders ?? null}
+            allDay={task.dueTime === null}
+            disabled={task.dueDate === null}
+            disabledHint="期日を入れると使えます"
+            onChange={(reminders) => {
+              save({ reminders });
+            }}
+          />
+        </PropertyRow>
+      </FormCard>
+
+      <FormCard>
 
         <PropertyRow label="カレンダーリスト" htmlFor={listId}>
           <select
@@ -192,7 +215,7 @@ export function TaskProperties({
               const value = event.target.value;
               save({ calendarListId: value === MAIN_LIST_ID ? null : value });
             }}
-            className={controlClass}
+            className={FORM_CARD_SELECT_CLASS}
           >
             {lists.map((list) => (
               <option key={list.id} value={list.id}>
@@ -209,11 +232,13 @@ export function TaskProperties({
             onChange={(next) => {
               save({ projectId: next });
             }}
-            className={controlClass}
+            className={FORM_CARD_SELECT_CLASS}
           />
         </PropertyRow>
+      </FormCard>
 
-        <PropertyRow label="タグ" labelId={tagLabelId}>
+      <FormCard>
+        <PropertyRow label="タグ" labelId={tagLabelId} align="start">
           <TagField
             task={task}
             tags={tags}
@@ -226,7 +251,7 @@ export function TaskProperties({
             }
           />
         </PropertyRow>
-      </div>
+      </FormCard>
 
       {/* タグの下に置くもの（タスクの編集ではサブタスク。2026-12-18 の依頼） */}
       {afterTags !== undefined && <div className="py-3">{afterTags}</div>}

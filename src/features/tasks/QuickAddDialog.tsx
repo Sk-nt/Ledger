@@ -156,6 +156,7 @@ function QuickAddForm() {
         body,
         recurrence: draft.recurrence,
         dateRule: draft.dateRule ?? null,
+        reminders: draft.reminders ?? null,
         // 選んでいなければ、開いたときに決めた色（追加の時点で色を見せる。2026-12-21）
         color: draft.color ?? autoColor,
       });

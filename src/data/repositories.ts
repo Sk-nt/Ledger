@@ -212,6 +212,9 @@ export interface CalendarEventInput {
   dateRule?: DateRule | null;
   /** 一緒に作った予定の組（「ほかの日にも作成」） */
   groupId?: ID | null;
+  url?: string;
+  /** リマインド（省略すると設定の既定） */
+  reminders?: number[] | null;
 }
 export type CalendarEventPatch = Partial<Omit<CalendarEvent, 'id' | 'createdAt' | 'updatedAt'>>;
 

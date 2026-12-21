@@ -9,6 +9,8 @@ import { describeRecurrence } from '../../domain/recurrence';
 import type { CalendarEvent } from '../../domain/types';
 import { dateLabel, eventRangeLabel } from '../../lib/dateLabel';
 import { useCalendarLists } from '../../state/liveData';
+import { remindersSummary } from '../../domain/reminders';
+import { useReminderPrefs } from '../../state/reminderPrefs';
 
 /**
  * 予定を見るだけの中身（2026-12-18 の依頼）。入っている項目だけを出し、場所・メモの URL は押すと開く。
@@ -24,6 +26,7 @@ export function EventView({
   onRemove: () => void;
 }) {
   const lists = useCalendarLists();
+  const prefs = useReminderPrefs();
   const listId = eventListId(event);
   const list =
     listId === MAIN_LIST_ID || lists.status !== 'ready'
@@ -46,10 +49,20 @@ export function EventView({
             {event.recurrenceUntil !== null && `（${dateLabel(event.recurrenceUntil)}まで）`}
           </DetailRow>
         )}
+        {event.reminders != null && (
+          <DetailRow label="リマインド">
+            {remindersSummary(event.reminders, event.allDay, prefs)}
+          </DetailRow>
+        )}
         {list && <DetailRow label="カレンダーリスト">{list.name}</DetailRow>}
         {event.location.trim() !== '' && (
           <DetailRow label="場所">
             <LinkifiedText text={event.location} />
+          </DetailRow>
+        )}
+        {(event.url ?? '').trim() !== '' && (
+          <DetailRow label="URL">
+            <LinkifiedText text={event.url ?? ''} />
           </DetailRow>
         )}
         {event.memo.trim() !== '' && (

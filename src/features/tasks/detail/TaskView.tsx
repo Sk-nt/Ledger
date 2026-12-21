@@ -10,6 +10,8 @@ import { useCalendarLists, useProjects } from '../../../state/liveData';
 import { RelatedNotes } from './RelatedNotes';
 import { SubtaskSection } from './SubtaskSection';
 import { describeDateRule } from '../../../domain/dateRule';
+import { remindersSummary } from '../../../domain/reminders';
+import { useReminderPrefs } from '../../../state/reminderPrefs';
 
 const MarkdownPreview = lazy(() => import('./MarkdownPreview'));
 
@@ -38,6 +40,7 @@ export function TaskView({
 }) {
   const projects = useProjects();
   const lists = useCalendarLists();
+  const prefs = useReminderPrefs();
   const status = statuses.find((item) => item.id === task.statusId);
   const project =
     task.projectId === null || projects.status !== 'ready'
@@ -76,6 +79,11 @@ export function TaskView({
               task.recurrence !== null && (
                 <DetailRow label="繰り返し">{describeRecurrence(task.recurrence)}</DetailRow>
               )
+            )}
+            {task.dueDate !== null && task.reminders != null && (
+              <DetailRow label="リマインド">
+                {remindersSummary(task.reminders, task.dueTime === null, prefs)}
+              </DetailRow>
             )}
             {list && <DetailRow label="カレンダーリスト">{list.name}</DetailRow>}
             {project && <DetailRow label="プロジェクト">{project.name}</DetailRow>}
