@@ -1,5 +1,5 @@
 import * as Popover from '@radix-ui/react-popover';
-import { useId, useState } from 'react';
+import { useId, useRef, useState } from 'react';
 import { COLOR_TOKENS, type ColorToken } from '../../domain/types';
 import { COLOR_STYLES } from '../../lib/colors';
 import { cx } from '../../lib/cx';
@@ -35,6 +35,10 @@ export function ProjectIconPicker({
   onChange: (next: { icon: string; color: ColorToken }) => void;
 }) {
   const [open, setOpen] = useState(false);
+  // マウスで選んで閉じたときは、ボタンに戻すフォーカスの枠を出さない（2026-12-21 の依頼：枠不要）。
+  // キーボードで選んだときは、どこにいるか分かるよう枠を出す
+  const triggerRef = useRef<HTMLButtonElement>(null);
+  const pointerRef = useRef(false);
   const name = useId();
   const emojiId = useId();
   const hintId = useId();
@@ -45,6 +49,7 @@ export function ProjectIconPicker({
     <Popover.Root open={open} onOpenChange={setOpen}>
       <Popover.Trigger asChild>
         <button
+          ref={triggerRef}
           type="button"
           aria-label={`アイコン：${label}`}
           title={`アイコン：${label}`}
@@ -59,6 +64,18 @@ export function ProjectIconPicker({
           sideOffset={6}
           collisionPadding={8}
           aria-label="アイコンを選ぶ"
+          onPointerDown={() => {
+            pointerRef.current = true;
+          }}
+          onKeyDown={() => {
+            pointerRef.current = false;
+          }}
+          onCloseAutoFocus={(event) => {
+            if (!pointerRef.current) return;
+            pointerRef.current = false;
+            event.preventDefault();
+            triggerRef.current?.focus({ focusVisible: false });
+          }}
           // 小窓（z-50）の上に出す。中身が多いので、画面より高いときは中でスクロールする
           className="z-[60] max-h-[min(32rem,var(--radix-popover-content-available-height))] w-[19rem] overflow-y-auto rounded-xl bg-paper-raised p-3 shadow-xl ring-1 ring-line focus:outline-none"
         >

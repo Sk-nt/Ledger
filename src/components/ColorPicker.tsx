@@ -1,5 +1,5 @@
 import * as Popover from '@radix-ui/react-popover';
-import { useId, useState } from 'react';
+import { useId, useRef, useState } from 'react';
 import { COLOR_TOKENS, type ColorToken, type ColorValue } from '../domain/types';
 import {
   COLOR_STYLES,
@@ -46,6 +46,10 @@ export function ColorPicker({
   allowCustom?: boolean;
 }) {
   const [open, setOpen] = useState(false);
+  // マウスで選んで閉じたときは、ボタンに戻すフォーカスの枠を出さない（2026-12-21 の依頼：枠不要）。
+  // キーボードで選んだときは、どこにいるか分かるよう枠を出す
+  const triggerRef = useRef<HTMLButtonElement>(null);
+  const pointerRef = useRef(false);
   const [custom, setCustom] = useState(false);
   const name = useId();
   const shown: ColorValue = value ?? autoColor;
@@ -63,6 +67,7 @@ export function ColorPicker({
     >
       <Popover.Trigger asChild>
         <button
+          ref={triggerRef}
           type="button"
           aria-label={`色：${colorLabel(shown)}`}
           title={`色：${colorLabel(shown)}`}
@@ -80,6 +85,18 @@ export function ColorPicker({
           align="start"
           sideOffset={6}
           aria-label="色を選ぶ"
+          onPointerDown={() => {
+            pointerRef.current = true;
+          }}
+          onKeyDown={() => {
+            pointerRef.current = false;
+          }}
+          onCloseAutoFocus={(event) => {
+            if (!pointerRef.current) return;
+            pointerRef.current = false;
+            event.preventDefault();
+            triggerRef.current?.focus({ focusVisible: false });
+          }}
           // 小窓（z-50）の上に出す
           className="z-[60] w-64 rounded-xl bg-paper-raised p-3 shadow-xl ring-1 ring-line focus:outline-none"
         >
