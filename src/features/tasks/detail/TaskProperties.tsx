@@ -30,7 +30,6 @@ interface TaskPropertiesProps {
   afterTags?: ReactNode;
 }
 
-
 /** 面の中の 1 行（2026-12-21 の依頼：面の中に「項目名と値」の行を並べる形） */
 function PropertyRow({
   label,
