@@ -236,20 +236,24 @@ function FormulaHelp() {
   const contentRef = useRef<HTMLDivElement>(null);
   useEffect(() => {
     if (!open) return;
-    const onMove = (event: PointerEvent) => {
+    const onMove = (event: MouseEvent) => {
       const target = event.target;
       if (!(target instanceof Node)) return;
       if (triggerRef.current?.contains(target) || contentRef.current?.contains(target)) {
         cancelClose();
         return;
       }
-      // キーで ? に移って開いたときは、マウスが動いても閉じない（Esc か、ほかへ移ると閉じる）
-      if (document.activeElement === triggerRef.current) return;
+      // キーで ? に移って開いたときは、マウスが動いても閉じない（Esc か、ほかへ移ると閉じる）。
+      // マウスで押してフォーカスが残っているだけのときは :focus-visible にならないので閉じる
+      if (triggerRef.current?.matches(':focus-visible')) return;
       hideSoon();
     };
-    document.addEventListener('pointermove', onMove);
+    // 小窓の中で伝わるのを止められても受け取れるよう、捕捉の段階で聞く
+    document.addEventListener('pointermove', onMove, true);
+    document.addEventListener('mousemove', onMove, true);
     return () => {
-      document.removeEventListener('pointermove', onMove);
+      document.removeEventListener('pointermove', onMove, true);
+      document.removeEventListener('mousemove', onMove, true);
     };
   });
 
