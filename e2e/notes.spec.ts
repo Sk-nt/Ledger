@@ -422,7 +422,8 @@ test('選んだノートを確かめてから消しても、「元に戻す」�
   const main = page.getByRole('main');
   for (const title of ['一つ目', '二つ目']) {
     await openAllNotes();
-    await main.getByRole('button', { name: '新しいノート' }).click();
+    // 「新しいノート」は見出しの横と空の一覧の中の 2 つあるので、先のものを押す
+    await main.getByRole('button', { name: '新しいノート' }).first().click();
     await expect(page.getByRole('textbox', { name: 'ノートのタイトル' })).toBeFocused();
     await page.keyboard.type(title);
     await page.keyboard.press('Enter');

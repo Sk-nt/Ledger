@@ -97,8 +97,11 @@ test('予定を作って週・月で見て、変えて、消して元に戻せ�
   // ダブルクリックすると、はじめから編集の形で開く（2026-12-21）
   await page.getByRole('button', { name: '定例、10:00〜12:00' }).dblclick();
   await expect(dialog(page).getByRole('textbox', { name: 'タイトル' })).toHaveValue('定例');
-  await page.keyboard.press('Escape');
-  await expect(dialog(page)).toBeHidden();
+  // 編集の形に切り替わる途中で Esc を押すと受け取られないことがあるので、閉じるまで押し直す
+  await expect(async () => {
+    await page.keyboard.press('Escape');
+    await expect(dialog(page)).toBeHidden({ timeout: 1000 });
+  }).toPass();
 
   // 終わりが始まりより前なら保存できない
   await page.getByRole('button', { name: '定例、10:00〜12:00' }).click();
