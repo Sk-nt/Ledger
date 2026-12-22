@@ -183,15 +183,19 @@ test('日付のルール：5 のつく日を選べ、式の誤りはその場で
   await expect(dialog(page).getByText('式が途中で終わっています')).toBeVisible();
   await formula.fill('=MOD(DAY(D),10)=5');
   await expect(dialog(page).getByText(/^次の回：/)).toBeVisible();
-  // 右上の ? にマウスを乗せると式の書き方が出て、離すと消える（2026-12-22）
+  // 右上の ? を押すと式の書き方が出て、もう一度押すと閉じる。Esc でも閉じ、予定の小窓は残る（2026-12-22）
   const help = page.getByRole('dialog', { name: '式の書き方' });
-  await dialog(page).getByRole('button', { name: '式の書き方' }).hover();
+  const helpButton = dialog(page).getByRole('button', { name: '式の書き方' });
+  await helpButton.click();
   await expect(help).toBeVisible();
   await expect(help).toContainText('TRUE になった日に予定を入れます');
-  // 小窓の中のほかの所（「保存」）へマウスを移すと消える。画面の隅は、小窓の外が押せない
-  // （pointer-events: none）ので、マウスが離れたと伝わらないことがある
-  await dialog(page).getByRole('button', { name: '保存' }).hover();
+  await helpButton.click();
   await expect(help).toBeHidden();
+  await helpButton.click();
+  await expect(help).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(help).toBeHidden();
+  await expect(dialog(page)).toBeVisible();
   await dialog(page).getByRole('button', { name: '保存' }).click();
   await expect(dialog(page)).toBeHidden();
 

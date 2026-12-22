@@ -1,5 +1,5 @@
 import * as Popover from '@radix-ui/react-popover';
-import { useEffect, useId, useRef, useState } from 'react';
+import { useId } from 'react';
 import { QuestionCircleIcon } from '../../components/icons';
 import {
   HOLIDAY_SHIFT_LABELS,
@@ -204,92 +204,27 @@ export function DateRuleFields({
 }
 
 /**
- * 式の書き方の説明（2026-12-22 の依頼）。? にマウスを乗せるか、キーで ? に移ると出る。
- * 説明の上にマウスを移しても消えず、Esc で閉じる（WCAG 1.4.13）。タッチでは押すと開く
+ * 式の書き方の説明（2026-12-22 の依頼）。? を押すと開き、もう一度押すか Esc・外を押すと閉じる。
+ * はじめはマウスを乗せると開く形だったが、予定の小窓の中で離しても閉じないことがあったので、
+ * 押して開く形にした（同日。スマホ・キーでも同じ動きになる）
  */
 function FormulaHelp() {
-  const [open, setOpen] = useState(false);
-  const closeTimer = useRef<number | null>(null);
-
-  const cancelClose = () => {
-    if (closeTimer.current !== null) {
-      window.clearTimeout(closeTimer.current);
-      closeTimer.current = null;
-    }
-  };
-  const show = () => {
-    cancelClose();
-    setOpen(true);
-  };
-  // ? から説明へマウスを移す間に消えないよう、少し待ってから閉じる
-  const hideSoon = () => {
-    cancelClose();
-    closeTimer.current = window.setTimeout(() => {
-      setOpen(false);
-    }, 150);
-  };
-  useEffect(() => cancelClose, []);
-
-  // 開いている間は、マウスが ? と説明のどちらの上にもなければ閉じる。
-  // 予定の小窓の中では、? から離れたという知らせ（mouseleave）が届かないことがあるため（2026-12-22）
-  const triggerRef = useRef<HTMLButtonElement>(null);
-  const contentRef = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    if (!open) return;
-    const onMove = (event: MouseEvent) => {
-      const target = event.target;
-      if (!(target instanceof Node)) return;
-      if (triggerRef.current?.contains(target) || contentRef.current?.contains(target)) {
-        cancelClose();
-        return;
-      }
-      // キーで ? に移って開いたときは、マウスが動いても閉じない（Esc か、ほかへ移ると閉じる）。
-      // マウスで押してフォーカスが残っているだけのときは :focus-visible にならないので閉じる
-      if (triggerRef.current?.matches(':focus-visible')) return;
-      hideSoon();
-    };
-    // 小窓の中で伝わるのを止められても受け取れるよう、捕捉の段階で聞く
-    document.addEventListener('pointermove', onMove, true);
-    document.addEventListener('mousemove', onMove, true);
-    return () => {
-      document.removeEventListener('pointermove', onMove, true);
-      document.removeEventListener('mousemove', onMove, true);
-    };
-  });
-
   return (
-    <Popover.Root open={open} onOpenChange={setOpen}>
+    <Popover.Root>
       <Popover.Trigger
-        ref={triggerRef}
         type="button"
         aria-label="式の書き方"
-        onMouseEnter={show}
-        onMouseLeave={hideSoon}
-        onFocus={show}
-        onBlur={hideSoon}
-        // 押したときは開くだけにする（フォーカスで開いた直後に、押した分で閉じてしまわないように）
-        onClick={(event) => {
-          event.preventDefault();
-          show();
-        }}
-        className="inline-flex size-7 items-center justify-center rounded-full text-ink-muted hover:bg-paper-sunken hover:text-ink"
+        className="inline-flex size-7 items-center justify-center rounded-full text-ink-muted hover:bg-paper-sunken hover:text-ink aria-expanded:bg-paper-sunken aria-expanded:text-ink"
       >
         <QuestionCircleIcon aria-hidden="true" className="size-5" />
       </Popover.Trigger>
       <Popover.Portal>
         <Popover.Content
-          ref={contentRef}
           side="bottom"
           align="end"
           sideOffset={6}
           collisionPadding={12}
           aria-label="式の書き方"
-          // 開いても入力の場所から動かさない（マウスを乗せただけで欄から外れないように）
-          onOpenAutoFocus={(event) => {
-            event.preventDefault();
-          }}
-          onMouseEnter={show}
-          onMouseLeave={hideSoon}
           className="z-50 max-h-[70vh] w-[min(24rem,calc(100vw-2rem))] overflow-y-auto rounded-lg bg-paper-raised p-4 text-sm leading-relaxed text-ink shadow-xl ring-1 ring-line focus:outline-none"
         >
           <p className="font-medium">式の書き方</p>
