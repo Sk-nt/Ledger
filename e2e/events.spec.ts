@@ -188,7 +188,9 @@ test('日付のルール：5 のつく日を選べ、式の誤りはその場で
   await dialog(page).getByRole('button', { name: '式の書き方' }).hover();
   await expect(help).toBeVisible();
   await expect(help).toContainText('TRUE になった日に予定を入れます');
-  await page.mouse.move(0, 0);
+  // 小窓の中のほかの所（「保存」）へマウスを移すと消える。画面の隅は、小窓の外が押せない
+  // （pointer-events: none）ので、マウスが離れたと伝わらないことがある
+  await dialog(page).getByRole('button', { name: '保存' }).hover();
   await expect(help).toBeHidden();
   await dialog(page).getByRole('button', { name: '保存' }).click();
   await expect(dialog(page)).toBeHidden();
