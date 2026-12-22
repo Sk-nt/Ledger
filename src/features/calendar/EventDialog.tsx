@@ -428,11 +428,7 @@ function EventForm({
         </FormCard>
 
         {canAddDates && (
-          <div
-            role="group"
-            aria-labelledby={`${ids}-extra`}
-            className={ADD_CARD_CLASS}
-          >
+          <div role="group" aria-labelledby={`${ids}-extra`} className={ADD_CARD_CLASS}>
             {/* カレンダーで押した日をまとめて選ぶ（もう一度押すと外す。2026-12-17 の依頼で、1 日ずつ足す形から変更） */}
             {/* カレンダーは「日付を追加」を押したときだけ出す（2026-12-18 の依頼） */}
             {/* 左に「ほかの日にも作成」、右に「日付を追加」（2026-12-21 の依頼。サブタスクと同じ並び） */}

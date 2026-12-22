@@ -23,7 +23,10 @@ const DAY_PRESETS: { label: string; days: number[] }[] = [
 ];
 
 const FORMULA_EXAMPLES = [
-  { expression: '=D=WORKDAY(DATE(YEAR(D),MONTH(D),16),-2)', note: '15 日（休みなら前の営業日）の、前の営業日' },
+  {
+    expression: '=D=WORKDAY(DATE(YEAR(D),MONTH(D),16),-2)',
+    note: '15 日（休みなら前の営業日）の、前の営業日',
+  },
   { expression: '=MOD(DAY(D),10)=5', note: '5 のつく日' },
   { expression: '=AND(WORKDAY(D-1,1)=D,WEEKDAY(D)=6)', note: '営業日の金曜' },
   { expression: '=D=WORKDAY(EOMONTH(D,-1),3)', note: '毎月 第 3 営業日' },
