@@ -1,4 +1,6 @@
-import { useId } from 'react';
+import * as Popover from '@radix-ui/react-popover';
+import { useEffect, useId, useRef, useState } from 'react';
+import { QuestionCircleIcon } from '../../components/icons';
 import {
   HOLIDAY_SHIFT_LABELS,
   MONTH_END,
@@ -21,6 +23,7 @@ const DAY_PRESETS: { label: string; days: number[] }[] = [
 ];
 
 const FORMULA_EXAMPLES = [
+  { expression: '=D=WORKDAY(DATE(YEAR(D),MONTH(D),16),-2)', note: '15 日（休みなら前の営業日）の、前の営業日' },
   { expression: '=MOD(DAY(D),10)=5', note: '5 のつく日' },
   { expression: '=AND(WORKDAY(D-1,1)=D,WEEKDAY(D)=6)', note: '営業日の金曜' },
   { expression: '=D=WORKDAY(EOMONTH(D,-1),3)', note: '毎月 第 3 営業日' },
@@ -140,50 +143,25 @@ export function DateRuleFields({
       )}
 
       {kind === 'formula' && (
-        <div className="space-y-2">
-          <label htmlFor={`${ids}-formula`} className="text-xs font-medium text-ink-muted">
-            式
-          </label>
+        <div className="space-y-1.5">
+          {/* 式の書き方は、右上の ? にマウスを乗せると出す（2026-12-22 の依頼。欄は式と休みの扱いの 2 つだけ） */}
+          <div className="flex items-center justify-between gap-2">
+            <label htmlFor={`${ids}-formula`} className="text-xs font-medium text-ink-muted">
+              式
+            </label>
+            <FormulaHelp />
+          </div>
           <input
             id={`${ids}-formula`}
             value={draft.expression}
             placeholder="例：=MOD(DAY(D),10)=5"
             autoComplete="off"
             spellCheck={false}
-            aria-describedby={`${ids}-formula-help`}
             onChange={(event) => {
               onChange({ expression: event.target.value });
             }}
             className="min-h-9 w-full rounded-md border border-line bg-paper-raised px-3 font-mono text-sm text-ink"
           />
-          <details id={`${ids}-formula-help`} className="text-xs text-ink-muted">
-            <summary className="cursor-pointer hover:text-ink">式の書き方</summary>
-            <div className="mt-2 space-y-2 leading-relaxed">
-              <p>
-                D が調べている日で、TRUE になった日に予定を入れます。営業日は WORKDAY・NETWORKDAYS
-                で、休みは設定の「営業日・休み」に従います。
-              </p>
-              <p>
-                使える関数：DATE・DAY・MONTH・YEAR・WEEKDAY・EOMONTH・EDATE・DAYS・WORKDAY・NETWORKDAYS・ISHOLIDAY・AND・OR・NOT・IF・MOD・INT・ROUND・ROUNDUP・ROUNDDOWN・ABS・MIN・MAX。一覧と使用例は、設定の「日付の式」にあります。
-              </p>
-              <ul className="space-y-1">
-                {FORMULA_EXAMPLES.map((example) => (
-                  <li key={example.expression}>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        onChange({ expression: example.expression });
-                      }}
-                      className="rounded px-1 font-mono text-ink underline-offset-2 hover:underline"
-                    >
-                      {example.expression}
-                    </button>
-                    <span>：{example.note}</span>
-                  </li>
-                ))}
-              </ul>
-            </div>
-          </details>
         </div>
       )}
 
@@ -219,5 +197,102 @@ export function DateRuleFields({
         )}
       </p>
     </div>
+  );
+}
+
+/**
+ * 式の書き方の説明（2026-12-22 の依頼）。? にマウスを乗せるか、キーで ? に移ると出る。
+ * 説明の上にマウスを移しても消えず、Esc で閉じる（WCAG 1.4.13）。タッチでは押すと開く
+ */
+function FormulaHelp() {
+  const [open, setOpen] = useState(false);
+  const closeTimer = useRef<number | null>(null);
+
+  const cancelClose = () => {
+    if (closeTimer.current !== null) {
+      window.clearTimeout(closeTimer.current);
+      closeTimer.current = null;
+    }
+  };
+  const show = () => {
+    cancelClose();
+    setOpen(true);
+  };
+  // ? から説明へマウスを移す間に消えないよう、少し待ってから閉じる
+  const hideSoon = () => {
+    cancelClose();
+    closeTimer.current = window.setTimeout(() => {
+      setOpen(false);
+    }, 150);
+  };
+  useEffect(() => cancelClose, []);
+
+  return (
+    <Popover.Root open={open} onOpenChange={setOpen}>
+      <Popover.Trigger
+        type="button"
+        aria-label="式の書き方"
+        onMouseEnter={show}
+        onMouseLeave={hideSoon}
+        onFocus={show}
+        onBlur={hideSoon}
+        // 押したときは開くだけにする（フォーカスで開いた直後に、押した分で閉じてしまわないように）
+        onClick={(event) => {
+          event.preventDefault();
+          show();
+        }}
+        className="inline-flex size-7 items-center justify-center rounded-full text-ink-muted hover:bg-paper-sunken hover:text-ink"
+      >
+        <QuestionCircleIcon aria-hidden="true" className="size-5" />
+      </Popover.Trigger>
+      <Popover.Portal>
+        <Popover.Content
+          side="bottom"
+          align="end"
+          sideOffset={6}
+          collisionPadding={12}
+          aria-label="式の書き方"
+          // 開いても入力の場所から動かさない（マウスを乗せただけで欄から外れないように）
+          onOpenAutoFocus={(event) => {
+            event.preventDefault();
+          }}
+          onMouseEnter={show}
+          onMouseLeave={hideSoon}
+          className="z-50 max-h-[70vh] w-[min(24rem,calc(100vw-2rem))] overflow-y-auto rounded-lg bg-paper-raised p-4 text-sm leading-relaxed text-ink shadow-xl ring-1 ring-line focus:outline-none"
+        >
+          <p className="font-medium">式の書き方</p>
+          <ul className="mt-2 list-disc space-y-1 pl-5">
+            <li>
+              <code className="font-mono">D</code> はカレンダーの 1 日 1 日です。
+            </li>
+            <li>
+              式が <strong>TRUE</strong> になった日に予定を入れます。
+            </li>
+            <li>
+              日付を出す式は <code className="font-mono">=D=</code> で始めて、その日と比べます。
+            </li>
+            <li>営業日は、設定の「営業日・休み」で数えます。</li>
+          </ul>
+
+          <p className="mt-4 font-medium">例</p>
+          <dl className="mt-2 space-y-2">
+            {FORMULA_EXAMPLES.map((example) => (
+              <div key={example.expression}>
+                <dt className="text-xs text-ink-muted">{example.note}</dt>
+                <dd className="font-mono text-xs break-all">{example.expression}</dd>
+              </div>
+            ))}
+          </dl>
+
+          <p className="mt-4 font-medium">使える関数</p>
+          <p className="mt-1 font-mono text-xs break-words text-ink-muted">
+            DATE・DAY・MONTH・YEAR・WEEKDAY・EOMONTH・EDATE・DAYS・WORKDAY・NETWORKDAYS・ISHOLIDAY・AND・OR・NOT・IF・MOD・INT・ROUND・ROUNDUP・ROUNDDOWN・ABS・MIN・MAX
+          </p>
+          <p className="mt-2 text-xs text-ink-muted">
+            関数ごとの説明は、設定の「日付の式」にあります。
+          </p>
+        </Popover.Content>
+      </Popover.Portal>
+    </Popover.Root>
   );
 }

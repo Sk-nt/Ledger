@@ -3,6 +3,7 @@ import { useId, useState, type SubmitEvent } from 'react';
 import { Button } from '../../components/ui/Button';
 import { daysBetween, shiftDate } from './eventCopy';
 import { MultiDatePicker } from './MultiDatePicker';
+import { ADD_CARD_CLASS } from '../../components/ui/AddCard';
 import { requestRemoveEvent } from './eventDelete';
 import { ColorPicker } from '../../components/ColorPicker';
 import { EventView } from './EventView';
@@ -430,7 +431,7 @@ function EventForm({
           <div
             role="group"
             aria-labelledby={`${ids}-extra`}
-            className="space-y-1.5 rounded-xl bg-paper-raised px-3 py-2"
+            className={ADD_CARD_CLASS}
           >
             {/* カレンダーで押した日をまとめて選ぶ（もう一度押すと外す。2026-12-17 の依頼で、1 日ずつ足す形から変更） */}
             {/* カレンダーは「日付を追加」を押したときだけ出す（2026-12-18 の依頼） */}

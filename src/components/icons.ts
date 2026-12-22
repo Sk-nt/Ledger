@@ -24,6 +24,7 @@ import {
   CircleCheck as LuCircleCheck,
   CircleCheckBig as LuCircleCheckBig,
   CircleExclamationPoint as LuCircleExclamationPoint,
+  CircleQuestionMark as LuCircleQuestionMark,
   Clock as LuClock,
   Compass as LuCompass,
   CornerLeftUp as LuCornerLeftUp,
@@ -194,6 +195,7 @@ export const TextUnderlineIcon = /*#__PURE__*/ icon(LuUnderline, 'TextUnderlineI
 export const TrashIcon = /*#__PURE__*/ icon(LuTrash, 'TrashIcon');
 export const UploadSimpleIcon = /*#__PURE__*/ icon(LuUpload, 'UploadSimpleIcon');
 export const WarningCircleIcon = /*#__PURE__*/ icon(LuCircleExclamationPoint, 'WarningCircleIcon');
+export const QuestionCircleIcon = /*#__PURE__*/ icon(LuCircleQuestionMark, 'QuestionCircleIcon');
 /** 期限切れ */
 export const WarningOctagonIcon = /*#__PURE__*/ icon(LuClockExclamationPoint, 'WarningOctagonIcon');
 export const XIcon = /*#__PURE__*/ icon(LuX, 'XIcon');

@@ -6,7 +6,9 @@ import { Button } from './Button';
  * 白い面に「名前と追加のボタン」を載せた欄（2026-12-21 の依頼）。
  * 予定の「ほかの日にも作成」と同じ形で、タスクのサブタスク・関連ノートにも使う
  */
-export const ADD_CARD_CLASS = 'space-y-1.5 rounded-xl bg-paper-raised px-3 py-2';
+// space-y だと、最後に隠れた行（読み上げ用）があるときに上の行の下に余白が付き、
+// 名前とボタンが上に寄って見える。flex の gap なら隠れた行は場所を取らない（2026-12-22）
+export const ADD_CARD_CLASS = 'flex flex-col gap-1.5 rounded-xl bg-paper-raised px-3 py-2';
 
 /** 面の上の行：左に名前、右に「＋ 〜を追加」（開いているときは「閉じる」） */
 export function AddCardHeader({
