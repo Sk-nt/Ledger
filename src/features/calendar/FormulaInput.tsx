@@ -3,15 +3,15 @@ import { useId, useLayoutEffect, useRef, useState, type KeyboardEvent } from 're
 import { applyCandidate, suggestFormula, type FormulaCandidate } from '../../domain/formulaSuggest';
 import { cx } from '../../lib/cx';
 
-/** 式に使う記号（domain/formula.ts の演算子すべて）と、調べている日の D */
+/**
+ * 式に使う記号と、調べている日の D。
+ * <> <= >= は、< > = を続けて押せば書けるので置かない（2026-12-22 の依頼）
+ */
 const SYMBOLS: readonly { text: string; label: string }[] = [
   { text: 'D', label: '調べている日' },
   { text: '=', label: '等しい' },
-  { text: '<>', label: '等しくない' },
   { text: '<', label: 'より小さい' },
-  { text: '<=', label: '以下' },
   { text: '>', label: 'より大きい' },
-  { text: '>=', label: '以上' },
   { text: '+', label: '足す' },
   { text: '-', label: '引く' },
   { text: '*', label: 'かける' },

@@ -180,8 +180,12 @@ test('日付のルール：5 のつく日を選べ、式の誤りはその場で
   await dialog(page).getByLabel('繰り返し', { exact: true }).selectOption('rule:formula');
   const formula = dialog(page).getByRole('combobox', { name: '式', exact: true });
   await formula.fill('=DAY(D)=');
-  await expect(dialog(page).getByText('式が途中で終わっています')).toBeVisible();
+  await expect(dialog(page).getByText('無効な式です', { exact: true })).toBeVisible();
+  // 読めても計算できない式も同じ
+  await formula.fill('=MOD(DAY(D),0)=5');
+  await expect(dialog(page).getByText('無効な式です', { exact: true })).toBeVisible();
   await formula.fill('=MOD(DAY(D),10)=5');
+  await expect(dialog(page).getByText('無効な式です')).toHaveCount(0);
   await expect(dialog(page).getByText(/^次の回：/)).toBeVisible();
   // 右上の ? を押すと式の書き方が出て、もう一度押すと閉じる。Esc でも閉じ、予定の小窓は残る（2026-12-22）
   const help = page.getByRole('dialog', { name: '式の書き方' });
@@ -245,7 +249,8 @@ test('式は、関数の候補と記号のボタンで組み立てられる', as
   // 続けて打てて、ボタンの記号もカーソルの位置に入る
   await symbols.getByRole('button', { name: 'D 調べている日' }).click();
   await symbols.getByRole('button', { name: ') かっこを閉じる' }).click();
-  await symbols.getByRole('button', { name: '>= 以上' }).click();
+  await symbols.getByRole('button', { name: '> より大きい' }).click();
+  await symbols.getByRole('button', { name: '= 等しい' }).click();
   await page.keyboard.type('5');
   await expect(formula).toHaveValue('=DAY(D)>=5');
   await expect(dialog(page).getByText(/^次の回：/)).toBeVisible();

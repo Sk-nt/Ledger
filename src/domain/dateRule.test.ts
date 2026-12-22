@@ -106,6 +106,9 @@ describe('日付のルール', () => {
       checkFormula('=WEEKDAY()');
     }).toThrow('WEEKDAY の引数は 1〜2 個です');
     expect(() => {
+      validateDateRule({ kind: 'formula', expression: '=DAY(D)=', shift: 'none' });
+    }).toThrow('無効な式です');
+    expect(() => {
       validateDateRule({ kind: 'monthDays', days: [], shift: 'none' });
     }).toThrow('日を 1 つ以上選んでください');
   });

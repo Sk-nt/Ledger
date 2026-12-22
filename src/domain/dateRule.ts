@@ -14,6 +14,9 @@ import type { CalendarSettings, DateOnly, DateRule, HolidayShift } from './types
 
 const MONTH_END = 32;
 
+/** 式が読めない・計算できないときに画面に出す文 */
+export const INVALID_FORMULA = '無効な式です';
+
 const normalized = new Map<string, string>();
 
 /**
@@ -190,8 +193,15 @@ export function validateDateRule(rule: DateRule): DateRule {
       }
       return rule;
     case 'formula': {
-      // 前の形で書かれていたら、新しい形にして保存する
-      const expression = normalizeFormula(rule.expression);
+      if (rule.expression.trim() === '') throw new DomainError('validation', '式を入力してください');
+      let expression: string;
+      try {
+        // 前の形で書かれていたら、新しい形にして保存する
+        expression = normalizeFormula(rule.expression);
+      } catch {
+        // どこが違うかの細かい説明は、画面には出さない（2026-12-22 の依頼）
+        throw new DomainError('validation', INVALID_FORMULA);
+      }
       return { kind: 'formula', expression, shift: rule.shift };
     }
   }

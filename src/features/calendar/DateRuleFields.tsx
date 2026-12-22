@@ -4,7 +4,8 @@ import { QuestionCircleIcon } from '../../components/icons';
 import {
   HOLIDAY_SHIFT_LABELS,
   MONTH_END,
-  checkFormula,
+  INVALID_FORMULA,
+  matchesDateRule,
   upcomingDates,
   validateDateRule,
 } from '../../domain/dateRule';
@@ -58,11 +59,16 @@ export function DateRuleFields({
   let preview: DateOnly[] = [];
   let problem: string | null = null;
   try {
-    if (kind === 'formula' && draft.expression.trim() !== '') checkFormula(draft.expression);
     const rule = validateDateRule(ruleOf(kind, draft));
-    if (startDate !== '') preview = upcomingDates(rule, startDate, settings, 4);
+    if (startDate !== '') {
+      // 読めても計算できない式（0 で割るなど）は、ここで見つける
+      if (kind === 'formula') matchesDateRule(rule, startDate, settings);
+      preview = upcomingDates(rule, startDate, settings, 4);
+    }
   } catch (caught: unknown) {
-    problem = isDomainError(caught) ? caught.message : null;
+    // 式の間違いは、理由によらず「無効な式です」だけにする（2026-12-22 の依頼）
+    if (kind === 'formula') problem = INVALID_FORMULA;
+    else problem = isDomainError(caught) ? caught.message : null;
   }
   const showProblem = problem !== null && !(kind === 'formula' && draft.expression.trim() === '');
 
@@ -190,7 +196,7 @@ export function DateRuleFields({
           <span className="text-red-800">{problem}</span>
         ) : preview.length > 0 ? (
           `次の回：${preview.map((date) => shortDateLabel(date)).join('、')}`
-        ) : problem === null ? (
+        ) : problem === null && kind !== 'formula' ? (
           '1 年のうちに当てはまる日がありません'
         ) : (
           ''
