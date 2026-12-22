@@ -321,9 +321,7 @@ export function TaskBoardView({
         ))}
       </div>
       <DragOverlay>
-        {activeTask ? (
-          <CardOverlay task={activeTask} statuses={statuses} tags={tags} />
-        ) : null}
+        {activeTask ? <CardOverlay task={activeTask} statuses={statuses} tags={tags} /> : null}
       </DragOverlay>
     </DndContext>
   );

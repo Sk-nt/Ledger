@@ -553,8 +553,8 @@ export function NoteBoard({
         ? `「${noteTitle(note)}」を「フォルダなし」に移しました`
         : `「${noteTitle(note)}」をフォルダ「${name}」に移しました`,
     ).catch((error: unknown) => {
-        reportActionError(error, 'ノートを移せませんでした。もう一度お試しください');
-      });
+      reportActionError(error, 'ノートを移せませんでした。もう一度お試しください');
+    });
   }
 
   /** 選んだノートをまとめて移す */

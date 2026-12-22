@@ -438,9 +438,7 @@ test('選んだノートを確かめてから消しても、「元に戻す」�
   await bar.getByRole('button', { name: '削除' }).click();
   const confirm = page.getByRole('alertdialog', { name: '選んだ 2 件のノートを削除' });
   await confirm.getByRole('button', { name: '削除する' }).click();
-  const toast = page
-    .getByRole('listitem')
-    .filter({ hasText: '2 件のノートをゴミ箱に移しました' });
+  const toast = page.getByRole('listitem').filter({ hasText: '2 件のノートをゴミ箱に移しました' });
   await expect(toast).toBeVisible();
   await expect(list.getByRole('link')).toHaveCount(0);
 
