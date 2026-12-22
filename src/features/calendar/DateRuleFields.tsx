@@ -230,9 +230,33 @@ function FormulaHelp() {
   };
   useEffect(() => cancelClose, []);
 
+  // 開いている間は、マウスが ? と説明のどちらの上にもなければ閉じる。
+  // 予定の小窓の中では、? から離れたという知らせ（mouseleave）が届かないことがあるため（2026-12-22）
+  const triggerRef = useRef<HTMLButtonElement>(null);
+  const contentRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!open) return;
+    const onMove = (event: PointerEvent) => {
+      const target = event.target;
+      if (!(target instanceof Node)) return;
+      if (triggerRef.current?.contains(target) || contentRef.current?.contains(target)) {
+        cancelClose();
+        return;
+      }
+      // キーで ? に移って開いたときは、マウスが動いても閉じない（Esc か、ほかへ移ると閉じる）
+      if (document.activeElement === triggerRef.current) return;
+      hideSoon();
+    };
+    document.addEventListener('pointermove', onMove);
+    return () => {
+      document.removeEventListener('pointermove', onMove);
+    };
+  });
+
   return (
     <Popover.Root open={open} onOpenChange={setOpen}>
       <Popover.Trigger
+        ref={triggerRef}
         type="button"
         aria-label="式の書き方"
         onMouseEnter={show}
@@ -250,6 +274,7 @@ function FormulaHelp() {
       </Popover.Trigger>
       <Popover.Portal>
         <Popover.Content
+          ref={contentRef}
           side="bottom"
           align="end"
           sideOffset={6}
