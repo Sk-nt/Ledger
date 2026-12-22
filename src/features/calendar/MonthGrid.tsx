@@ -187,7 +187,8 @@ export function MonthGrid({
                         {day.getDate()}
                       </span>
                       {weekHasHoliday && (
-                        <span className="block h-4 shrink-0 truncate px-1 text-center text-[0.6875rem] leading-4 text-red-700">
+                        // 下の余白は、すぐ下の帯と詰まって見えないように空ける（2026-12-22 の依頼）
+                        <span className="mb-1 block h-4 shrink-0 truncate px-1 text-center text-[0.6875rem] leading-4 text-red-700">
                           {holiday}
                         </span>
                       )}

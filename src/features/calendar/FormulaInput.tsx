@@ -1,6 +1,11 @@
 import * as Popover from '@radix-ui/react-popover';
-import { useId, useLayoutEffect, useRef, useState, type KeyboardEvent } from 'react';
-import { applyCandidate, suggestFormula, type FormulaCandidate } from '../../domain/formulaSuggest';
+import { Fragment, useId, useLayoutEffect, useRef, useState, type KeyboardEvent } from 'react';
+import {
+  applyCandidate,
+  callAt,
+  suggestFormula,
+  type FormulaCandidate,
+} from '../../domain/formulaSuggest';
 import { cx } from '../../lib/cx';
 
 /**
@@ -24,7 +29,8 @@ const SYMBOLS: readonly { text: string; label: string }[] = [
 /**
  * 式の入力欄（2026-12-22 の依頼）。
  * - 関数を途中まで書くと候補を出す。↑↓ で選び、Tab（Enter でも）で決める。Esc で候補だけを閉じる
- * - 下の記号のボタンは、カーソルの位置に入れる
+ * - 関数のかっこの中では、その関数の書き方を出し、いま書いている引数を太字にする
+ * - 上の記号のボタンは、カーソルの位置に入れる
  */
 export function FormulaInput({
   id,
@@ -36,19 +42,23 @@ export function FormulaInput({
   onChange: (value: string) => void;
 }) {
   const listId = useId();
+  const callId = useId();
   const inputRef = useRef<HTMLInputElement>(null);
   /** 最後に分かっている選択の範囲。まだ欄にさわっていなければ null（末尾に入れる） */
   const selection = useRef<{ start: number; end: number } | null>(null);
   /** 文字を入れたあとに置くカーソルの位置 */
   const pendingCaret = useRef<number | null>(null);
-  /** 候補を出しているカーソルの位置（出していなければ null）。文字を打ったときだけ出す */
+  /** 補助を出すカーソルの位置（欄の外にいる・Esc で閉じたときは null） */
   const [caret, setCaret] = useState<number | null>(null);
+  /** 関数の候補を出すか。文字を打ったときだけ出し、カーソルを動かしただけでは出さない */
+  const [suggesting, setSuggesting] = useState(false);
   const [active, setActive] = useState(0);
   const [focusedSymbol, setFocusedSymbol] = useState(0);
 
-  const suggestion = caret === null ? null : suggestFormula(value, caret);
+  const suggestion = caret !== null && suggesting ? suggestFormula(value, caret) : null;
   const items = suggestion?.items ?? [];
   const open = items.length > 0;
+  const call = caret === null ? null : callAt(value, caret);
   const optionId = (index: number) => `${listId}-${String(index)}`;
 
   // 値が変わって描き直したあとに、カーソルを入れた文字の後ろへ置く
@@ -60,9 +70,10 @@ export function FormulaInput({
   }, [value]);
 
   function replace(text: string, position: number) {
-    setCaret(null);
     selection.current = { start: position, end: position };
     inputRef.current?.focus();
+    setSuggesting(false);
+    setCaret(position);
     if (text === value) {
       inputRef.current?.setSelectionRange(position, position);
       return;
@@ -125,95 +136,6 @@ export function FormulaInput({
 
   return (
     <div className="space-y-1.5">
-      <Popover.Root
-        open={open}
-        onOpenChange={(next) => {
-          if (!next) setCaret(null);
-        }}
-      >
-        <Popover.Anchor asChild>
-          <input
-            ref={inputRef}
-            id={id}
-            role="combobox"
-            aria-autocomplete="list"
-            aria-expanded={open}
-            aria-controls={open ? listId : undefined}
-            aria-activedescendant={open ? optionId(active) : undefined}
-            value={value}
-            placeholder="例：=MOD(DAY(D),10)=5"
-            autoComplete="off"
-            autoCapitalize="none"
-            spellCheck={false}
-            onChange={(event) => {
-              const { value: text, selectionStart, selectionEnd } = event.target;
-              const start = selectionStart ?? text.length;
-              selection.current = { start, end: selectionEnd ?? start };
-              setActive(0);
-              setCaret(start);
-              onChange(text);
-            }}
-            onSelect={(event) => {
-              const { selectionStart, selectionEnd, value: text } = event.currentTarget;
-              const start = selectionStart ?? text.length;
-              const end = selectionEnd ?? start;
-              // 打たずにカーソルを動かしたら、候補は閉じる
-              if (selection.current?.start !== start || selection.current.end !== end) {
-                setCaret(null);
-              }
-              selection.current = { start, end };
-            }}
-            onKeyDown={handleKeyDown}
-            onBlur={() => {
-              setCaret(null);
-            }}
-            className="min-h-9 w-full rounded-md border border-line bg-paper-raised px-3 font-mono text-sm text-ink"
-          />
-        </Popover.Anchor>
-        <Popover.Portal>
-          <Popover.Content
-            id={listId}
-            role="listbox"
-            aria-label="関数の候補"
-            align="start"
-            sideOffset={4}
-            collisionPadding={12}
-            // 候補を出しても閉じても、入力欄から動かさない
-            onOpenAutoFocus={(event) => {
-              event.preventDefault();
-            }}
-            onCloseAutoFocus={(event) => {
-              event.preventDefault();
-            }}
-            style={{ maxHeight: 'min(16rem, var(--radix-popover-content-available-height))' }}
-            className="z-50 w-(--radix-popover-trigger-width) min-w-64 overflow-y-auto rounded-lg bg-paper-raised p-1 shadow-xl ring-1 ring-line focus:outline-none"
-          >
-            {items.map((item, index) => (
-              <div
-                key={item.name}
-                id={optionId(index)}
-                role="option"
-                aria-selected={index === active}
-                // 押しても入力欄からフォーカスを外さない
-                onMouseDown={(event) => {
-                  event.preventDefault();
-                }}
-                onClick={() => {
-                  choose(item);
-                }}
-                className={cx(
-                  'cursor-pointer rounded-md px-2 py-1.5 text-ink',
-                  index === active ? 'bg-ai-soft' : 'hover:bg-paper-sunken',
-                )}
-              >
-                <span className="block font-mono text-sm">{item.syntax}</span>
-                <span className="block text-xs">{item.description}</span>
-              </div>
-            ))}
-          </Popover.Content>
-        </Popover.Portal>
-      </Popover.Root>
-
       {/* Tab で 1 つずつ止まらないよう、まとめて 1 か所にし、中は ←→ で動く */}
       <div
         role="toolbar"
@@ -243,6 +165,130 @@ export function FormulaInput({
           </button>
         ))}
       </div>
+
+      <Popover.Root
+        open={open || call !== null}
+        onOpenChange={(next) => {
+          if (!next) setCaret(null);
+        }}
+      >
+        <Popover.Anchor asChild>
+          <input
+            ref={inputRef}
+            id={id}
+            role="combobox"
+            aria-autocomplete="list"
+            aria-expanded={open}
+            aria-controls={open ? listId : undefined}
+            aria-activedescendant={open ? optionId(active) : undefined}
+            aria-describedby={call ? callId : undefined}
+            value={value}
+            placeholder="例：=MOD(DAY(D),10)=5"
+            autoComplete="off"
+            autoCapitalize="none"
+            spellCheck={false}
+            onChange={(event) => {
+              const { value: text, selectionStart, selectionEnd } = event.target;
+              const start = selectionStart ?? text.length;
+              selection.current = { start, end: selectionEnd ?? start };
+              setActive(0);
+              setCaret(start);
+              setSuggesting(true);
+              onChange(text);
+            }}
+            onSelect={(event) => {
+              const { selectionStart, selectionEnd, value: text } = event.currentTarget;
+              const start = selectionStart ?? text.length;
+              const end = selectionEnd ?? start;
+              // 打たずにカーソルを動かしたら、候補は閉じ、引数の表示はその位置に合わせる
+              if (selection.current?.start !== start || selection.current.end !== end) {
+                setSuggesting(false);
+                setCaret(start);
+              }
+              selection.current = { start, end };
+            }}
+            onKeyDown={handleKeyDown}
+            onBlur={() => {
+              setCaret(null);
+            }}
+            className="min-h-9 w-full rounded-md border border-line bg-paper-raised px-3 font-mono text-sm text-ink"
+          />
+        </Popover.Anchor>
+        <Popover.Portal>
+          <Popover.Content
+            role="group"
+            aria-label="式の入力の補助"
+            align="start"
+            sideOffset={4}
+            collisionPadding={12}
+            // 候補を出しても閉じても、入力欄から動かさない
+            onOpenAutoFocus={(event) => {
+              event.preventDefault();
+            }}
+            onCloseAutoFocus={(event) => {
+              event.preventDefault();
+            }}
+            // 欄の中を押してカーソルを動かしても閉じない（欄から離れたときは onBlur で閉じる）
+            onInteractOutside={(event) => {
+              event.preventDefault();
+            }}
+            style={{ maxHeight: 'min(16rem, var(--radix-popover-content-available-height))' }}
+            className="z-50 w-(--radix-popover-trigger-width) min-w-64 overflow-y-auto rounded-lg bg-paper-raised p-1 shadow-xl ring-1 ring-line focus:outline-none"
+          >
+            {call && (
+              <div
+                id={callId}
+                onMouseDown={(event) => {
+                  event.preventDefault();
+                }}
+                className={cx('px-2 py-1.5 text-ink', open && 'mb-1 border-b border-line')}
+              >
+                <span className="block font-mono text-sm">
+                  {`${call.name}(`}
+                  {call.params.map((param, index) => (
+                    <Fragment key={param}>
+                      {index > 0 && ', '}
+                      {index === call.active ? (
+                        <strong className="font-bold">{param}</strong>
+                      ) : (
+                        <span className="text-ink-muted">{param}</span>
+                      )}
+                    </Fragment>
+                  ))}
+                  )
+                </span>
+                <span className="block text-xs">{call.description}</span>
+              </div>
+            )}
+            {open && (
+              <div id={listId} role="listbox" aria-label="関数の候補">
+            {items.map((item, index) => (
+              <div
+                key={item.name}
+                id={optionId(index)}
+                role="option"
+                aria-selected={index === active}
+                // 押しても入力欄からフォーカスを外さない
+                onMouseDown={(event) => {
+                  event.preventDefault();
+                }}
+                onClick={() => {
+                  choose(item);
+                }}
+                className={cx(
+                  'cursor-pointer rounded-md px-2 py-1.5 text-ink',
+                  index === active ? 'bg-ai-soft' : 'hover:bg-paper-sunken',
+                )}
+              >
+                <span className="block font-mono text-sm">{item.syntax}</span>
+                <span className="block text-xs">{item.description}</span>
+              </div>
+            ))}
+              </div>
+            )}
+          </Popover.Content>
+        </Popover.Portal>
+      </Popover.Root>
     </div>
   );
 }

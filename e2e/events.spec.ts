@@ -274,6 +274,30 @@ test('式は、関数の候補と記号のボタンで組み立てられる', as
   await formula.pressSequentially('=D=wor');
   await candidates.getByRole('option', { name: /^WORKDAY/ }).click();
   await expect(formula).toHaveValue('=D=WORKDAY(');
+
+  // かっこの中では、いま書いている引数を太字にする
+  const bold = page.locator('strong').filter({ hasText: /^(日付|日数|月数)$/ });
+  await expect(bold).toHaveText('日付');
+  await formula.pressSequentially('D,1');
+  await expect(bold).toHaveText('日数');
+  await page.keyboard.press('ArrowLeft');
+  await page.keyboard.press('ArrowLeft');
+  await expect(bold).toHaveText('日付');
+  await page.keyboard.press('End');
+  await page.keyboard.type(')');
+  await expect(bold).toHaveCount(0);
+
+  // 関数の前に関数を足しても、後ろの関数は消えない
+  await page.keyboard.press('Home');
+  for (let i = 0; i < 3; i += 1) await page.keyboard.press('ArrowRight');
+  await page.keyboard.type('eom');
+  await page.keyboard.press('Tab');
+  await expect(formula).toHaveValue('=D=EOMONTH(WORKDAY(D,1)');
+  await expect(bold).toHaveText('日付');
+  // Esc は引数の表示だけを閉じる
+  await page.keyboard.press('Escape');
+  await expect(bold).toHaveCount(0);
+  await expect(dialog(page)).toBeVisible();
 });
 
 test('会社の休みを設定すると、カレンダーに名前が出る', async ({ page }) => {
@@ -353,6 +377,14 @@ test('月の表示で、祝日（休み）の名前は何日かにまたがる�
     return top !== element && !element.contains(top);
   });
   expect(covered).toBe(false);
+  // すぐ下の帯とのあいだを空ける（2026-12-22）
+  const bottom = await name.evaluate((element) => element.getBoundingClientRect().bottom);
+  const tops = await page
+    .getByRole('grid', { name: '月のカレンダー' })
+    .getByRole('button', { name: /研修/ })
+    .evaluateAll((bars) => bars.map((bar) => bar.getBoundingClientRect().top));
+  const below = tops.filter((top) => top >= bottom - 1).map((top) => top - bottom);
+  expect(Math.min(...below)).toBeGreaterThanOrEqual(5);
 });
 
 test('1 日だけの予定は、ほかの日の帯の下ではなく、空いた上の段から並ぶ', async ({ page }) => {

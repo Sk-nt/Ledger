@@ -49,7 +49,6 @@ export const FORMULA_CANDIDATES: readonly FormulaCandidate[] = buildCandidates()
 
 /** 名前の途中か（全角の英字も受け付ける。式の読み取りと同じ） */
 const NAME_BEFORE = /[A-Za-zＡ-Ｚａ-ｚ]+$/u;
-const NAME_AFTER = /^[A-Za-zＡ-Ｚａ-ｚ]+/u;
 
 /** カーソルの前まで書いた名前から始まる候補（なければ null）。ちょうど同じ名前を先頭にする */
 export function suggestFormula(text: string, caret: number): FormulaSuggestion | null {
@@ -62,8 +61,9 @@ export function suggestFormula(text: string, caret: number): FormulaSuggestion |
     ...matched.filter((item) => item.name !== prefix),
   ];
   if (items.length === 0) return null;
-  const rest = NAME_AFTER.exec(text.slice(caret))?.[0] ?? '';
-  return { start: caret - typed.length, end: caret + rest.length, items };
+  // 置き換えるのはカーソルの前だけ。後ろの文字は、前に関数を足しているときの別の関数かもしれないので残す
+  // （2026-12-22。前は後ろの名前まで置き換え、「DAT|WORKDAY(…)」で WORKDAY が消えた）
+  return { start: caret - typed.length, end: caret, items };
 }
 
 /** 候補を入れたあとの式と、カーソルの位置 */
@@ -76,4 +76,48 @@ export function applyCandidate(
   const hasParen = item.insert.endsWith('(') && text.charAt(end) === '(';
   const after = text.slice(hasParen ? end + 1 : end);
   return { text: text.slice(0, start) + item.insert + after, caret: start + item.insert.length };
+}
+
+/** カーソルのある関数と、いま書いている引数 */
+export interface FormulaCall {
+  name: string;
+  /** 書き方に出てくる引数の名前（「…」は、いくつでも続けられる印） */
+  params: readonly string[];
+  /** いま書いている引数の番号（params の中。引数が多すぎるときは -1） */
+  active: number;
+  description: string;
+}
+
+/** 「WORKDAY(日付, 日数)」→ ['日付', '日数'] */
+function paramsOf(syntax: string): string[] {
+  return syntax.slice(syntax.indexOf('(') + 1, -1).split(', ');
+}
+
+/** カーソルをかこむ、いちばん内側の関数（関数の中でなければ null） */
+export function callAt(text: string, caret: number): FormulaCall | null {
+  // 開いている「(」。関数でないただのかっこは name が null
+  const stack: { name: string | null; commas: number }[] = [];
+  let lastName: string | null = null;
+  // 全角も読めるようにそろえる（式の読み取りと同じ）
+  for (const [token] of text
+    .slice(0, caret)
+    .normalize('NFKC')
+    .matchAll(/[A-Za-z_][A-Za-z0-9_.]*|\S/gu)) {
+    if (token === '(') stack.push({ name: lastName, commas: 0 });
+    else if (token === ')') stack.pop();
+    else if (token === ',') {
+      const current = stack.at(-1);
+      if (current) current.commas += 1;
+    }
+    lastName = /^[A-Za-z_]/.test(token) ? token.toUpperCase() : null;
+  }
+  for (const { name, commas } of stack.reverse()) {
+    const item = FORMULA_CANDIDATES.find((c) => c.name === name && c.insert.endsWith('('));
+    if (!item) continue;
+    const params = paramsOf(item.syntax);
+    const last = params.length - 1;
+    const active = commas <= last ? commas : params[last] === '…' ? last : -1;
+    return { name: item.name, params, active, description: item.description };
+  }
+  return null;
 }
