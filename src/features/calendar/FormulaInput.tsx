@@ -262,28 +262,28 @@ export function FormulaInput({
             )}
             {open && (
               <div id={listId} role="listbox" aria-label="関数の候補">
-            {items.map((item, index) => (
-              <div
-                key={item.name}
-                id={optionId(index)}
-                role="option"
-                aria-selected={index === active}
-                // 押しても入力欄からフォーカスを外さない
-                onMouseDown={(event) => {
-                  event.preventDefault();
-                }}
-                onClick={() => {
-                  choose(item);
-                }}
-                className={cx(
-                  'cursor-pointer rounded-md px-2 py-1.5 text-ink',
-                  index === active ? 'bg-ai-soft' : 'hover:bg-paper-sunken',
-                )}
-              >
-                <span className="block font-mono text-sm">{item.syntax}</span>
-                <span className="block text-xs">{item.description}</span>
-              </div>
-            ))}
+                {items.map((item, index) => (
+                  <div
+                    key={item.name}
+                    id={optionId(index)}
+                    role="option"
+                    aria-selected={index === active}
+                    // 押しても入力欄からフォーカスを外さない
+                    onMouseDown={(event) => {
+                      event.preventDefault();
+                    }}
+                    onClick={() => {
+                      choose(item);
+                    }}
+                    className={cx(
+                      'cursor-pointer rounded-md px-2 py-1.5 text-ink',
+                      index === active ? 'bg-ai-soft' : 'hover:bg-paper-sunken',
+                    )}
+                  >
+                    <span className="block font-mono text-sm">{item.syntax}</span>
+                    <span className="block text-xs">{item.description}</span>
+                  </div>
+                ))}
               </div>
             )}
           </Popover.Content>
