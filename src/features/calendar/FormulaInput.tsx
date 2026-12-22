@@ -1,0 +1,248 @@
+import * as Popover from '@radix-ui/react-popover';
+import { useId, useLayoutEffect, useRef, useState, type KeyboardEvent } from 'react';
+import { applyCandidate, suggestFormula, type FormulaCandidate } from '../../domain/formulaSuggest';
+import { cx } from '../../lib/cx';
+
+/** 式に使う記号（domain/formula.ts の演算子すべて）と、調べている日の D */
+const SYMBOLS: readonly { text: string; label: string }[] = [
+  { text: 'D', label: '調べている日' },
+  { text: '=', label: '等しい' },
+  { text: '<>', label: '等しくない' },
+  { text: '<', label: 'より小さい' },
+  { text: '<=', label: '以下' },
+  { text: '>', label: 'より大きい' },
+  { text: '>=', label: '以上' },
+  { text: '+', label: '足す' },
+  { text: '-', label: '引く' },
+  { text: '*', label: 'かける' },
+  { text: '/', label: '割る' },
+  { text: '(', label: 'かっこを開く' },
+  { text: ')', label: 'かっこを閉じる' },
+  { text: ',', label: '引数の区切り' },
+];
+
+/**
+ * 式の入力欄（2026-12-22 の依頼）。
+ * - 関数を途中まで書くと候補を出す。↑↓ で選び、Tab（Enter でも）で決める。Esc で候補だけを閉じる
+ * - 下の記号のボタンは、カーソルの位置に入れる
+ */
+export function FormulaInput({
+  id,
+  value,
+  onChange,
+}: {
+  id: string;
+  value: string;
+  onChange: (value: string) => void;
+}) {
+  const listId = useId();
+  const inputRef = useRef<HTMLInputElement>(null);
+  /** 最後に分かっている選択の範囲。まだ欄にさわっていなければ null（末尾に入れる） */
+  const selection = useRef<{ start: number; end: number } | null>(null);
+  /** 文字を入れたあとに置くカーソルの位置 */
+  const pendingCaret = useRef<number | null>(null);
+  /** 候補を出しているカーソルの位置（出していなければ null）。文字を打ったときだけ出す */
+  const [caret, setCaret] = useState<number | null>(null);
+  const [active, setActive] = useState(0);
+  const [focusedSymbol, setFocusedSymbol] = useState(0);
+
+  const suggestion = caret === null ? null : suggestFormula(value, caret);
+  const items = suggestion?.items ?? [];
+  const open = items.length > 0;
+  const optionId = (index: number) => `${listId}-${String(index)}`;
+
+  // 値が変わって描き直したあとに、カーソルを入れた文字の後ろへ置く
+  useLayoutEffect(() => {
+    const position = pendingCaret.current;
+    if (position === null) return;
+    pendingCaret.current = null;
+    inputRef.current?.setSelectionRange(position, position);
+  }, [value]);
+
+  function replace(text: string, position: number) {
+    setCaret(null);
+    selection.current = { start: position, end: position };
+    inputRef.current?.focus();
+    if (text === value) {
+      inputRef.current?.setSelectionRange(position, position);
+      return;
+    }
+    pendingCaret.current = position;
+    onChange(text);
+  }
+
+  function choose(item: FormulaCandidate) {
+    if (suggestion === null) return;
+    const next = applyCandidate(value, suggestion, item);
+    replace(next.text, next.caret);
+  }
+
+  function insertSymbol(text: string) {
+    const { start, end } = selection.current ?? { start: value.length, end: value.length };
+    replace(value.slice(0, start) + text + value.slice(end), start + text.length);
+  }
+
+  function move(index: number) {
+    setActive(index);
+    document.getElementById(optionId(index))?.scrollIntoView({ block: 'nearest' });
+  }
+
+  function handleKeyDown(event: KeyboardEvent<HTMLInputElement>) {
+    // 変換中のキーと、Ctrl＋Enter（保存）・Shift＋Tab（前の欄へ）などは、そのまま通す
+    if (!open || event.nativeEvent.isComposing) return;
+    if (event.ctrlKey || event.metaKey || event.altKey || event.shiftKey) return;
+    const item = items[active];
+    if (event.key === 'ArrowDown') {
+      event.preventDefault();
+      move((active + 1) % items.length);
+    } else if (event.key === 'ArrowUp') {
+      event.preventDefault();
+      move((active - 1 + items.length) % items.length);
+    } else if (item && event.key === 'Tab') {
+      event.preventDefault();
+      choose(item);
+    } else if (item && event.key === 'Enter' && !value.endsWith(item.insert)) {
+      // もう書き終わっている D などのときは、Enter をふつうの保存として通す
+      event.preventDefault();
+      choose(item);
+    }
+  }
+
+  function handleSymbolKeyDown(event: KeyboardEvent<HTMLDivElement>) {
+    const last = SYMBOLS.length - 1;
+    const targets: Partial<Record<string, number>> = {
+      ArrowRight: focusedSymbol === last ? 0 : focusedSymbol + 1,
+      ArrowLeft: focusedSymbol === 0 ? last : focusedSymbol - 1,
+      Home: 0,
+      End: last,
+    };
+    const next = targets[event.key];
+    if (next === undefined) return;
+    event.preventDefault();
+    setFocusedSymbol(next);
+    event.currentTarget.querySelectorAll('button')[next]?.focus();
+  }
+
+  return (
+    <div className="space-y-1.5">
+      <Popover.Root
+        open={open}
+        onOpenChange={(next) => {
+          if (!next) setCaret(null);
+        }}
+      >
+        <Popover.Anchor asChild>
+          <input
+            ref={inputRef}
+            id={id}
+            role="combobox"
+            aria-autocomplete="list"
+            aria-expanded={open}
+            aria-controls={open ? listId : undefined}
+            aria-activedescendant={open ? optionId(active) : undefined}
+            value={value}
+            placeholder="例：=MOD(DAY(D),10)=5"
+            autoComplete="off"
+            autoCapitalize="none"
+            spellCheck={false}
+            onChange={(event) => {
+              const { value: text, selectionStart, selectionEnd } = event.target;
+              const start = selectionStart ?? text.length;
+              selection.current = { start, end: selectionEnd ?? start };
+              setActive(0);
+              setCaret(start);
+              onChange(text);
+            }}
+            onSelect={(event) => {
+              const { selectionStart, selectionEnd, value: text } = event.currentTarget;
+              const start = selectionStart ?? text.length;
+              const end = selectionEnd ?? start;
+              // 打たずにカーソルを動かしたら、候補は閉じる
+              if (selection.current?.start !== start || selection.current.end !== end) {
+                setCaret(null);
+              }
+              selection.current = { start, end };
+            }}
+            onKeyDown={handleKeyDown}
+            onBlur={() => {
+              setCaret(null);
+            }}
+            className="min-h-9 w-full rounded-md border border-line bg-paper-raised px-3 font-mono text-sm text-ink"
+          />
+        </Popover.Anchor>
+        <Popover.Portal>
+          <Popover.Content
+            id={listId}
+            role="listbox"
+            aria-label="関数の候補"
+            align="start"
+            sideOffset={4}
+            collisionPadding={12}
+            // 候補を出しても閉じても、入力欄から動かさない
+            onOpenAutoFocus={(event) => {
+              event.preventDefault();
+            }}
+            onCloseAutoFocus={(event) => {
+              event.preventDefault();
+            }}
+            style={{ maxHeight: 'min(16rem, var(--radix-popover-content-available-height))' }}
+            className="z-50 w-(--radix-popover-trigger-width) min-w-64 overflow-y-auto rounded-lg bg-paper-raised p-1 shadow-xl ring-1 ring-line focus:outline-none"
+          >
+            {items.map((item, index) => (
+              <div
+                key={item.name}
+                id={optionId(index)}
+                role="option"
+                aria-selected={index === active}
+                // 押しても入力欄からフォーカスを外さない
+                onMouseDown={(event) => {
+                  event.preventDefault();
+                }}
+                onClick={() => {
+                  choose(item);
+                }}
+                className={cx(
+                  'cursor-pointer rounded-md px-2 py-1.5 text-ink',
+                  index === active ? 'bg-ai-soft' : 'hover:bg-paper-sunken',
+                )}
+              >
+                <span className="block font-mono text-sm">{item.syntax}</span>
+                <span className="block text-xs">{item.description}</span>
+              </div>
+            ))}
+          </Popover.Content>
+        </Popover.Portal>
+      </Popover.Root>
+
+      {/* Tab で 1 つずつ止まらないよう、まとめて 1 か所にし、中は ←→ で動く */}
+      <div
+        role="toolbar"
+        aria-label="式の記号"
+        onKeyDown={handleSymbolKeyDown}
+        className="flex flex-wrap gap-1"
+      >
+        {SYMBOLS.map((symbol, index) => (
+          <button
+            key={symbol.text}
+            type="button"
+            tabIndex={index === focusedSymbol ? 0 : -1}
+            aria-label={`${symbol.text} ${symbol.label}`}
+            title={symbol.label}
+            onMouseDown={(event) => {
+              event.preventDefault();
+            }}
+            onFocus={() => {
+              setFocusedSymbol(index);
+            }}
+            onClick={() => {
+              insertSymbol(symbol.text);
+            }}
+            className="inline-flex size-8 items-center justify-center rounded-md bg-paper-raised font-mono text-sm text-ink ring-1 ring-line hover:bg-paper-sunken"
+          >
+            {symbol.text}
+          </button>
+        ))}
+      </div>
+    </div>
+  );
+}

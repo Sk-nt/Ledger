@@ -14,6 +14,7 @@ import { HOLIDAY_SHIFTS, type DateOnly } from '../../domain/types';
 import { DEFAULT_CALENDAR_SETTINGS } from '../../domain/workdays';
 import { cx } from '../../lib/cx';
 import { useCalendarSettings } from '../../state/liveData';
+import { FormulaInput } from './FormulaInput';
 import { ruleOf, type RuleDraft, type RuleKind } from './ruleDraft';
 
 const DAY_PRESETS: { label: string; days: number[] }[] = [
@@ -147,23 +148,19 @@ export function DateRuleFields({
 
       {kind === 'formula' && (
         <div className="space-y-1.5">
-          {/* 式の書き方は、右上の ? にマウスを乗せると出す（2026-12-22 の依頼。欄は式と休みの扱いの 2 つだけ） */}
+          {/* 式の書き方は、右上の ? を押すと出す（2026-12-22 の依頼。欄は式と休みの扱いの 2 つだけ） */}
           <div className="flex items-center justify-between gap-2">
             <label htmlFor={`${ids}-formula`} className="text-xs font-medium text-ink-muted">
               式
             </label>
             <FormulaHelp />
           </div>
-          <input
+          <FormulaInput
             id={`${ids}-formula`}
             value={draft.expression}
-            placeholder="例：=MOD(DAY(D),10)=5"
-            autoComplete="off"
-            spellCheck={false}
-            onChange={(event) => {
-              onChange({ expression: event.target.value });
+            onChange={(expression) => {
+              onChange({ expression });
             }}
-            className="min-h-9 w-full rounded-md border border-line bg-paper-raised px-3 font-mono text-sm text-ink"
           />
         </div>
       )}
@@ -244,6 +241,7 @@ function FormulaHelp() {
               日付を出す式は <code className="font-mono">=D=</code> で始めて、その日と比べます。
             </li>
             <li>営業日は、設定の「営業日・休み」で数えます。</li>
+            <li>関数を途中まで書くと候補が出ます。↑↓ で選び、Tab で決めます。</li>
           </ul>
 
           <p className="mt-4 font-medium">例</p>

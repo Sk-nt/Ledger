@@ -178,7 +178,7 @@ test('日付のルール：5 のつく日を選べ、式の誤りはその場で
 
   // 式：誤りはその場で伝え、直すと次の回が出る
   await dialog(page).getByLabel('繰り返し', { exact: true }).selectOption('rule:formula');
-  const formula = dialog(page).getByRole('textbox', { name: '式', exact: true });
+  const formula = dialog(page).getByRole('combobox', { name: '式', exact: true });
   await formula.fill('=DAY(D)=');
   await expect(dialog(page).getByText('式が途中で終わっています')).toBeVisible();
   await formula.fill('=MOD(DAY(D),10)=5');
@@ -210,6 +210,65 @@ test('日付のルール：5 のつく日を選べ、式の誤りはその場で
       .getByRole('gridcell', { name: new RegExp(`^${String(next.getMonth() + 1)}月15日`) })
       .getByRole('button', { name: /集金\s*、/ }),
   ).toBeVisible();
+});
+
+test('式は、関数の候補と記号のボタンで組み立てられる', async ({ page }) => {
+  await openCalendar(page);
+  await page.getByRole('main').getByRole('button', { name: '予定を作成' }).click();
+  await dialog(page).getByLabel('繰り返し', { exact: true }).selectOption('rule:formula');
+  const formula = dialog(page).getByRole('combobox', { name: '式', exact: true });
+  const symbols = dialog(page).getByRole('toolbar', { name: '式の記号' });
+  const candidates = page.getByRole('listbox', { name: '関数の候補' });
+
+  // まだ欄にさわっていなくても、記号のボタンで末尾に入る
+  await symbols.getByRole('button', { name: '= 等しい' }).click();
+  await symbols.getByRole('button', { name: 'D 調べている日' }).click();
+  await expect(formula).toHaveValue('=D');
+  await expect(formula).toBeFocused();
+  await expect(candidates).toBeHidden();
+
+  // 途中まで書くと候補が出て、↓↑ で選び、Tab で決めると「(」まで入る
+  await formula.fill('');
+  await formula.pressSequentially('=da');
+  await expect(candidates.getByRole('option')).toHaveCount(3);
+  await expectAccessible(page, '関数の候補');
+  await page.keyboard.press('ArrowDown');
+  await page.keyboard.press('ArrowDown');
+  await expect(candidates.getByRole('option', { selected: true })).toContainText('DAYS(');
+  await page.keyboard.press('ArrowUp');
+  await expect(candidates.getByRole('option', { selected: true })).toContainText('DAY(日付)');
+  await page.keyboard.press('Tab');
+  await expect(formula).toHaveValue('=DAY(');
+  await expect(formula).toBeFocused();
+  await expect(candidates).toBeHidden();
+
+  // 続けて打てて、ボタンの記号もカーソルの位置に入る
+  await symbols.getByRole('button', { name: 'D 調べている日' }).click();
+  await symbols.getByRole('button', { name: ') かっこを閉じる' }).click();
+  await symbols.getByRole('button', { name: '>= 以上' }).click();
+  await page.keyboard.type('5');
+  await expect(formula).toHaveValue('=DAY(D)>=5');
+  await expect(dialog(page).getByText(/^次の回：/)).toBeVisible();
+  await page.keyboard.press('Home');
+  await symbols.getByRole('button', { name: '( かっこを開く' }).click();
+  await expect(formula).toHaveValue('(=DAY(D)>=5');
+
+  // Esc は候補だけを閉じ、小窓は残る。閉じたあとの Tab は次へ進む
+  await formula.fill('');
+  await formula.pressSequentially('=W');
+  await expect(candidates).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(candidates).toBeHidden();
+  await expect(dialog(page)).toBeVisible();
+  await expect(formula).toHaveValue('=W');
+  await page.keyboard.press('Tab');
+  await expect(formula).not.toBeFocused();
+
+  // 候補は押しても選べる
+  await formula.fill('');
+  await formula.pressSequentially('=D=wor');
+  await candidates.getByRole('option', { name: /^WORKDAY/ }).click();
+  await expect(formula).toHaveValue('=D=WORKDAY(');
 });
 
 test('会社の休みを設定すると、カレンダーに名前が出る', async ({ page }) => {

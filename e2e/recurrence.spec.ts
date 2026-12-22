@@ -82,7 +82,7 @@ test('タスクでも日付のルール（関数の式）で繰り返せ、完�
   await panel(page).getByLabel('期日', { exact: true }).fill(dateOnly(new Date()));
   await panel(page).getByLabel('繰り返し', { exact: true }).selectOption('rule:formula');
   // 予定と同じ式（スプレッドシートの関数）。5 のつく日
-  await panel(page).getByRole('textbox', { name: '式', exact: true }).fill('=MOD(DAY(D),10)=5');
+  await panel(page).getByRole('combobox', { name: '式', exact: true }).fill('=MOD(DAY(D),10)=5');
   await expect(panel(page).getByText(/^完了にすると、次回分（.+）を作ります$/)).toBeVisible();
   await closeTask(page);
   await expect(list(page).getByText('繰り返し：式「=MOD(DAY(D),10)=5」')).toBeVisible();
