@@ -28,7 +28,6 @@ import {
 import type { StatusDef, Tag, Task } from '../../../domain/types';
 import { sortByOrder } from '../../../domain/order';
 import { cx } from '../../../lib/cx';
-import { useNow } from '../../../state/clock';
 import { useRepositories } from '../../../state/repositoriesContext';
 import { useTaskPanel } from '../../../state/taskPanel';
 import { saveTaskPatch } from '../../tasks/taskActions';
@@ -93,14 +92,12 @@ function BoardColumnView({
   column,
   tags,
   statuses,
-  now,
   subtasksOf,
   onOpen,
 }: {
   column: Column;
   tags: readonly Tag[];
   statuses: readonly StatusDef[];
-  now: Date;
   subtasksOf: ReadonlyMap<string, readonly Task[]>;
   onOpen: (id: string, mode?: 'view' | 'edit') => void;
 }) {
@@ -159,7 +156,6 @@ function BoardColumnView({
               task={task}
               statuses={statuses}
               tags={tags}
-              now={now}
               subtasks={subtasksOf.get(task.id) ?? NO_SUBTASKS}
               onOpen={onOpen}
             />
@@ -196,7 +192,6 @@ export function TaskBoardView({
   hideDone = false,
 }: TaskBoardViewProps) {
   const repositories = useRepositories();
-  const now = useNow();
   const { openTask } = useTaskPanel();
   const [activeId, setActiveId] = useState<string | null>(null);
   // 保存が終わるまで、動かした結果を先に画面へ反映する（元の位置に一瞬戻らないように）。
@@ -320,7 +315,6 @@ export function TaskBoardView({
             column={column}
             tags={tags}
             statuses={statuses}
-            now={now}
             subtasksOf={subtasksOf}
             onOpen={openTask}
           />
@@ -328,7 +322,7 @@ export function TaskBoardView({
       </div>
       <DragOverlay>
         {activeTask ? (
-          <CardOverlay task={activeTask} statuses={statuses} tags={tags} now={now} />
+          <CardOverlay task={activeTask} statuses={statuses} tags={tags} />
         ) : null}
       </DragOverlay>
     </DndContext>

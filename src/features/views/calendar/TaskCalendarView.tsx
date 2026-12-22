@@ -38,8 +38,8 @@ import { taskColor } from '../../../domain/taskColor';
 import type { DateOnly, StatusDef, Task } from '../../../domain/types';
 import { barProps } from '../../../lib/colors';
 import { cx } from '../../../lib/cx';
-import { parseDateOnly, toDateOnly } from '../../../lib/date';
-import { useNow } from '../../../state/clock';
+import { parseDateOnly } from '../../../lib/date';
+import { useToday } from '../../../state/clock';
 import { openQuickAdd } from '../../../state/quickAddStore';
 import { useRepositories } from '../../../state/repositoriesContext';
 import { useTaskPanel } from '../../../state/taskPanel';
@@ -235,8 +235,8 @@ export function TaskCalendarView({
 }: TaskCalendarViewProps) {
   const repositories = useRepositories();
   const { openTask } = useTaskPanel();
-  const now = useNow();
-  const today = toDateOnly(now);
+  // 要るのは日付だけ（時刻が進むたびには描き直さない。2026-12-21）
+  const today = useToday();
   // はじめは月（なければ先頭の範囲）
   const [mode, setMode] = useState<CalendarMode>(
     modes.includes('month') ? 'month' : (modes[0] ?? 'month'),

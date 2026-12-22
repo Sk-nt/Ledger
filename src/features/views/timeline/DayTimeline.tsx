@@ -8,6 +8,7 @@ import type { DateOnly, StatusDef, Task } from '../../../domain/types';
 import { barProps } from '../../../lib/colors';
 import { cx } from '../../../lib/cx';
 import { parseDateOnly, toDateOnly } from '../../../lib/date';
+import { useNow } from '../../../state/clock';
 import { TaskContextMenu } from '../../tasks/TaskContextMenu';
 import { openTaskOnClick } from '../../tasks/taskClick';
 
@@ -93,16 +94,16 @@ export function DayTimeline({
   statuses,
   date,
   label,
-  now,
   onOpen,
 }: {
   tasks: readonly Task[];
   statuses: readonly StatusDef[];
   date: DateOnly;
   label: string;
-  now: Date;
   onOpen: (id: string, mode?: 'view' | 'edit') => void;
 }) {
+  // 1 日の表示は小さいので、時計に合わせてそのまま描き直す
+  const now = useNow();
   const onDay = tasks.filter((task) => {
     const span = taskSpan(task);
     return span !== null && span.start <= date && date <= span.end;

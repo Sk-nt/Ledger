@@ -1,28 +1,5 @@
-import { CaretRightIcon as ChevronRight } from '../../../components/icons';
-import type { SubtaskProgress, TaskTreeRow } from '../../../domain/taskTree';
+import type { SubtaskProgress } from '../../../domain/taskTree';
 import { cx } from '../../../lib/cx';
-import { toggleCollapsed } from '../../../state/collapsedTasks';
-
-/** 子のあるタスクの ▶／▼。子がなければ同じ幅の空白 */
-export function TreeToggle({ row, title }: { row: TaskTreeRow; title: string }) {
-  if (!row.hasChildren) return <span aria-hidden="true" className="inline-block w-6 shrink-0" />;
-  return (
-    <button
-      type="button"
-      aria-expanded={!row.collapsed}
-      aria-label={`「${title}」のサブタスク`}
-      onClick={() => {
-        toggleCollapsed(row.task.id);
-      }}
-      className="inline-flex size-6 shrink-0 items-center justify-center rounded text-ink-muted hover:bg-paper-sunken hover:text-ink"
-    >
-      <ChevronRight
-        aria-hidden="true"
-        className={cx('size-4 transition-transform', !row.collapsed && 'rotate-90')}
-      />
-    </button>
-  );
-}
 
 /** 「2/5」のようなサブタスクの進み具合 */
 export function ProgressBadge({ progress }: { progress: SubtaskProgress | null }) {

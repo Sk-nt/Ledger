@@ -38,6 +38,11 @@ export interface TaskRepository {
   update(id: ID, patch: TaskPatch): Promise<Task>;
   /** ゴミ箱に入れる。サブタスクも一緒に入れ、入れたタスクの ID を返す（元に戻すときに使う） */
   softDelete(id: ID): Promise<ID[]>;
+  /**
+   * いくつかのタスクを 1 回でゴミ箱に入れる（2026-12-21。完了したタスクをまとめて消すとき）。
+   * サブタスクも一緒に入れ、入れたタスクの ID を返す。もうゴミ箱にあるものは飛ばす
+   */
+  softDeleteMany(ids: readonly ID[]): Promise<ID[]>;
   /** ゴミ箱から戻す。親がゴミ箱にあれば親もたどって戻し、戻した ID を返す */
   restore(ids: readonly ID[]): Promise<ID[]>;
   /** 指定日時より前にゴミ箱に入れたタスクを完全に削除し、件数を返す */
@@ -151,6 +156,12 @@ export interface NoteRepository {
   remove(id: ID): Promise<RemovedNotes>;
   /** 消したノートを、そのままの中身（ID・日時も）で戻す（「元に戻す」） */
   restore(removed: RemovedNotes): Promise<void>;
+  /** まとめて作る。1 つのトランザクションで、1 件でも失敗したら何も作らない */
+  createMany(inputs: readonly NoteInput[]): Promise<Note[]>;
+  /** まとめて変える（移すときなど）。1 件でも失敗したら何も変えない */
+  updateMany(changes: readonly NoteChange[]): Promise<Note[]>;
+  /** まとめてゴミ箱に入れる。1 件でも失敗したら何も入れない。restore で全部戻せる */
+  removeMany(ids: readonly ID[]): Promise<RemovedNotes>;
   subscribe(listener: Listener<Note[]>, onError?: ErrorListener): Unsubscribe;
   /** ゴミ箱のノート（ページも。入れた日時が新しい順） */
   listDeleted(): Promise<Note[]>;
@@ -161,6 +172,12 @@ export interface NoteRepository {
   purge(ids: readonly ID[]): Promise<number>;
   /** この日時より前にゴミ箱に入れたノートを完全に削除する（起動のたび） */
   purgeDeleted(deletedBefore: Date): Promise<number>;
+}
+
+/** updateMany に渡す、1 件ぶんの変更 */
+export interface NoteChange {
+  id: ID;
+  patch: NotePatch;
 }
 
 /** 消したノート（ページを含む）と、その写真・PDF */

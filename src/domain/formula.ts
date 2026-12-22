@@ -196,12 +196,6 @@ const LAZY_FUNCTIONS: Record<string, { min: number; max: number }> = {
   IF: { min: 2, max: 3 },
 };
 
-/** 式で使える関数の名前（説明の一覧と、テストで使う） */
-export const FORMULA_FUNCTION_NAMES: readonly string[] = [
-  ...Object.keys(FUNCTIONS),
-  ...Object.keys(LAZY_FUNCTIONS),
-];
-
 /* ---------- 読み取り ---------- */
 
 type Token =

@@ -1,5 +1,5 @@
 import type { FieldKind, RelativeDate } from '../../../domain/query';
-import type { FilterOperator, GroupField, TaskField } from '../../../domain/types';
+import type { FilterOperator, TaskField } from '../../../domain/types';
 
 /** フィルター・並び替えに使える項目 */
 export const QUERY_FIELDS: readonly TaskField[] = [
@@ -15,13 +15,6 @@ export const QUERY_FIELDS: readonly TaskField[] = [
 ];
 
 /** グループ化に使える項目 */
-export const GROUP_OPTIONS: readonly { value: GroupField; label: string }[] = [
-  { value: 'status', label: 'ステータス' },
-  { value: 'tag', label: 'タグ' },
-  { value: 'project', label: 'プロジェクト' },
-  { value: 'dueDate', label: '期日' },
-];
-
 export const OPERATOR_LABELS: Record<FieldKind, Partial<Record<FilterOperator, string>>> = {
   text: {
     contains: 'を含む',

@@ -405,9 +405,49 @@ test('ノートを複数選んで、まとめてフォルダへ移したり消�
   await expect(page.getByRole('alertdialog')).toHaveCount(0);
   await expect(copy).toHaveCount(0);
   await expect(list.getByRole('link')).toHaveCount(1);
-  await page.getByRole('button', { name: '元に戻す' }).click();
+  // 移す・消すたびに「元に戻す」のトーストが出るので、いま消した分のトーストで押す
+  await page
+    .getByRole('listitem')
+    .filter({ hasText: 'ノート「三つ目（コピー）」をゴミ箱に移しました' })
+    .getByRole('button', { name: '元に戻す' })
+    .click();
   await expect(copy).toBeVisible();
   await expect(list.getByRole('link')).toHaveCount(2);
+});
+
+test('選んだノートを確かめてから消しても、「元に戻す」で戻せる', async ({ page }) => {
+  const openAllNotes = async () => {
+    await (await menu(page, 'notes')).getByRole('link', { name: /^すべてのノート/ }).click();
+  };
+  const main = page.getByRole('main');
+  for (const title of ['一つ目', '二つ目']) {
+    await openAllNotes();
+    await main.getByRole('button', { name: '新しいノート' }).click();
+    await expect(page.getByRole('textbox', { name: 'ノートのタイトル' })).toBeFocused();
+    await page.keyboard.type(title);
+    await page.keyboard.press('Enter');
+  }
+  await openAllNotes();
+  await expect(page.getByRole('heading', { level: 1, name: 'すべてのノート' })).toBeVisible();
+  const list = main.getByRole('list', { name: 'すべてのノートのノート' });
+  const bar = main.getByRole('region', { name: '選んだノートの操作' });
+  await expect(list.getByRole('link')).toHaveCount(2);
+  await page.keyboard.press('ControlOrMeta+a');
+  await expect(bar).toContainText('2 件選択中');
+
+  await bar.getByRole('button', { name: '削除' }).click();
+  const confirm = page.getByRole('alertdialog', { name: '選んだ 2 件のノートを削除' });
+  await confirm.getByRole('button', { name: '削除する' }).click();
+  const toast = page
+    .getByRole('listitem')
+    .filter({ hasText: '2 件のノートをゴミ箱に移しました' });
+  await expect(toast).toBeVisible();
+  await expect(list.getByRole('link')).toHaveCount(0);
+
+  // キーで消したときと同じく、すぐに戻せる（選んだままに戻る）
+  await toast.getByRole('button', { name: '元に戻す' }).click();
+  await expect(list.getByRole('link')).toHaveCount(2);
+  await expect(bar).toContainText('2 件選択中');
 });
 
 // 1×1 の PNG と、1 ページだけの小さな PDF

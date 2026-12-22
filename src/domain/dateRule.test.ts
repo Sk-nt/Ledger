@@ -4,13 +4,14 @@ import {
   normalizeFormula,
   dateRuleDates,
   describeDateRule,
+  matchesDateRule,
   nextDateRuleDate,
   upcomingDates,
   validateDateRule,
 } from './dateRule';
 import { FORMULA_GUIDE } from './formulaGuide';
 import type { CalendarSettings, DateRule } from './types';
-import { DEFAULT_CALENDAR_SETTINGS, isWorkday } from './workdays';
+import { DEFAULT_CALENDAR_SETTINGS, holidayName, isWorkday } from './workdays';
 
 const settings: CalendarSettings = DEFAULT_CALENDAR_SETTINGS;
 
@@ -206,5 +207,64 @@ describe('nextDateRuleDate（タスクの次回の期日。2026-12-21）', () =>
     expect(nextDateRuleDate(rule, '2026-12-05', '2026-12-20', DEFAULT_CALENDAR_SETTINGS)).toBe(
       '2026-12-25',
     );
+  });
+});
+
+describe('覚え書き（2026-12-21）', () => {
+  const workdayRule: DateRule = { kind: 'workdays' };
+  const holidayRule: DateRule = { kind: 'formula', expression: '=ISHOLIDAY(D)', shift: 'none' };
+  const nextDayRule: DateRule = { kind: 'formula', expression: '=WORKDAY(D,1)-D=1', shift: 'none' };
+
+  it('同じ設定で 2 回調べても同じ結果（ルールを作り直しても同じ）', () => {
+    const first = dates(workdayRule, '2026-12-01', '2026-12-31');
+    expect(first).toContain('2026-12-28');
+    expect(first).not.toContain('2026-12-19');
+    expect(dates(workdayRule, '2026-12-01', '2026-12-31')).toEqual(first);
+    expect(dates({ kind: 'workdays' }, '2026-12-01', '2026-12-31')).toEqual(first);
+    expect(matchesDateRule(nextDayRule, '2026-12-28', settings)).toBe(true);
+    expect(matchesDateRule(nextDayRule, '2026-12-28', settings)).toBe(true);
+    expect(isWorkday('2026-12-19', settings)).toBe(false);
+    expect(isWorkday('2026-12-19', settings)).toBe(false);
+  });
+
+  it('設定が変われば、前の結果を使わずに調べ直す', () => {
+    expect(dates(holidayRule, '2026-12-01', '2026-12-31')).toEqual([]);
+    expect(matchesDateRule(nextDayRule, '2026-12-28', settings)).toBe(true);
+    const custom: CalendarSettings = {
+      ...settings,
+      holidays: [{ date: '2026-12-29', name: '年末休み' }],
+    };
+    expect(dates(holidayRule, '2026-12-01', '2026-12-31', custom)).toEqual(['2026-12-29']);
+    expect(dates(workdayRule, '2026-12-01', '2026-12-31', custom)).not.toContain('2026-12-29');
+    expect(matchesDateRule(nextDayRule, '2026-12-28', custom)).toBe(false);
+    expect(isWorkday('2026-12-29', custom)).toBe(false);
+    expect(holidayName('2026-12-29', custom)).toBe('年末休み');
+    // 元の設定の結果は変わらない
+    expect(dates(workdayRule, '2026-12-01', '2026-12-31')).toContain('2026-12-29');
+    expect(isWorkday('2026-12-29', settings)).toBe(true);
+    expect(holidayName('2026-12-29', settings)).toBeNull();
+  });
+
+  it('会社の休みが同じ日に 2 つあれば先の名前。名前が空なら「休み」', () => {
+    const custom: CalendarSettings = {
+      ...settings,
+      holidays: [
+        { date: '2026-12-29', name: '' },
+        { date: '2026-12-29', name: '年末休み' },
+      ],
+      workdays: ['2026-12-19'],
+      offWeekdays: [0],
+    };
+    expect(holidayName('2026-12-29', custom)).toBe('休み');
+    expect(isWorkday('2026-12-19', custom)).toBe(true);
+    expect(isWorkday('2026-12-26', custom)).toBe(true); // 土曜も休みにしない設定
+    expect(isWorkday('2026-12-27', custom)).toBe(false); // 日曜
+  });
+
+  it('壊れた式は覚えずに、毎回間違いを返す', () => {
+    const broken: DateRule = { kind: 'formula', expression: '=MOD(DAY(D),0)=1', shift: 'none' };
+    expect(() => matchesDateRule(broken, '2026-12-01', settings)).toThrow();
+    expect(() => matchesDateRule(broken, '2026-12-01', settings)).toThrow();
+    expect(dates(broken, '2026-12-01', '2026-12-31')).toEqual([]);
   });
 });

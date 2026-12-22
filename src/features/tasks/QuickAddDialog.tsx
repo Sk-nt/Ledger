@@ -165,8 +165,9 @@ function QuickAddForm() {
     const trimmed = title.trim();
     if (trimmed === '' || draft === null) return;
     setSaving(true);
+    let task: Task;
     try {
-      const task = await repositories.tasks.create({
+      task = await repositories.tasks.create({
         title: trimmed,
         statusId: draft.statusId,
         dueDate: draft.dueDate,
@@ -182,6 +183,16 @@ function QuickAddForm() {
         // 選んでいなければ、開いたときに決めた色（追加の時点で色を見せる。2026-12-21）
         color: draft.color ?? autoColor,
       });
+    } catch (caught: unknown) {
+      setError(
+        isDomainError(caught) ? caught.message : '追加できませんでした。もう一度お試しください',
+      );
+      setSaving(false);
+      return;
+    }
+    // タスクはもうできた。ここから先で失敗しても小窓は閉じ、足りない所だけ知らせる
+    // （押し直してタスクが 2 つできないように。2026-12-21）
+    try {
       for (const note of linkedNotes) {
         await repositories.notes.update(note.id, { taskIds: [...note.taskIds, task.id] });
       }
@@ -192,14 +203,14 @@ function QuickAddForm() {
           projectId: task.projectId,
         });
       }
-      setQuickAddOpen(false);
       showToast({ message: `「${trimmed}」を追加しました` });
     } catch (caught: unknown) {
-      setError(
-        isDomainError(caught) ? caught.message : '追加できませんでした。もう一度お試しください',
+      reportActionError(
+        caught,
+        `「${trimmed}」は追加しましたが、サブタスクかノートの紐づけの一部ができませんでした`,
       );
-      setSaving(false);
     }
+    setQuickAddOpen(false);
   }
 
   function handleSubmit(event: SubmitEvent<HTMLFormElement>) {

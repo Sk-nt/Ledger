@@ -2,39 +2,25 @@ import { useState } from 'react';
 import { TrashIcon as Trash } from '../../components/icons';
 import { Button } from '../../components/ui/Button';
 import { ConfirmDialog } from '../../components/ui/ConfirmDialog';
-import { SMART_VIEW_SELECTORS } from '../../domain/smartViews';
 import { TRASH_RETENTION_DAYS } from '../../domain/trash';
-import { useNow } from '../../state/clock';
-import { useProjects, useStatuses, useTags, useTasks } from '../../state/liveData';
+import type { Task } from '../../domain/types';
 import { useRepositories } from '../../state/repositoriesContext';
 import { deleteDoneTasksWithUndo } from './taskActions';
 
 /**
  * 完了したタスクをすべて削除するボタン（2026-12-21 の依頼）。確かめてからゴミ箱に入れる。
- * 「完了したタスク」の一覧・「完了」の画面と同じタスクが対象（完了したものがないときは押せない）。
+ * 対象は「完了したタスク」の一覧・「完了」の画面と同じタスク（useDoneTasks。完了したものがないときは押せない）。
  * compact は「すべてのタスク」の下の一覧の見出しに置く、アイコンだけの形
  */
-export function DeleteDoneTasksButton({ compact = false }: { compact?: boolean }) {
+export function DeleteDoneTasksButton({
+  tasks: done,
+  compact = false,
+}: {
+  tasks: readonly Task[];
+  compact?: boolean;
+}) {
   const repositories = useRepositories();
-  const tasks = useTasks();
-  const statuses = useStatuses();
-  const tags = useTags();
-  const projects = useProjects();
-  const now = useNow();
   const [open, setOpen] = useState(false);
-
-  const done =
-    tasks.status === 'ready' &&
-    statuses.status === 'ready' &&
-    tags.status === 'ready' &&
-    projects.status === 'ready'
-      ? SMART_VIEW_SELECTORS.done(tasks.data, {
-          statuses: statuses.data,
-          tags: tags.data,
-          projects: projects.data,
-          now,
-        }).tasks
-      : [];
   // 「完了したタスク」の一覧の開け閉めのボタンと名前が重ならないように、「完了したもの」と言う
   const label = '完了したものをすべて削除';
 

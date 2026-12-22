@@ -16,6 +16,7 @@ import { reportActionError, saveTaskPatch, setTaskDone } from '../../tasks/taskA
 import { RecurrenceBadge } from '../../tasks/RecurrenceBadge';
 import { TaskContextMenu } from '../../tasks/TaskContextMenu';
 import { useRepositories } from '../../../state/repositoriesContext';
+import { useNow } from '../../../state/clock';
 import { toggleCollapsed, useCollapsedIds } from '../../../state/collapsedTasks';
 import { ProgressBadge } from '../tree/TreeControls';
 import { preventDoubleClickSelection } from '../../../lib/preventDoubleClickSelection';
@@ -25,7 +26,6 @@ interface CardContentProps {
   task: Task;
   statuses: readonly StatusDef[];
   tags: readonly Tag[];
-  now: Date;
 }
 
 function displayTitle(task: Task): string {
@@ -36,9 +36,37 @@ function displayTitle(task: Task): string {
  * カードの中身（ドラッグ中に指先に表示するカードでも使う）。
  * ドラッグ中はカードが動くたびに描き直されるので、受け取るものが変わらなければ中身は描き直さない
  */
-const CardBody = memo(function CardBody({ task, statuses, tags, now }: CardContentProps) {
-  const done = isTaskDone(task, statuses);
+/**
+ * 期日の文字。期限切れかどうかは時刻で変わるので、時計に合わせて描き直すのはここだけにする
+ * （2026-12-21。前はカード全体を 30 秒ごとに描き直していた）
+ */
+function DueLabel({
+  task,
+  dueDate,
+  statuses,
+}: {
+  task: Task;
+  dueDate: NonNullable<Task['dueDate']>;
+  statuses: readonly StatusDef[];
+}) {
+  const now = useNow();
   const overdue = isOverdue(task, statuses, now);
+  return (
+    <span
+      className={cx(
+        'inline-flex items-center gap-1 text-xs',
+        overdue ? 'font-medium text-red-700' : 'text-ink-muted',
+      )}
+    >
+      <CalendarDays aria-hidden="true" className="size-4" />
+      {formatDue(dueDate, task.dueTime, now)}
+      {overdue && <span className="sr-only">（期限切れ）</span>}
+    </span>
+  );
+}
+
+const CardBody = memo(function CardBody({ task, statuses, tags }: CardContentProps) {
+  const done = isTaskDone(task, statuses);
   const assigned = task.tagIds
     .map((id) => tags.find((tag) => tag.id === id))
     .filter((tag): tag is Tag => tag !== undefined);
@@ -71,16 +99,7 @@ const CardBody = memo(function CardBody({ task, statuses, tags, now }: CardConte
         <div className="flex flex-wrap items-center gap-1.5">
           {/* 未分類（仕分け）の印は出さない。仕分けの機能はなくした（2026-12-17） */}
           {task.dueDate !== null && (
-            <span
-              className={cx(
-                'inline-flex items-center gap-1 text-xs',
-                overdue ? 'font-medium text-red-700' : 'text-ink-muted',
-              )}
-            >
-              <CalendarDays aria-hidden="true" className="size-4" />
-              {formatDue(task.dueDate, task.dueTime, now)}
-              {overdue && <span className="sr-only">（期限切れ）</span>}
-            </span>
+            <DueLabel task={task} dueDate={task.dueDate} statuses={statuses} />
           )}
           <RecurrenceBadge recurrence={task.recurrence} dateRule={task.dateRule ?? null} />
           {assigned.map((tag) => (
@@ -243,7 +262,6 @@ export const BoardCard = memo(function BoardCard({
   task,
   statuses,
   tags,
-  now,
   subtasks,
   onOpen,
 }: CardContentProps & {
@@ -291,7 +309,7 @@ export const BoardCard = memo(function BoardCard({
               onMouseDownCapture={preventDoubleClickSelection}
               className="flex min-w-0 flex-1 cursor-grab py-2.5 pr-2.5 text-left active:cursor-grabbing"
             >
-              <CardBody task={task} statuses={statuses} tags={tags} now={now} />
+              <CardBody task={task} statuses={statuses} tags={tags} />
             </div>
           </div>
           {subtasks.length > 0 && (
@@ -310,7 +328,6 @@ export function StaticTaskCard({
   task,
   statuses,
   tags,
-  now,
   onOpen,
 }: CardContentProps & { onOpen: (id: string, mode?: 'view' | 'edit') => void }) {
   return (
@@ -335,7 +352,7 @@ export function StaticTaskCard({
           onMouseDownCapture={preventDoubleClickSelection}
           className="flex min-w-0 flex-1 py-2.5 pr-2.5 text-left"
         >
-          <CardBody task={task} statuses={statuses} tags={tags} now={now} />
+          <CardBody task={task} statuses={statuses} tags={tags} />
         </button>
       </li>
     </TaskContextMenu>

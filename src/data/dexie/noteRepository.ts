@@ -4,7 +4,13 @@ import { nextOrder, sortByOrder } from '../../domain/order';
 import type { Note, NoteFolder } from '../../domain/types';
 import { requireName } from '../../domain/validation';
 import { mergeDefined } from '../../lib/object';
-import type { NoteFolderRepository, NoteRepository } from '../repositories';
+import type {
+  NoteFolderRepository,
+  NoteInput,
+  NotePatch,
+  NoteRepository,
+  RemovedNotes,
+} from '../repositories';
 import type { KinariDB } from './db';
 import { subscribeQuery, timestamp, type RepositoryDeps } from './shared';
 
@@ -42,6 +48,70 @@ export function createNoteRepository(db: KinariDB, deps: RepositoryDeps): NoteRe
     return list.length;
   }
 
+  /** 1 件作る（トランザクションの中で呼ぶ） */
+  async function createOne(input: NoteInput): Promise<Note> {
+    if (input.parentId != null) {
+      // ページの下にはページを作らない（親はふつうのノートだけ）
+      const parent = await db.notes.get(input.parentId);
+      if (!parent) throw new DomainError('not-found', '親のノートが見つかりません');
+      if (parent.parentId != null) {
+        throw new DomainError('validation', 'ページの中にはページを作れません');
+      }
+    }
+    const now = timestamp(deps);
+    const note: Note = {
+      id: deps.createId(),
+      title: input.title?.trim() ?? '',
+      body: input.body ?? '',
+      folderId: input.folderId ?? null,
+      taskIds: uniqueIds(input.taskIds ?? []),
+      createdAt: now,
+      updatedAt: now,
+      parentId: input.parentId ?? null,
+    };
+    await db.notes.add(note);
+    return note;
+  }
+
+  /** 1 件変える（トランザクションの中で呼ぶ） */
+  async function updateOne(id: string, patch: NotePatch): Promise<Note> {
+    const current = await db.notes.get(id);
+    if (!current) throw new DomainError('not-found', 'ノートが見つかりません');
+    if (patch.parentId != null && patch.parentId !== current.parentId) {
+      // 移す先は、ゴミ箱にないふつうのノート。ページを持つノートは、ページにできない
+      const parent = await db.notes.get(patch.parentId);
+      if (!parent || parent.deletedAt != null) {
+        throw new DomainError('not-found', '親のノートが見つかりません');
+      }
+      if (parent.parentId != null || parent.id === id) {
+        throw new DomainError('validation', 'ページの中にはページを作れません');
+      }
+      const hasPages = await db.notes.filter((other) => other.parentId === id).count();
+      if (hasPages > 0) {
+        throw new DomainError('validation', 'ページを持つノートは、ページにできません');
+      }
+    }
+    const next = mergeDefined<Note>(current, patch);
+    if (patch.taskIds !== undefined) next.taskIds = uniqueIds(patch.taskIds);
+    next.updatedAt = timestamp(deps);
+    await db.notes.put(next);
+    return next;
+  }
+
+  /** 1 件ゴミ箱に入れ、入れる前の中身を返す（トランザクションの中で呼ぶ） */
+  async function removeOne(id: string, deletedAt: string): Promise<RemovedNotes> {
+    const note = await db.notes.get(id);
+    if (!note || note.deletedAt != null) return { notes: [], files: [], localFiles: [] };
+    // ふつうのノートなら、その中のページもまとめてゴミ箱に入れる（同じ日時の印で、一緒に戻せる）
+    const pages = await db.notes
+      .filter((other) => other.parentId === id && other.deletedAt == null)
+      .toArray();
+    const notes = [note, ...pages];
+    await db.notes.bulkPut(notes.map((n) => ({ ...n, deletedAt })));
+    // 写真・PDF はノートと一緒に残るので、戻すときに入れ直すものはない
+    return { notes, files: [], localFiles: [] };
+  }
+
   return {
     list,
     listDeleted,
@@ -51,68 +121,40 @@ export function createNoteRepository(db: KinariDB, deps: RepositoryDeps): NoteRe
       return note?.deletedAt == null ? note : undefined;
     },
 
-    async create(input) {
-      if (input.parentId != null) {
-        // ページの下にはページを作らない（親はふつうのノートだけ）
-        const parent = await db.notes.get(input.parentId);
-        if (!parent) throw new DomainError('not-found', '親のノートが見つかりません');
-        if (parent.parentId != null) {
-          throw new DomainError('validation', 'ページの中にはページを作れません');
-        }
-      }
-      const now = timestamp(deps);
-      const note: Note = {
-        id: deps.createId(),
-        title: input.title?.trim() ?? '',
-        body: input.body ?? '',
-        folderId: input.folderId ?? null,
-        taskIds: uniqueIds(input.taskIds ?? []),
-        createdAt: now,
-        updatedAt: now,
-        parentId: input.parentId ?? null,
-      };
-      await db.notes.add(note);
-      return note;
+    create(input) {
+      return db.transaction('rw', db.notes, () => createOne(input));
     },
 
     update(id, patch) {
-      return db.transaction('rw', db.notes, async () => {
-        const current = await db.notes.get(id);
-        if (!current) throw new DomainError('not-found', 'ノートが見つかりません');
-        if (patch.parentId != null && patch.parentId !== current.parentId) {
-          // 移す先は、ゴミ箱にないふつうのノート。ページを持つノートは、ページにできない
-          const parent = await db.notes.get(patch.parentId);
-          if (!parent || parent.deletedAt != null) {
-            throw new DomainError('not-found', '親のノートが見つかりません');
-          }
-          if (parent.parentId != null || parent.id === id) {
-            throw new DomainError('validation', 'ページの中にはページを作れません');
-          }
-          const hasPages = await db.notes.filter((other) => other.parentId === id).count();
-          if (hasPages > 0) {
-            throw new DomainError('validation', 'ページを持つノートは、ページにできません');
-          }
-        }
-        const next = mergeDefined<Note>(current, patch);
-        if (patch.taskIds !== undefined) next.taskIds = uniqueIds(patch.taskIds);
-        next.updatedAt = timestamp(deps);
-        await db.notes.put(next);
-        return next;
-      });
+      return db.transaction('rw', db.notes, () => updateOne(id, patch));
     },
 
     remove(id) {
+      return db.transaction('rw', db.notes, () => removeOne(id, timestamp(deps)));
+    },
+
+    createMany(inputs) {
       return db.transaction('rw', db.notes, async () => {
-        const note = await db.notes.get(id);
-        if (!note || note.deletedAt != null) return { notes: [], files: [], localFiles: [] };
-        // ふつうのノートなら、その中のページもまとめてゴミ箱に入れる（同じ日時の印で、一緒に戻せる）
-        const pages = await db.notes
-          .filter((other) => other.parentId === id && other.deletedAt == null)
-          .toArray();
-        const notes = [note, ...pages];
+        const created: Note[] = [];
+        for (const input of inputs) created.push(await createOne(input));
+        return created;
+      });
+    },
+
+    updateMany(changes) {
+      return db.transaction('rw', db.notes, async () => {
+        const updated: Note[] = [];
+        for (const change of changes) updated.push(await updateOne(change.id, change.patch));
+        return updated;
+      });
+    },
+
+    removeMany(ids) {
+      return db.transaction('rw', db.notes, async () => {
+        // まとめて入れたものは同じ日時の印にする（ゴミ箱から一緒に戻せる）
         const deletedAt = timestamp(deps);
-        await db.notes.bulkPut(notes.map((n) => ({ ...n, deletedAt })));
-        // 写真・PDF はノートと一緒に残るので、戻すときに入れ直すものはない
+        const notes: Note[] = [];
+        for (const id of uniqueIds(ids)) notes.push(...(await removeOne(id, deletedAt)).notes);
         return { notes, files: [], localFiles: [] };
       });
     },

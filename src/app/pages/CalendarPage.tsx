@@ -19,7 +19,7 @@ import { MonthJumpDialog } from '../../features/calendar/MonthJumpDialog';
 import { TimeGrid } from '../../features/calendar/TimeGrid';
 import { cx } from '../../lib/cx';
 import { parseDateOnly } from '../../lib/date';
-import { useNow, useToday } from '../../state/clock';
+import { useToday } from '../../state/clock';
 import { openNewEvent } from '../../state/eventDialog';
 import {
   useCalendarLists,
@@ -129,7 +129,6 @@ function periodTitle(mode: CalendarMode, anchor: DateOnly): string {
  */
 export function CalendarPage() {
   const today = useToday();
-  const now = useNow();
   const events = useEvents();
   const tasks = useTasks();
   const statuses = useStatuses();
@@ -274,7 +273,6 @@ export function CalendarPage() {
           key={mode}
           days={calendarWeeks(anchor, mode)[0] ?? [anchor]}
           today={today}
-          now={now}
           events={visibleEvents}
           tasks={agenda}
           onOpenTask={openTask}

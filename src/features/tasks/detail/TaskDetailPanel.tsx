@@ -19,7 +19,8 @@ import {
   useTaskPanel,
   wantsEditOnOpen,
 } from '../../../state/taskPanel';
-import { deleteTaskWithUndo, saveTaskPatch } from '../taskActions';
+import { deleteTaskWithUndo, saveTaskPatchOrThrow } from '../taskActions';
+import { isDomainError } from '../../../domain/errors';
 import { MemoField } from './MemoField';
 import { RelatedNotes } from './RelatedNotes';
 import { SubtaskSection } from './SubtaskSection';
@@ -117,6 +118,7 @@ function TaskDetail({
   const [patch, setPatch] = useState<TaskPatch>({});
   const [title, setTitle] = useState(task.title);
   const [error, setError] = useState<string | null>(null);
+  const [saving, setSaving] = useState(false);
   const view: Task = { ...task, ...patch };
   const titleChanged = title.trim() !== task.title;
   const dirty = titleChanged || Object.keys(patch).length > 0;
@@ -129,15 +131,33 @@ function TaskDetail({
     setPatch((current) => ({ ...current, ...next }));
   }
 
-  function save() {
+  /**
+   * 保存が終わるのを待ってから閉じる（2026-12-21。タスクの追加・予定の小窓と同じ）。
+   * 保存できなければ小窓は閉じず、入力を残したまま中にエラーを出す
+   */
+  async function save() {
+    if (saving) return;
     const nextTitle = title.trim();
     if (nextTitle === '') {
       setError('タイトルを入力してください');
       return;
     }
     const full: TaskPatch = titleChanged ? { ...patch, title: nextTitle } : patch;
-    if (Object.keys(full).length > 0) saveTaskPatch(repositories, task.id, full);
-    onDone();
+    if (Object.keys(full).length === 0) {
+      onDone();
+      return;
+    }
+    setSaving(true);
+    try {
+      await saveTaskPatchOrThrow(repositories, task.id, full);
+      onDone();
+    } catch (caught: unknown) {
+      console.error(caught);
+      setError(
+        isDomainError(caught) ? caught.message : '保存できませんでした。もう一度お試しください',
+      );
+      setSaving(false);
+    }
   }
 
   return (
@@ -147,7 +167,7 @@ function TaskDetail({
       onKeyDown={(event) => {
         if (event.key === 'Enter' && (event.ctrlKey || event.metaKey)) {
           event.preventDefault();
-          save();
+          void save();
         }
       }}
       className="flex min-h-0 flex-col"
@@ -179,7 +199,7 @@ function TaskDetail({
               // タイトルで Enter を押したら保存する（予定の小窓と同じ）
               if (event.key === 'Enter' && !event.nativeEvent.isComposing) {
                 event.preventDefault();
-                save();
+                void save();
               }
             }}
             className={EDIT_DIALOG_NAME_INPUT_CLASS}
@@ -225,7 +245,13 @@ function TaskDetail({
         >
           キャンセル
         </Button>
-        <Button variant="primary" onClick={save}>
+        <Button
+          variant="primary"
+          disabled={saving}
+          onClick={() => {
+            void save();
+          }}
+        >
           保存
         </Button>
       </div>

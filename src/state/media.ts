@@ -14,6 +14,3 @@ export function useMediaQuery(query: string): boolean {
   );
   return useSyncExternalStore(subscribe, () => window.matchMedia(query).matches);
 }
-
-/** Tailwind の md（768px）以上 */
-export const DESKTOP_QUERY = '(min-width: 768px)';

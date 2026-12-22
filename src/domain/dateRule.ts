@@ -60,12 +60,52 @@ function workdayPosition(
     : { fromStart: index + 1, fromEnd: list.length - index };
 }
 
+/**
+ * 設定ごとの、「ルール＋日付」→ 当てはまるか の覚え書き（2026-12-21）。
+ * カレンダーは同じ日を何度も調べ、式は 1 日に何十回も営業日を数えるので、結果を覚えておく。
+ * 設定は DB から読んだ変わらない写しなので、設定のオブジェクトが同じときだけ使い回す
+ */
+const matchCache = new WeakMap<CalendarSettings, Map<string, boolean>>();
+
+/** 覚え書きが大きくなりすぎないように、これを超えたら消す */
+const MAX_MATCH_CACHE_SIZE = 50_000;
+
+/** ルールの覚え書き用の鍵（ルールは描くたびに作り直されることがあるので、中身で比べる） */
+function ruleKeyOf(rule: DateRule): string {
+  return JSON.stringify(rule);
+}
+
+function matchesDateRuleWithKey(
+  rule: DateRule,
+  ruleKey: string,
+  date: DateOnly,
+  settings: CalendarSettings,
+): boolean {
+  let byKey = matchCache.get(settings);
+  if (!byKey) {
+    byKey = new Map();
+    matchCache.set(settings, byKey);
+  }
+  const cacheKey = `${ruleKey}|${date}`;
+  const cached = byKey.get(cacheKey);
+  if (cached !== undefined) return cached;
+  // 式が壊れていて DomainError になったときは覚えない（毎回同じように投げる）
+  const result = evaluateDateRule(rule, date, settings);
+  if (byKey.size >= MAX_MATCH_CACHE_SIZE) byKey.clear();
+  byKey.set(cacheKey, result);
+  return result;
+}
+
 /** 休みに当たったときの扱いを決める前の、ルールに当てはまる日か */
 export function matchesDateRule(
   rule: DateRule,
   date: DateOnly,
   settings: CalendarSettings,
 ): boolean {
+  return matchesDateRuleWithKey(rule, ruleKeyOf(rule), date, settings);
+}
+
+function evaluateDateRule(rule: DateRule, date: DateOnly, settings: CalendarSettings): boolean {
   switch (rule.kind) {
     case 'monthDays': {
       const value = parseDateOnly(date);
@@ -109,13 +149,14 @@ export function dateRuleDates(
   current = addDays(current, -margin);
   const end = addDays(parseDateOnly(to), margin);
   const result = new Set<DateOnly>();
+  const ruleKey = ruleKeyOf(rule);
   while (current <= end) {
     const date = toDateOnly(current);
     current = addDays(current, 1);
     if (date < first || (until !== null && date > until)) continue;
     let matched: boolean;
     try {
-      matched = matchesDateRule(rule, date, settings);
+      matched = matchesDateRuleWithKey(rule, ruleKey, date, settings);
     } catch {
       // 式が壊れていたら、その予定は出さない（保存の前に確かめているので、ふつうは起きない）
       return [];

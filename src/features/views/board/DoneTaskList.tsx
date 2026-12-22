@@ -6,15 +6,14 @@ import {
   CaretDownIcon as ChevronDown,
   CaretRightIcon as ChevronRight,
 } from '../../../components/icons';
-import { SMART_VIEW_SELECTORS } from '../../../domain/smartViews';
 import { cx } from '../../../lib/cx';
-import { useNow } from '../../../state/clock';
-import { useProjects, useStatuses, useTags, useTasks } from '../../../state/liveData';
+import { useStatuses } from '../../../state/liveData';
 import { useTaskPanel } from '../../../state/taskPanel';
 import { openTaskOnClick } from '../../tasks/taskClick';
 import type { StatusDef, Task } from '../../../domain/types';
 import { TaskContextMenu } from '../../tasks/TaskContextMenu';
 import { DeleteDoneTasksButton } from '../../tasks/DeleteDoneTasksButton';
+import { useDoneTasks } from '../../tasks/useDoneTasks';
 import { DoneCheckbox } from './BoardCard';
 import { preventDoubleClickSelection } from '../../../lib/preventDoubleClickSelection';
 
@@ -65,28 +64,11 @@ function DoneRow({
 export function DoneTaskList() {
   const [open, setOpen] = useState(false);
   const listId = useId();
-  const tasks = useTasks();
   const statuses = useStatuses();
-  const tags = useTags();
-  const projects = useProjects();
-  const now = useNow();
   const { openTask } = useTaskPanel();
-
-  const ready =
-    tasks.status === 'ready' &&
-    statuses.status === 'ready' &&
-    tags.status === 'ready' &&
-    projects.status === 'ready';
-  // ready のときだけ中身がある（型を絞るため、ここで取り出しておく）
+  // 完了したタスクは、まとめて削除のボタンと同じものを 1 回だけ数える（2026-12-21）
+  const { ready, tasks: done } = useDoneTasks();
   const statusList = statuses.status === 'ready' ? statuses.data : [];
-  const done = ready
-    ? SMART_VIEW_SELECTORS.done(tasks.data, {
-        statuses: statuses.data,
-        tags: tags.data,
-        projects: projects.data,
-        now,
-      }).tasks
-    : [];
 
   return (
     // 開いているときは下 3 分の 1、閉じているときは見出しの高さだけ
@@ -124,7 +106,7 @@ export function DoneTaskList() {
           </h2>
           <span className="flex items-center gap-1">
             {/* 完了したタスクをすべて削除（2026-12-21 の依頼。確かめてからゴミ箱へ） */}
-            <DeleteDoneTasksButton compact />
+            <DeleteDoneTasksButton tasks={done} compact />
             {/* 「完了」の画面へ。見た目は矢印のボタン（読み上げでは行き先を言う） */}
             <Link
               to="/done"

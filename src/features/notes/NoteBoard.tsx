@@ -46,7 +46,7 @@ import type { ID, Note, NoteFolder } from '../../domain/types';
 import { cx } from '../../lib/cx';
 import { useMediaQuery } from '../../state/media';
 import { useRepositories } from '../../state/repositoriesContext';
-import { showToast, showUndoToast } from '../../state/toastStore';
+import { showToast } from '../../state/toastStore';
 import { reportActionError } from '../tasks/taskActions';
 import {
   FolderActionDialogs,
@@ -58,6 +58,7 @@ import {
 import { FolderNameDialog } from './FolderNameDialog';
 import { FolderPicker } from './FolderPicker';
 import { excerpt, formatUpdatedAt } from './format';
+import { moveNotesWithUndo, removeNotesWithUndo } from './noteBulkActions';
 import { createNoteAndOpen, toggleNotePinned } from './noteActions';
 import { preventDoubleClickSelection } from '../../lib/preventDoubleClickSelection';
 
@@ -356,23 +357,13 @@ export function NoteBoard({
   /** ノートを消し、「元に戻す」で中身ごと戻せるようにする */
   function removeWithUndo(removing: readonly Note[]) {
     if (removing.length === 0) return;
-    Promise.all(removing.map((note) => repositories.notes.remove(note.id)))
-      .then((results) => {
-        // 中のページ・写真・PDF も一緒に戻せるよう、消したものをまとめておく
-        const removed = {
-          notes: results.flatMap((result) => result.notes),
-          files: results.flatMap((result) => result.files),
-          localFiles: results.flatMap((result) => result.localFiles),
-        };
+    removeNotesWithUndo(repositories, removing, {
+      onUndone: () => {
+        selectIds(removing.map((note) => note.id));
+      },
+    })
+      .then(() => {
         selectIds([]);
-        const name =
-          removing.length === 1 && removing[0]
-            ? `ノート「${noteTitle(removing[0])}」`
-            : `${String(removing.length)} 件のノート`;
-        showUndoToast(`${name}をゴミ箱に移しました`, async () => {
-          await repositories.notes.restore(removed);
-          selectIds(removing.map((note) => note.id));
-        });
       })
       .catch((error: unknown) => {
         reportActionError(error, 'ノートを削除できませんでした。もう一度お試しください');
@@ -392,27 +383,25 @@ export function NoteBoard({
     const place = currentFolder ? `フォルダ「${currentFolder.name}」` : '「フォルダなし」';
     if (clip.mode === 'cut') {
       noteClipboard = null;
-      const moving = sources.filter((note) => note.folderId !== folderId);
-      Promise.all(moving.map((note) => repositories.notes.update(note.id, { folderId })))
-        .then(() => {
-          selectIds(moving.map((note) => note.id));
-          showToast({ message: `${count}を${place}に移しました` });
+      moveNotesWithUndo(repositories, sources, folderId, `${count}を${place}に移しました`)
+        .then((moved) => {
+          selectIds(moved.map((note) => note.id));
         })
         .catch((error: unknown) => {
           reportActionError(error, 'ノートを移せませんでした。もう一度お試しください');
         });
       return;
     }
-    Promise.all(
-      sources.map((note) =>
-        repositories.notes.create({
+    // 1 つのトランザクションで作る（途中で失敗したら 1 件も作らない）
+    repositories.notes
+      .createMany(
+        sources.map((note) => ({
           title: copyTitle(note.title),
           body: note.body,
           folderId,
           taskIds: [...note.taskIds],
-        }),
-      ),
-    )
+        })),
+      )
       .then((created) => {
         selectIds(created.map((note) => note.id));
         showToast({ message: `${count}を${place}に複製しました` });
@@ -556,17 +545,14 @@ export function NoteBoard({
     if (note.folderId === folderId) return;
     const name = folderId === null ? undefined : folderNames.get(folderId);
     if (folderId !== null && name === undefined) return;
-    repositories.notes
-      .update(note.id, { folderId })
-      .then(() => {
-        showToast({
-          message:
-            name === undefined
-              ? `「${noteTitle(note)}」を「フォルダなし」に移しました`
-              : `「${noteTitle(note)}」をフォルダ「${name}」に移しました`,
-        });
-      })
-      .catch((error: unknown) => {
+    moveNotesWithUndo(
+      repositories,
+      [note],
+      folderId,
+      name === undefined
+        ? `「${noteTitle(note)}」を「フォルダなし」に移しました`
+        : `「${noteTitle(note)}」をフォルダ「${name}」に移しました`,
+    ).catch((error: unknown) => {
         reportActionError(error, 'ノートを移せませんでした。もう一度お試しください');
       });
   }
@@ -576,16 +562,17 @@ export function NoteBoard({
     const moving = selectedNotes.filter((note) => note.folderId !== folderId);
     const name = folderId === null ? undefined : folderNames.get(folderId);
     if (moving.length === 0 || (folderId !== null && name === undefined)) return;
-    Promise.all(moving.map((note) => repositories.notes.update(note.id, { folderId })))
+    const count = `${String(moving.length)} 件のノート`;
+    moveNotesWithUndo(
+      repositories,
+      moving,
+      folderId,
+      name === undefined
+        ? `${count}を「フォルダなし」に移しました`
+        : `${count}をフォルダ「${name}」に移しました`,
+    )
       .then(() => {
         selectIds([]);
-        const count = `${String(moving.length)} 件のノート`;
-        showToast({
-          message:
-            name === undefined
-              ? `${count}を「フォルダなし」に移しました`
-              : `${count}をフォルダ「${name}」に移しました`,
-        });
       })
       .catch((error: unknown) => {
         reportActionError(error, 'ノートを移せませんでした。もう一度お試しください');
@@ -972,9 +959,13 @@ export function NoteBoard({
         danger
         onConfirm={async () => {
           const removing = selectedNotes;
-          await Promise.all(removing.map((note) => repositories.notes.remove(note.id)));
+          // キーで消したときと同じく、「元に戻す」を出す（失敗したら小窓にエラーを出す）
+          await removeNotesWithUndo(repositories, removing, {
+            onUndone: () => {
+              selectIds(removing.map((note) => note.id));
+            },
+          });
           selectIds([]);
-          showToast({ message: `${String(removing.length)} 件のノートをゴミ箱に移しました` });
         }}
       />
       <FolderActionDialogs
@@ -1010,8 +1001,7 @@ export function NoteBoard({
         danger
         onConfirm={async () => {
           if (deletingNote === null) return;
-          await repositories.notes.remove(deletingNote.id);
-          showToast({ message: `ノート「${noteTitle(deletingNote)}」をゴミ箱に移しました` });
+          await removeNotesWithUndo(repositories, [deletingNote]);
         }}
       />
     </DndContext>

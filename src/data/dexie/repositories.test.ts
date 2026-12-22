@@ -257,6 +257,23 @@ describe('削除とゴミ箱', () => {
     expect(await repos.tasks.listDeleted()).toHaveLength(0);
   });
 
+  it('まとめてゴミ箱に入れると、サブタスクも入り、重なりは 1 回だけ数えて、元に戻せる', async () => {
+    const parent = await repos.tasks.create({ title: '親' });
+    const child = await repos.tasks.create({ title: '子', parentId: parent.id });
+    const single = await repos.tasks.create({ title: '一つ' });
+    const keep = await repos.tasks.create({ title: '残す' });
+
+    // 子は親と一緒に入るので、並べて渡しても 1 回だけ
+    const deleted = await repos.tasks.softDeleteMany([parent.id, child.id, single.id]);
+    expect([...deleted].sort()).toEqual([parent.id, child.id, single.id].sort());
+    expect((await repos.tasks.list()).map((t) => t.id)).toEqual([keep.id]);
+    // もうゴミ箱にあるものは飛ばす
+    expect(await repos.tasks.softDeleteMany([single.id])).toEqual([]);
+
+    await repos.tasks.restore(deleted);
+    expect(await repos.tasks.list()).toHaveLength(4);
+  });
+
   it('サブタスクだけを戻すと、ゴミ箱にある親もたどって戻す', async () => {
     const parent = await repos.tasks.create({ title: '親' });
     const child = await repos.tasks.create({ title: '子', parentId: parent.id });
@@ -664,6 +681,46 @@ describe('ノートのページと写真・PDF', () => {
     await repos.notes.restore(removed);
     expect((await repos.notes.list()).map((n) => n.id).sort()).toEqual([root.id, page.id].sort());
     expect(await repos.notes.listDeleted()).toEqual([]);
+  });
+
+  it('まとめてゴミ箱に入れ、まとめて戻せる（ページと親を両方選んでも 1 回ずつ）', async () => {
+    const root = await repos.notes.create({ title: '旅行' });
+    const page = await repos.notes.create({ title: '持ち物', parentId: root.id });
+    const other = await repos.notes.create({ title: 'メモ' });
+    const removed = await repos.notes.removeMany([page.id, root.id, other.id, 'gone']);
+    expect(removed.notes.map((n) => n.id).sort()).toEqual([root.id, page.id, other.id].sort());
+    expect(await repos.notes.list()).toEqual([]);
+
+    await repos.notes.restore(removed);
+    expect((await repos.notes.list()).map((n) => n.id).sort()).toEqual(
+      [root.id, page.id, other.id].sort(),
+    );
+  });
+
+  it('まとめて変えるとき、1 件でも失敗したら何も変えない', async () => {
+    const folder = await repos.noteFolders.create({ name: '仕事', parentId: null });
+    const note = await repos.notes.create({ title: 'メモ' });
+    await expectDomainError(
+      repos.notes.updateMany([
+        { id: note.id, patch: { folderId: folder.id } },
+        { id: 'gone', patch: { folderId: folder.id } },
+      ]),
+      'not-found',
+    );
+    expect((await repos.notes.get(note.id))?.folderId).toBeNull();
+
+    const moved = await repos.notes.updateMany([{ id: note.id, patch: { folderId: folder.id } }]);
+    expect(moved.map((n) => n.folderId)).toEqual([folder.id]);
+  });
+
+  it('まとめて作るとき、1 件でも失敗したら何も作らない', async () => {
+    await expectDomainError(
+      repos.notes.createMany([{ title: '残らない' }, { parentId: 'gone' }]),
+      'not-found',
+    );
+    expect(await repos.notes.list()).toEqual([]);
+    const created = await repos.notes.createMany([{ title: 'A' }, { title: 'B' }]);
+    expect(created.map((n) => n.title)).toEqual(['A', 'B']);
   });
 
   it('ゴミ箱から戻すと、一緒に入ったページも戻る。完全に削除すると写真・PDF も消える', async () => {

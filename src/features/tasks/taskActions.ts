@@ -32,20 +32,15 @@ export async function deleteTaskWithUndo(repositories: Repositories, task: Task)
 
 /**
  * 完了したタスクをまとめてゴミ箱に入れ、「元に戻す」トーストを出す（2026-12-21 の依頼）。
- * サブタスクも一緒に入る。前のタスクを消したときに一緒に入ったものは飛ばす。
+ * サブタスクも一緒に入る。1 回の書き込みでまとめて入れる（途中までだけ消えることはない）。
  * 失敗したら例外を投げる（確認の小窓にエラーを出す）
  */
 export async function deleteDoneTasksWithUndo(
   repositories: Repositories,
   tasks: readonly Task[],
 ): Promise<void> {
-  const removed = new Set<string>();
-  for (const task of tasks) {
-    if (removed.has(task.id)) continue;
-    for (const id of await repositories.tasks.softDelete(task.id)) removed.add(id);
-  }
-  if (removed.size === 0) return;
-  const ids = [...removed];
+  const ids = await repositories.tasks.softDeleteMany(tasks.map((task) => task.id));
+  if (ids.length === 0) return;
   showUndoToast(`完了したタスク ${String(tasks.length)} 件を削除しました`, async () => {
     await repositories.tasks.restore(ids);
   });
@@ -63,6 +58,24 @@ export async function announceNextOccurrence(
   );
   if (following?.dueDate == null) return;
   showToast({ message: `次回分を作りました（${shortDateLabel(following.dueDate)}）` });
+}
+
+/**
+ * 項目を保存し、終わるまで待つ（2026-12-21）。失敗したら例外を投げる。
+ * 編集の小窓で、保存できたら閉じ、できなければ小窓の中にエラーを出して入力を残すために使う
+ */
+export async function saveTaskPatchOrThrow(
+  repositories: Repositories,
+  id: Task['id'],
+  patch: TaskPatch,
+): Promise<void> {
+  const updated = await repositories.tasks.update(id, patch);
+  if (patch.statusId !== undefined) {
+    // 次回分のお知らせは、出せなくても保存はできているので、記録だけ残す
+    void announceNextOccurrence(repositories, updated).catch((error: unknown) => {
+      console.error(error);
+    });
+  }
 }
 
 /** 項目を保存する。失敗したらトーストで知らせる */

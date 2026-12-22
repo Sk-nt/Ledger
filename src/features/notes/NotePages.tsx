@@ -17,8 +17,9 @@ import { createNoteAndOpen } from './noteActions';
 import { FolderNameDialog } from './FolderNameDialog';
 import { MENU_CONTENT_CLASS, MENU_ITEM_CLASS } from './folderActions';
 import { useMediaQuery } from '../../state/media';
-import { showToast, showUndoToast } from '../../state/toastStore';
+import { showToast } from '../../state/toastStore';
 import { reportActionError } from '../tasks/taskActions';
+import { removeNotesWithUndo } from './noteBulkActions';
 
 /**
  * ページのコピー・切り取り（アプリの中だけ。2026-12-18）。貼り付けると、開いているノートのページとして
@@ -111,19 +112,13 @@ export function NotePages({
   /** 選んだページ（なければフォーカスのあるページ）をゴミ箱に入れ、「元に戻す」を出す */
   function removePages(targets: readonly Note[]) {
     if (targets.length === 0) return;
-    Promise.all(targets.map((page) => repositories.notes.remove(page.id)))
-      .then((results) => {
-        const removed = {
-          notes: results.flatMap((result) => result.notes),
-          files: results.flatMap((result) => result.files),
-          localFiles: results.flatMap((result) => result.localFiles),
-        };
+    const name =
+      targets.length === 1 && targets[0]
+        ? `ページ「${pageTitle(targets[0], false)}」`
+        : `${String(targets.length)} 件のページ`;
+    removeNotesWithUndo(repositories, targets, { label: name })
+      .then(() => {
         setSelected(new Set());
-        const name =
-          targets.length === 1 && targets[0]
-            ? `ページ「${pageTitle(targets[0], false)}」`
-            : `${String(targets.length)} 件のページ`;
-        showUndoToast(`${name}をゴミ箱に移しました`, () => repositories.notes.restore(removed));
         // 開いているページを消したら、親のノートへ戻る
         if (targets.some((page) => page.id === current.id)) void navigate(`/notes/${root.id}`);
       })
@@ -142,7 +137,9 @@ export function NotePages({
     if (clip.mode === 'cut') {
       setPageClipboard(null);
       const moving = sources.filter((page) => page.parentId !== root.id);
-      Promise.all(moving.map((page) => repositories.notes.update(page.id, { parentId: root.id })))
+      // 1 つのトランザクションで移す（途中で失敗したら 1 件も移さない）
+      repositories.notes
+        .updateMany(moving.map((page) => ({ id: page.id, patch: { parentId: root.id } })))
         .then(() => {
           setSelected(new Set(moving.map((page) => page.id)));
           showToast({ message: `${count}を「${pageTitle(root, true)}」へ移しました` });
@@ -152,16 +149,15 @@ export function NotePages({
         });
       return;
     }
-    Promise.all(
-      sources.map((page) =>
-        repositories.notes.create({
+    repositories.notes
+      .createMany(
+        sources.map((page) => ({
           title: copyTitle(page.title),
           body: page.body,
           parentId: root.id,
           taskIds: [...page.taskIds],
-        }),
-      ),
-    )
+        })),
+      )
       .then((created) => {
         setSelected(new Set(created.map((page) => page.id)));
         showToast({ message: `${count}を「${pageTitle(root, true)}」に複製しました` });
@@ -371,9 +367,8 @@ export function NotePages({
         onConfirm={async () => {
           if (deleting === null) return;
           const target = deleting;
-          await repositories.notes.remove(target.id);
-          showToast({
-            message: `${deletingRoot ? 'ノート' : 'ページ'}「${noteTitle(target)}」をゴミ箱に移しました`,
+          await removeNotesWithUndo(repositories, [target], {
+            label: `${deletingRoot ? 'ノート' : 'ページ'}「${noteTitle(target)}」`,
           });
           // 開いているページ（かノートごと）を消したら、親のノート・フォルダへ戻る
           if (deletingRoot) {

@@ -9,6 +9,26 @@ const BASE_PATH = '/Ledger/';
 export default defineConfig({
   base: BASE_PATH,
   plugins: [react(), tailwindcss()],
+  build: {
+    rolldownOptions: {
+      output: {
+        // よく変わらないライブラリを別のファイルに分ける（2026-12-21）。アプリを更新しても、
+        // こちらはブラウザに残ったものを使えるので、2 回目からの読み込みが軽くなる
+        codeSplitting: {
+          groups: [
+            {
+              name: 'react-vendor',
+              test: /node_modules[\\/](react|react-dom|react-router|scheduler)[\\/]/,
+              priority: 20,
+            },
+            { name: 'dexie', test: /node_modules[\\/]dexie[\\/]/, priority: 15 },
+            { name: 'radix', test: /node_modules[\\/]@radix-ui[\\/]/, priority: 15 },
+            { name: 'date-fns', test: /node_modules[\\/]date-fns[\\/]/, priority: 15 },
+          ],
+        },
+      },
+    },
+  },
   test: {
     include: ['src/**/*.test.{ts,tsx}'],
     environment: 'node',

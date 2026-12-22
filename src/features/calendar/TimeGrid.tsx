@@ -18,6 +18,7 @@ import type { CalendarEvent, DateOnly, Task } from '../../domain/types';
 import { barProps } from '../../lib/colors';
 import { cx } from '../../lib/cx';
 import { parseDateOnly } from '../../lib/date';
+import { useNow } from '../../state/clock';
 import { openNewEvent } from '../../state/eventDialog';
 import { useRepositories } from '../../state/repositoriesContext';
 import { reportActionError } from '../tasks/taskActions';
@@ -69,10 +70,27 @@ function timeRange(start: number, end: number): string {
  * マウスで空いた時間をドラッグすると予定を作り、予定をドラッグすると動かし、下の端をドラッグすると終わりを変える。
  * 繰り返しの予定は、時刻だけを変える（日をまたいで動かすと、全部の回の日付がずれるため）
  */
+/**
+ * 今の時刻の赤い線。時計に合わせて 30 秒ごとに描き直すのはここだけにする
+ * （2026-12-21。前は時間の表全体を描き直していた）
+ */
+function NowLine() {
+  const now = useNow();
+  const nowMinutes = now.getHours() * 60 + now.getMinutes();
+  return (
+    <div
+      aria-hidden="true"
+      className="pointer-events-none absolute inset-x-0 z-20 border-t-2 border-red-600"
+      style={{ top: nowMinutes * PX_PER_MINUTE }}
+    >
+      <span className="absolute -top-[5px] -left-[5px] size-2 rounded-full bg-red-600" />
+    </div>
+  );
+}
+
 export function TimeGrid({
   days,
   today,
-  now,
   events,
   tasks,
   onOpenTask,
@@ -80,7 +98,6 @@ export function TimeGrid({
 }: {
   days: readonly DateOnly[];
   today: DateOnly;
-  now: Date;
   events: readonly CalendarEvent[];
   tasks: readonly Task[];
   onOpenTask: (id: string, mode?: 'view' | 'edit') => void;
@@ -242,8 +259,6 @@ export function TimeGrid({
       end: toMinutes(calendarEvent.endTime),
     });
   }
-
-  const nowMinutes = now.getHours() * 60 + now.getMinutes();
 
   return (
     <div className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-lg ring-1 ring-line">
@@ -526,15 +541,7 @@ export function TimeGrid({
                       title={eventTitle(drag.event)}
                     />
                   )}
-                  {date === today && (
-                    <div
-                      aria-hidden="true"
-                      className="pointer-events-none absolute inset-x-0 z-20 border-t-2 border-red-600"
-                      style={{ top: nowMinutes * PX_PER_MINUTE }}
-                    >
-                      <span className="absolute -top-[5px] -left-[5px] size-2 rounded-full bg-red-600" />
-                    </div>
-                  )}
+                  {date === today && <NowLine />}
                 </div>
               );
             })}

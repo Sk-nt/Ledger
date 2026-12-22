@@ -191,6 +191,29 @@ export function createTaskRepository(db: KinariDB, deps: RepositoryDeps): TaskRe
       });
     },
 
+    softDeleteMany(ids) {
+      // 全部のタスクを読むのは 1 回だけにして、1 回の書き込みでまとめて入れる
+      return db.transaction('rw', db.tasks, async () => {
+        const tasks = await db.tasks.toArray();
+        const byId = new Map(tasks.map((task) => [task.id, task]));
+        const removed = new Set<ID>();
+        for (const id of ids) {
+          if (removed.has(id) || byId.get(id)?.deletedAt !== null) continue;
+          for (const taskId of [id, ...descendantIds(id, tasks)]) {
+            if (byId.get(taskId)?.deletedAt === null) removed.add(taskId);
+          }
+        }
+        const all = [...removed];
+        if (all.length > 0) {
+          await db.tasks
+            .where('id')
+            .anyOf(all)
+            .modify({ deletedAt: timestamp(deps) });
+        }
+        return all;
+      });
+    },
+
     restore(ids) {
       return db.transaction('rw', db.tasks, async () => {
         const tasks = await db.tasks.toArray();

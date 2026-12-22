@@ -18,11 +18,6 @@ export type ReminderLead = (typeof REMINDER_LEAD_OPTIONS)[number];
 export interface ReminderSettings {
   /** 予定を知らせる */
   events: boolean;
-  /**
-   * タスクの期限を知らせる（前の設定の名残り。2026-12-21 から、タスクはタスクごとに
-   * 選んだリマインドだけで知らせ、この値は使わない）
-   */
-  tasks: boolean;
   /** 時刻のある予定・期限を、何分前に知らせるか */
   leadMinutes: ReminderLead;
   /** 終日の予定と、時刻のない期限を、その日の何時に知らせるか */
@@ -31,7 +26,6 @@ export interface ReminderSettings {
 
 export const DEFAULT_REMINDER_SETTINGS: ReminderSettings = {
   events: true,
-  tasks: true,
   leadMinutes: 10,
   allDayTime: '09:00',
 };

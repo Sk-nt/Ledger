@@ -3,7 +3,6 @@ import {
   Archive as LuArchive,
   ArchiveArrowUp as LuArchiveArrowUp,
   ArrowDown as LuArrowDown,
-  ArrowDownUp as LuArrowDownUp,
   ArrowLeft as LuArrowLeft,
   ArrowRight as LuArrowRight,
   ArrowUp as LuArrowUp,
@@ -14,7 +13,6 @@ import {
   CalendarDays as LuCalendarDays,
   CalendarPlus as LuCalendarPlus,
   CalendarX as LuCalendarX,
-  ChartGantt as LuChartGantt,
   Check as LuCheck,
   ClipboardCopy as LuClipboardCopy,
   ClipboardPaste as LuClipboardPaste,
@@ -36,7 +34,6 @@ import {
   Folder as LuFolder,
   FolderOpen as LuFolderOpen,
   Funnel as LuFunnel,
-  Inbox as LuInbox,
   Italic as LuItalic,
   Keyboard as LuKeyboard,
   LayoutGrid as LuLayoutGrid,
@@ -67,7 +64,6 @@ import {
   SquareArrowUpRightExit as LuSquareArrowUpRightExit,
   SquareFunction as LuSquareFunction,
   Strikethrough as LuStrikethrough,
-  Sparkles as LuSparkles,
   Sun as LuSun,
   Tag as LuTag,
   TextAlignCenter as LuTextAlignCenter,
@@ -77,7 +73,6 @@ import {
   Trash as LuTrash,
   Type as LuType,
   Underline as LuUnderline,
-  Undo2 as LuUndo2,
   Upload as LuUpload,
   UserRound as LuUserRound,
   X as LuX,
@@ -109,7 +104,6 @@ function icon(Base: LucideIcon, name: string): LucideIcon {
 }
 
 /** タイムラインのタブ */
-export const AlignLeftIcon = /*#__PURE__*/ icon(LuChartGantt, 'AlignLeftIcon');
 export const ArchiveIcon = /*#__PURE__*/ icon(LuArchive, 'ArchiveIcon');
 export const ArrowCounterClockwiseIcon = /*#__PURE__*/ icon(
   LuRotateCcw,
@@ -123,9 +117,7 @@ export const ArrowSquareOutIcon = /*#__PURE__*/ icon(
   LuSquareArrowUpRightExit,
   'ArrowSquareOutIcon',
 );
-export const ArrowUUpLeftIcon = /*#__PURE__*/ icon(LuUndo2, 'ArrowUUpLeftIcon');
 export const ArrowUpIcon = /*#__PURE__*/ icon(LuArrowUp, 'ArrowUpIcon');
-export const ArrowsDownUpIcon = /*#__PURE__*/ icon(LuArrowDownUp, 'ArrowsDownUpIcon');
 export const BoxArrowUpIcon = /*#__PURE__*/ icon(LuArchiveArrowUp, 'BoxArrowUpIcon');
 /** カレンダー（左のアイコンの列） */
 export const CalendarBlankIcon = /*#__PURE__*/ icon(LuCalendar, 'CalendarBlankIcon');
@@ -189,7 +181,6 @@ export const QuotesIcon = /*#__PURE__*/ icon(LuTextQuote, 'QuotesIcon');
 export const RepeatIcon = /*#__PURE__*/ icon(LuRepeat, 'RepeatIcon');
 export const SidebarSimpleIcon = /*#__PURE__*/ icon(LuPanelLeft, 'SidebarSimpleIcon');
 /** 色の「自動」 */
-export const SparklesIcon = /*#__PURE__*/ icon(LuSparkles, 'SparklesIcon');
 export const SunIcon = /*#__PURE__*/ icon(LuSun, 'SunIcon');
 export const TextAlignCenterIcon = /*#__PURE__*/ icon(LuTextAlignCenter, 'TextAlignCenterIcon');
 export const TextAlignLeftIcon = /*#__PURE__*/ icon(LuTextAlignStart, 'TextAlignLeftIcon');
@@ -201,7 +192,6 @@ export const TextItalicIcon = /*#__PURE__*/ icon(LuItalic, 'TextItalicIcon');
 export const TextStrikethroughIcon = /*#__PURE__*/ icon(LuStrikethrough, 'TextStrikethroughIcon');
 export const TextUnderlineIcon = /*#__PURE__*/ icon(LuUnderline, 'TextUnderlineIcon');
 export const TrashIcon = /*#__PURE__*/ icon(LuTrash, 'TrashIcon');
-export const TrayIcon = /*#__PURE__*/ icon(LuInbox, 'TrayIcon');
 export const UploadSimpleIcon = /*#__PURE__*/ icon(LuUpload, 'UploadSimpleIcon');
 export const WarningCircleIcon = /*#__PURE__*/ icon(LuCircleExclamationPoint, 'WarningCircleIcon');
 /** 期限切れ */

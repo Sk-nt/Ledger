@@ -61,7 +61,7 @@ import type { DateOnly, Project, StatusDef, Task } from '../../../domain/types';
 import { barProps } from '../../../lib/colors';
 import { cx } from '../../../lib/cx';
 import { parseDateOnly, toDateOnly } from '../../../lib/date';
-import { useNow } from '../../../state/clock';
+import { useNow, useToday } from '../../../state/clock';
 import { useRepositories } from '../../../state/repositoriesContext';
 import { useTaskPanel } from '../../../state/taskPanel';
 import { saveTaskPatch } from '../../tasks/taskActions';
@@ -143,17 +143,30 @@ function barClass(task: Task, statuses: readonly StatusDef[]) {
   );
 }
 
+/** 今の時刻の位置の赤い縦線。時計に合わせて描き直すのはここだけ（2026-12-21） */
+function NowMarker() {
+  const now = useNow();
+  const nowRatio = (now.getHours() * 60 + now.getMinutes()) / (24 * 60);
+  return (
+    <span
+      aria-hidden="true"
+      style={{ left: `${String(nowRatio * 100)}%` }}
+      className="pointer-events-none absolute inset-y-0 z-[5] w-0.5 -translate-x-1/2 bg-red-600"
+    />
+  );
+}
+
 function DayCell({
   rowKey,
   date,
   column,
-  nowRatio,
+  isToday,
 }: {
   rowKey: string;
   date: DateOnly;
   column: number;
-  /** 今日の列なら、1 日のうち今どこにいるか（0〜1）。ほかの日は null */
-  nowRatio: number | null;
+  /** 今日の列（今の時刻の位置に線を出す） */
+  isToday: boolean;
 }) {
   const { setNodeRef, isOver } = useDroppable({ id: cellId(rowKey, date) });
   const weekday = parseDateOnly(date).getDay();
@@ -168,13 +181,7 @@ function DayCell({
       )}
     >
       {/* 今日：今の時刻の位置に赤い縦線（Google カレンダーの「現在時刻」の線にならう） */}
-      {nowRatio !== null && (
-        <span
-          aria-hidden="true"
-          style={{ left: `${String(nowRatio * 100)}%` }}
-          className="pointer-events-none absolute inset-y-0 z-[5] w-0.5 -translate-x-1/2 bg-red-600"
-        />
-      )}
+      {isToday && <NowMarker />}
     </div>
   );
 }
@@ -378,8 +385,8 @@ export function TaskTimelineView({
   projectId,
 }: TaskTimelineViewProps) {
   const { openTask } = useTaskPanel();
-  const now = useNow();
-  const today = toDateOnly(now);
+  // 日付が変わったときだけ描き直す（今の時刻の線は NowMarker だけが時計に合わせる。2026-12-21）
+  const today = useToday();
   const [range, setRange] = useState<TimelineRange>('month');
   // 1 日・カレンダーの形で表示する日。横にスクロールする表示では、最初に見せる日
   const [anchor, setAnchor] = useState<DateOnly>(today);
@@ -480,7 +487,6 @@ export function TaskTimelineView({
           statuses={statuses}
           date={anchor}
           label={label}
-          now={now}
           onOpen={openTask}
         />
       ) : (
@@ -546,9 +552,7 @@ function ScrollTimeline({
 }) {
   const repositories = useRepositories();
   const { openTask } = useTaskPanel();
-  const now = useNow();
-  const today = toDateOnly(now);
-  const nowRatio = (now.getHours() * 60 + now.getMinutes()) / (24 * 60);
+  const today = useToday();
   const hintId = useId();
   const [activeTaskId, setActiveTaskId] = useState<string | null>(null);
   // 掴んだときにポインター（キーボードなら帯）の下にあった日
@@ -962,7 +966,7 @@ function ScrollTimeline({
                       rowKey={row.key}
                       date={date}
                       column={column}
-                      nowRatio={date === today ? nowRatio : null}
+                      isToday={date === today}
                     />
                   ))}
                   {segments.map((segment) => (

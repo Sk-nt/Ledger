@@ -1,6 +1,5 @@
 import { useStore } from 'zustand';
 import { createStore } from 'zustand/vanilla';
-import { z } from 'zod';
 import {
   DEFAULT_REMINDER_SETTINGS,
   REMINDER_LEAD_OPTIONS,
@@ -18,25 +17,31 @@ export interface ReminderPrefs extends ReminderSettings {
 
 const STORAGE_KEY = 'ledger:reminders';
 
-const prefsSchema = z.object({
-  enabled: z.boolean(),
-  events: z.boolean(),
-  tasks: z.boolean(),
-  leadMinutes: z.custom<ReminderLead>(
-    (value) =>
-      typeof value === 'number' && (REMINDER_LEAD_OPTIONS as readonly number[]).includes(value),
-  ),
-  allDayTime: z.string().regex(/^\d{2}:\d{2}$/),
-});
-
 const DEFAULT_PREFS: ReminderPrefs = { enabled: false, ...DEFAULT_REMINDER_SETTINGS };
+
+function isLead(value: unknown): value is ReminderLead {
+  return typeof value === 'number' && (REMINDER_LEAD_OPTIONS as readonly number[]).includes(value);
+}
+
+/**
+ * 保存してある値を確かめて読む（2026-12-21 に zod をやめて手で確かめる形にした。
+ * zod を最初の読み込みに含めないため）。前の設定の「tasks」など、知らない項目は無視する
+ */
+function parsePrefs(value: unknown): ReminderPrefs | null {
+  if (typeof value !== 'object' || value === null) return null;
+  const merged: Record<string, unknown> = { ...DEFAULT_PREFS, ...value };
+  const { enabled, events, leadMinutes, allDayTime } = merged;
+  if (typeof enabled !== 'boolean' || typeof events !== 'boolean') return null;
+  if (!isLead(leadMinutes)) return null;
+  if (typeof allDayTime !== 'string' || !/^\d{2}:\d{2}$/.test(allDayTime)) return null;
+  return { enabled, events, leadMinutes, allDayTime };
+}
 
 function readStored(): ReminderPrefs {
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
     if (raw === null) return DEFAULT_PREFS;
-    const parsed = prefsSchema.safeParse({ ...DEFAULT_PREFS, ...(JSON.parse(raw) as object) });
-    return parsed.success ? parsed.data : DEFAULT_PREFS;
+    return parsePrefs(JSON.parse(raw)) ?? DEFAULT_PREFS;
   } catch {
     return DEFAULT_PREFS;
   }
@@ -46,10 +51,6 @@ const prefsStore = createStore<ReminderPrefs>()(() => readStored());
 
 export function useReminderPrefs(): ReminderPrefs {
   return useStore(prefsStore, (state) => state);
-}
-
-export function getReminderPrefs(): ReminderPrefs {
-  return prefsStore.getState();
 }
 
 export function setReminderPrefs(patch: Partial<ReminderPrefs>): void {
