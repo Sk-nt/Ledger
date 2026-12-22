@@ -235,7 +235,7 @@ function FormulaHelp() {
           <p className="font-medium">式の書き方</p>
           <ul className="mt-2 list-disc space-y-1 pl-5">
             <li>
-              <code className="font-mono">D</code> には、カレンダーの日付が 1 日ずつ順に入ります。
+              調べている日は <code className="font-mono">D</code> と書きます。
             </li>
             <li>
               式が <strong>TRUE</strong> になった日に予定を入れます。
