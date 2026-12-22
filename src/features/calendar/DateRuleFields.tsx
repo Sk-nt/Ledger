@@ -219,18 +219,23 @@ function FormulaHelp() {
         <QuestionCircleIcon aria-hidden="true" className="size-5" />
       </Popover.Trigger>
       <Popover.Portal>
+        {/* 小窓の外の右に、? を指す吹き出しで出す（2026-12-22 の依頼。下に出すと切れて見えなかった）。
+            右に場所がなければ左に出す。高さは画面に入る分までにして、はみ出す分は中でスクロールする */}
         <Popover.Content
-          side="bottom"
-          align="end"
-          sideOffset={6}
+          side="right"
+          align="center"
+          // ? から小窓の右の縁までは、余白が重なって約 48px ある。それより外に出す
+          sideOffset={56}
           collisionPadding={12}
           aria-label="式の書き方"
-          className="z-50 max-h-[70vh] w-[min(24rem,calc(100vw-2rem))] overflow-y-auto rounded-lg bg-paper-raised p-4 text-sm leading-relaxed text-ink shadow-xl ring-1 ring-line focus:outline-none"
+          style={{ maxHeight: 'var(--radix-popover-content-available-height)' }}
+          className="z-50 w-[min(24rem,calc(100vw-2rem))] overflow-y-auto rounded-lg bg-paper-raised p-4 text-sm leading-relaxed text-ink shadow-xl ring-1 ring-line focus:outline-none"
         >
+          <Popover.Arrow width={16} height={8} className="fill-paper-raised drop-shadow-sm" />
           <p className="font-medium">式の書き方</p>
           <ul className="mt-2 list-disc space-y-1 pl-5">
             <li>
-              <code className="font-mono">D</code> はカレンダーの 1 日 1 日です。
+              <code className="font-mono">D</code> には、カレンダーの日付が 1 日ずつ順に入ります。
             </li>
             <li>
               式が <strong>TRUE</strong> になった日に予定を入れます。
