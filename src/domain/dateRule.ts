@@ -193,7 +193,8 @@ export function validateDateRule(rule: DateRule): DateRule {
       }
       return rule;
     case 'formula': {
-      if (rule.expression.trim() === '') throw new DomainError('validation', '式を入力してください');
+      if (rule.expression.trim() === '')
+        throw new DomainError('validation', '式を入力してください');
       let expression: string;
       try {
         // 前の形で書かれていたら、新しい形にして保存する
