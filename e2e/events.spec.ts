@@ -224,6 +224,43 @@ test('会社の休みを設定すると、カレンダーに名前が出る', as
   await expect(page.getByRole('main').getByText('創立記念日').first()).toBeVisible();
 });
 
+test('登録した会社の休みは年まで出て、日付と名前を直せる', async ({ page }) => {
+  await page.goto('./#/settings/workdays');
+  const section = page.getByRole('region', { name: '営業日・休み' });
+  const add = async (date: string, name: string) => {
+    await section.getByLabel('休みの日').fill(date);
+    await section.getByRole('textbox', { name: '休みの名前' }).fill(name);
+    await section.getByRole('button', { name: '休みを追加' }).click();
+    await expect(section.getByText(name)).toBeVisible();
+  };
+  await add('2027-08-12', '夏休み');
+  await add('2027-12-30', '年末の休み');
+  await expect(section.getByText('2027年8月12日(木)')).toBeVisible();
+
+  await section.getByRole('button', { name: '2027年8月12日(木)の休みを編集' }).click();
+  const form = section.getByRole('form', { name: '2027年8月12日(木)の休みの編集' });
+  await expect(form.getByLabel('名前')).toHaveValue('夏休み');
+  await expectAccessible(page, '休みの編集');
+  // ほかの休みと同じ日にはできない（上書きして消さないように）
+  await form.getByLabel('日付').fill('2027-12-30');
+  await expect(form.getByRole('alert')).toBeVisible();
+  await expect(form.getByRole('button', { name: '保存' })).toBeDisabled();
+
+  await form.getByLabel('日付').fill('2028-08-14');
+  await form.getByLabel('名前').fill('お盆休み');
+  await form.getByRole('button', { name: '保存' }).click();
+  await expect(section.getByText('2028年8月14日(月)')).toBeVisible();
+  await expect(section.getByText('お盆休み')).toBeVisible();
+  await expect(section.getByText('夏休み')).toHaveCount(0);
+  await expect(section.getByText('年末の休み')).toBeVisible();
+
+  // Esc で取り消すと、元のまま
+  await section.getByRole('button', { name: '2028年8月14日(月)の休みを編集' }).click();
+  await section.getByRole('form').getByLabel('名前').fill('まちがい');
+  await page.keyboard.press('Escape');
+  await expect(section.getByText('お盆休み')).toBeVisible();
+});
+
 test('月の表示で、祝日（休み）の名前は何日かにまたがる帯に隠れない', async ({ page }) => {
   await page.goto('./#/settings/workdays');
   const section = page.getByRole('region', { name: '営業日・休み' });
