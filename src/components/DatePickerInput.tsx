@@ -27,6 +27,8 @@ interface PickerProps {
   /** 選べるいちばん前の日（日付だけ） */
   min?: string;
   className?: string;
+  /** 日付の文字の代わりに見せる中身。渡すと枠の見た目も付けないので、className で付ける */
+  face?: ReactNode;
 }
 
 /**
@@ -47,6 +49,7 @@ function PickerInput({
   disabled = false,
   min,
   className,
+  face,
 }: PickerProps & { type: 'date' | 'time'; icon: ReactNode; shown: string }) {
   function handleKeyDown(event: KeyboardEvent<HTMLInputElement>) {
     // Tab（フォーカスの移動）と Esc（小窓を閉じる）はそのまま
@@ -62,18 +65,24 @@ function PickerInput({
   return (
     <span
       className={cx(
-        DATE_PICKER_CLASS,
+        face === undefined && DATE_PICKER_CLASS,
         'relative inline-flex items-center gap-1.5 focus-within:border-ai focus-within:ring-1 focus-within:ring-ai',
         disabled ? 'opacity-40' : 'cursor-pointer',
         className,
       )}
     >
-      <span aria-hidden="true" className={cx('tabular-nums', value === '' && 'text-ink-muted')}>
-        {shown}
-      </span>
-      <span aria-hidden="true" className="text-ink-muted">
-        {icon}
-      </span>
+      {face === undefined ? (
+        <>
+          <span aria-hidden="true" className={cx('tabular-nums', value === '' && 'text-ink-muted')}>
+            {shown}
+          </span>
+          <span aria-hidden="true" className="text-ink-muted">
+            {icon}
+          </span>
+        </>
+      ) : (
+        <span aria-hidden="true">{face}</span>
+      )}
       <input
         id={id}
         type={type}

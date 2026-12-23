@@ -6,7 +6,7 @@ import { cx } from '../../lib/cx';
 import { useRepositories } from '../../state/repositoriesContext';
 import { showUndoToast } from '../../state/toastStore';
 import { deleteTaskWithUndo, saveTaskPatch } from '../tasks/taskActions';
-import { captureCardId, decideLater, moveToNote } from './captureActions';
+import { captureCardId, decideDate, decideLater, moveToNote } from './captureActions';
 import { CaptureCardMenu } from './CaptureCardMenu';
 
 /**
@@ -81,6 +81,15 @@ export function CaptureCard({
         </button>
         <CaptureCardMenu
           title={task.title}
+          today={today}
+          onDate={(date) => {
+            // 期日を読み取って残していたカードも、決めたら一覧から外す
+            const dated = task.dueDate !== null;
+            onHide(task.id);
+            void decideDate(repositories, task, date, () => {
+              if (dated) onKeep(task.id);
+            });
+          }}
           onLater={later}
           onNote={() => {
             void moveToNote(repositories, task);

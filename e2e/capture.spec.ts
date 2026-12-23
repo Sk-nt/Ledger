@@ -112,7 +112,7 @@ test('W キーで開き、キーボードだけで整理して元に戻せる', 
   await expect(inboxCards(page)).toHaveCount(1);
   await page.getByRole('button', { name: '「棚を片付ける」を整理する' }).focus();
   await page.keyboard.press('Enter');
-  await expect(page.getByRole('button', { name: 'あとで', exact: true })).toBeFocused();
+  await expect(page.getByRole('button', { name: /^今日/ })).toBeFocused();
   // Esc で閉じると「…」へ戻る
   await page.keyboard.press('Escape');
   await expect(page.getByRole('button', { name: '「棚を片付ける」を整理する' })).toBeFocused();
@@ -168,6 +168,41 @@ test('ダブルクリックで編集の窓を開き、保存・キャンセル�
   await editor(page).getByRole('button', { name: 'キャンセル' }).click();
   await expect(editor(page)).toBeHidden();
   await expect(card(page, '田中さんに電話')).toBeVisible();
+});
+
+test('「…」の「いつやりますか？」で期日を決めると、すべてのタスクへ移る', async ({ page }) => {
+  await logo(page).click();
+  const menu = (name: string) => page.getByRole('dialog', { name: `「${name}」を整理する` });
+  const openMenu = async (name: string) => {
+    await page.getByRole('button', { name: `「${name}」を整理する` }).click();
+    await expect(menu(name).getByText('いつやりますか？')).toBeVisible();
+  };
+  await write(page, '電話する');
+  await write(page, '予約する');
+  await expect(inboxCards(page)).toHaveCount(2);
+
+  await openMenu('電話する');
+  await menu('電話する')
+    .getByRole('button', { name: /^明日/ })
+    .click();
+  await expect(inboxCards(page)).toHaveCount(1);
+  await expect(title(page)).toBeFocused();
+  // 元に戻すと、まだ決めていないカードに戻る
+  await page.getByRole('button', { name: '元に戻す' }).click();
+  await expect(inboxCards(page)).toHaveCount(2);
+  await expect(page.getByRole('button', { name: /の期日を外す$/ })).toHaveCount(0);
+
+  await openMenu('電話する');
+  await menu('電話する').getByRole('button', { name: /^来週/ }).click();
+  await expect(inboxCards(page)).toHaveCount(1);
+  await openMenu('予約する');
+  await menu('予約する').getByLabel('日付を選ぶ').fill('2099-01-15');
+  await expect(inboxCards(page)).toHaveCount(0);
+
+  await openAllTasks(page);
+  await expect(cards(page)).toHaveCount(2);
+  const panel = await openTask(page, '予約する');
+  await expect(panel.getByLabel('期日', { exact: true })).toHaveValue('2099-01-15');
 });
 
 test('クリックで選び、Delete キーでゴミ箱に入れて元に戻せる', async ({ page }) => {

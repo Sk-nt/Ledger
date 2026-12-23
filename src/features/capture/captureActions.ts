@@ -1,5 +1,6 @@
 import type { Repositories } from '../../data/repositories';
 import { memoToNoteBody, parseCaptureDate, type CaptureEntry } from '../../domain/capture';
+import { shortDateLabel } from '../../domain/recurrence';
 import type { DateOnly, ID, Task } from '../../domain/types';
 import { showUndoToast } from '../../state/toastStore';
 import { reportActionError } from '../tasks/taskActions';
@@ -35,6 +36,28 @@ export async function captureEntries(
     }
   }
   return { datedIds, failed };
+}
+
+/** 期日を決めてふつうのタスクにし、「元に戻す」を出す（すでに付いていた期日は、戻すと元の日になる） */
+export async function decideDate(
+  repositories: Repositories,
+  task: Task,
+  dueDate: DateOnly,
+  onUndo: () => void,
+): Promise<void> {
+  try {
+    await repositories.tasks.update(task.id, { dueDate, undecidedAt: null });
+    showUndoToast(`「${task.title}」を${shortDateLabel(dueDate)}のタスクにしました`, async () => {
+      onUndo();
+      await repositories.tasks.update(task.id, {
+        dueDate: task.dueDate,
+        undecidedAt: task.undecidedAt ?? null,
+      });
+    });
+  } catch (error: unknown) {
+    onUndo();
+    reportActionError(error, '保存できませんでした。もう一度お試しください');
+  }
 }
 
 /** あとで：期日のないふつうのタスクにして、「元に戻す」を出す */
