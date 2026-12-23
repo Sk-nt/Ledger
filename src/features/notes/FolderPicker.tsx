@@ -99,7 +99,8 @@ export function FolderPicker({
   }
 
   return (
-    <div className="relative">
+    // 欄も候補も置き場所の幅に合わせる（候補だけ広いと、右のパネルに横のスクロールバーが出る）
+    <div className="relative w-full min-w-56">
       <div className="relative">
         <input
           ref={inputRef}
@@ -129,7 +130,7 @@ export function FolderPicker({
             setOpen(true);
           }}
           onKeyDown={handleKeyDown}
-          className="min-h-8 w-56 rounded-md border border-line bg-paper-raised py-1 pr-7 pl-2 text-sm text-ink placeholder:text-ink-muted focus-visible:outline-hidden"
+          className="min-h-8 w-full rounded-md border border-line bg-paper-raised py-1 pr-7 pl-2 text-sm text-ink placeholder:text-ink-muted focus-visible:outline-hidden"
         />
         <CaretDown
           aria-hidden="true"
@@ -137,7 +138,7 @@ export function FolderPicker({
         />
       </div>
       {open && (
-        <div className="absolute top-full left-0 z-30 mt-1 w-72 rounded-md border border-line bg-paper-raised py-1 shadow-lg">
+        <div className="absolute top-full left-0 z-30 mt-1 w-full rounded-md border border-line bg-paper-raised py-1 shadow-lg">
           <ul id={listId} role="listbox" aria-label="フォルダの候補">
             {shown.map((option, index) => (
               <li

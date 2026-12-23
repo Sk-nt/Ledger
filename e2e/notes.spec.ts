@@ -139,6 +139,16 @@ test('フォルダの中にフォルダを作り、ノートを書いてタス�
   const picker = settings.getByRole('combobox', { name: 'フォルダ', exact: true });
   await expect(picker).toHaveValue('仕事 / 会議');
   await picker.click();
+  // 候補を開いても、パネルの中に横のスクロールバーが出ない
+  await expect(settings.getByRole('listbox', { name: 'フォルダの候補' })).toBeVisible();
+  const overflowing = await settings.evaluate((panel) =>
+    [panel, ...panel.querySelectorAll('*')].some(
+      (element) =>
+        ['auto', 'scroll'].includes(getComputedStyle(element).overflowX) &&
+        element.scrollWidth > element.clientWidth,
+    ),
+  );
+  expect(overflowing).toBe(false);
   await picker.fill('仕事');
   await page.getByRole('option', { name: '仕事', exact: true }).click();
   await expect(picker).toHaveValue('仕事');
