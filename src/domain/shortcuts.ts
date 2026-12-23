@@ -51,6 +51,9 @@ export const SHORTCUT_GROUPS: ShortcutGroup[] = [
       { keys: [['Enter']], description: '書いたものをカードにする' },
       { keys: [['Shift', 'Enter']], description: 'メモの中で改行する' },
       { keys: [[MOUSE_CLICK]], description: 'カードを選ぶ' },
+      { keys: [[MOD_KEY, MOUSE_CLICK]], description: 'カードを 1 枚ずつ選ぶ・外す' },
+      { keys: [['Shift', MOUSE_CLICK]], description: '前に選んだカードからの範囲を選ぶ' },
+      { keys: [[MOD_KEY, 'A']], description: 'すべてのカードを選ぶ（入力欄の外で）' },
       { keys: [[MOUSE_DOUBLE_CLICK]], description: 'カードを編集する' },
       {
         keys: [['Delete'], ['Backspace']],

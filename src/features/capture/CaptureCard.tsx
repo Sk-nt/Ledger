@@ -1,3 +1,4 @@
+import type { MouseEvent } from 'react';
 import { ClockIcon as Clock, PencilLineIcon as Pencil, XIcon as X } from '../../components/icons';
 import { addedLabel } from '../../domain/capture';
 import { shortDateLabel } from '../../domain/recurrence';
@@ -26,7 +27,7 @@ export function CaptureCard({
   task: Task;
   today: DateOnly;
   selected: boolean;
-  onSelect: () => void;
+  onSelect: (event: MouseEvent) => void;
   onEdit: () => void;
   /** 期日が付いても、この画面を開いている間は一覧に残す */
   onKeep: (id: ID) => void;
@@ -52,7 +53,7 @@ export function CaptureCard({
     <li
       data-capture-card
       className={cx(
-        'relative flex min-w-0 flex-col rounded-xl p-3 ring-1 has-[[data-card-title]:focus-visible]:ring-2 has-[[data-card-title]:focus-visible]:ring-ai',
+        'relative flex min-w-0 flex-col select-none rounded-xl p-3 ring-1 has-[[data-card-title]:focus-visible]:ring-2 has-[[data-card-title]:focus-visible]:ring-ai',
         selected ? 'bg-ai-soft ring-ai' : 'bg-paper-raised ring-line',
       )}
     >
@@ -65,7 +66,10 @@ export function CaptureCard({
           aria-pressed={selected}
           title={task.title}
           onClick={onSelect}
-          onDoubleClick={onEdit}
+          onDoubleClick={(event) => {
+            // 続けて選んでいる途中（Ctrl・Shift）では開かない
+            if (!event.ctrlKey && !event.metaKey && !event.shiftKey) onEdit();
+          }}
           className="min-h-8 min-w-0 flex-1 cursor-default truncate text-left text-base font-bold text-ink after:absolute after:inset-0 after:rounded-xl focus-visible:outline-hidden"
         >
           {task.title}

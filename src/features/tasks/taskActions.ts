@@ -30,6 +30,27 @@ export async function deleteTaskWithUndo(repositories: Repositories, task: Task)
   }
 }
 
+/** 選んだタスクをまとめてゴミ箱に入れて、「元に戻す」トーストを出す（1 件なら名前を出す） */
+export async function deleteTasksWithUndo(
+  repositories: Repositories,
+  tasks: readonly Task[],
+): Promise<void> {
+  const [first] = tasks;
+  if (first === undefined) return;
+  if (tasks.length === 1) {
+    await deleteTaskWithUndo(repositories, first);
+    return;
+  }
+  try {
+    const ids = await repositories.tasks.softDeleteMany(tasks.map((task) => task.id));
+    showUndoToast(`${String(tasks.length)} 件を削除しました`, async () => {
+      await repositories.tasks.restore(ids);
+    });
+  } catch (error: unknown) {
+    reportActionError(error, '削除できませんでした。もう一度お試しください');
+  }
+}
+
 /**
  * 完了したタスクをまとめてゴミ箱に入れ、「元に戻す」トーストを出す（2026-12-21 の依頼）。
  * サブタスクも一緒に入る。1 回の書き込みでまとめて入れる（途中までだけ消えることはない）。

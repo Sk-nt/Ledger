@@ -225,6 +225,41 @@ test('クリックで選び、Delete キーでゴミ箱に入れて元に戻せ�
   await expect(card(page, '消すもの')).toBeVisible();
 });
 
+test('Ctrl・Shift＋クリックで複数選び、Delete キーでまとめて消して戻せる', async ({ page }) => {
+  await logo(page).click();
+  for (const [index, name] of ['一', '二', '三', '四'].entries()) {
+    await write(page, name);
+    await expect(inboxCards(page)).toHaveCount(index + 1);
+  }
+  const pressed = page
+    .getByRole('list', { name: '書き出したもの' })
+    .locator('[aria-pressed="true"]');
+
+  await card(page, '一').click();
+  await card(page, '三').click({ modifiers: ['ControlOrMeta'] });
+  await expect(pressed).toHaveText(['三', '一']);
+  await card(page, '三').click({ modifiers: ['ControlOrMeta'] });
+  await expect(pressed).toHaveText(['一']);
+  await card(page, '三').click({ modifiers: ['ControlOrMeta'] });
+  await page.keyboard.press('Delete');
+  await expect(inboxCards(page)).toHaveCount(2);
+  await expect(card(page, '二')).toBeVisible();
+  await expect(card(page, '四')).toBeVisible();
+  await page.getByRole('button', { name: '元に戻す' }).click();
+  await expect(inboxCards(page)).toHaveCount(4);
+
+  // Shift＋クリックで範囲、Esc で外す、Ctrl＋A ですべて
+  await card(page, '四').click();
+  await card(page, '二').click({ modifiers: ['Shift'] });
+  await expect(pressed).toHaveText(['四', '三', '二']);
+  await page.keyboard.press('Escape');
+  await expect(pressed).toHaveCount(0);
+  await page.keyboard.press('ControlOrMeta+a');
+  await expect(pressed).toHaveCount(4);
+  await page.keyboard.press('Delete');
+  await expect(inboxCards(page)).toHaveCount(0);
+});
+
 test('カードの大きさは、メモの長さにかかわらず同じ', async ({ page }) => {
   await logo(page).click();
   await write(page, 'メモなし');
