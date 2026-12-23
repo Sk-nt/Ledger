@@ -38,6 +38,7 @@ export const SHORTCUT_GROUPS: ShortcutGroup[] = [
     entries: [
       { keys: [[MOD_KEY, 'K']], description: 'コマンドパレットを開く（検索・移動・追加）' },
       { keys: [['Q']], description: 'タスクを追加する（入力欄の外で）' },
+      { keys: [['W']], description: '書き出しを開く（入力欄の外で）' },
       { keys: [[MOD_KEY, '/'], ['?']], description: 'この一覧を開く（? は入力欄の外で）' },
       { keys: [[MOD_KEY, ',']], description: '設定を開く' },
       { keys: [['Esc']], description: 'ダイアログ・パネル・メニューを閉じる' },

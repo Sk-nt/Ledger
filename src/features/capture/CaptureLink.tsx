@@ -1,0 +1,42 @@
+import { Link } from 'react-router';
+import { cx } from '../../lib/cx';
+import { useUndecidedTasks } from '../../state/liveData';
+import { LogoMark } from '../sidebar/LogoMark';
+
+/**
+ * 書き出しの画面の入口（Ledger のロゴ。2026-12-23 の依頼）。
+ * まだ決めていないものがあるときは、ロゴの右下に小さい灰色の点だけを付ける。
+ * 作業中に気にならないよう、数字・目立つ色・動きは使わない（件数はマウスを乗せると分かる）
+ */
+export function CaptureLink({
+  current,
+  onNavigate,
+}: {
+  current: boolean;
+  onNavigate?: (() => void) | undefined;
+}) {
+  const undecided = useUndecidedTasks();
+  const count = undecided.status === 'ready' ? undecided.data.length : 0;
+  return (
+    <Link
+      to="/capture"
+      aria-label={count > 0 ? '書き出し（まだ決めていないものがあります）' : '書き出し'}
+      title={count > 0 ? `書き出し（W）：まだ決めていないもの ${String(count)} 件` : '書き出し（W）'}
+      aria-current={current ? 'page' : undefined}
+      onClick={onNavigate}
+      className={cx(
+        'relative inline-flex size-10 shrink-0 items-center justify-center rounded-xl transition-colors hover:bg-paper',
+        current && 'bg-paper ring-1 ring-line',
+      )}
+    >
+      <LogoMark />
+      {count > 0 && (
+        <span
+          aria-hidden="true"
+          data-testid="capture-dot"
+          className="absolute right-0.5 bottom-0.5 size-1.5 rounded-full bg-ink-muted"
+        />
+      )}
+    </Link>
+  );
+}

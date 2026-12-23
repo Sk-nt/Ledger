@@ -75,9 +75,9 @@ export function useCalendarMode(): CalendarView {
   return useStore(lastPlacesStore, (state) => state.calendarMode);
 }
 
-/** いまのページを、その種類の「前回のページ」として覚える（設定の画面は覚えない） */
-export function useRememberPage(area: PlaceArea | 'settings', pathname: string): void {
+/** いまのページを、その種類の「前回のページ」として覚える（設定・書き出しの画面は覚えない） */
+export function useRememberPage(area: PlaceArea | 'settings' | 'capture', pathname: string): void {
   useEffect(() => {
-    if (area !== 'settings') lastPlacesStore.getState().setPage(area, pathname);
+    if (area !== 'settings' && area !== 'capture') lastPlacesStore.getState().setPage(area, pathname);
   }, [area, pathname]);
 }

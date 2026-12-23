@@ -69,11 +69,18 @@ describe('buildTask', () => {
       recurrence: null,
       dateRule: null,
       reminders: null,
+      undecidedAt: null,
       recurrenceSourceId: null,
       inbox: false,
       color: null,
       calendarListId: null,
     });
+  });
+
+  it('期日を付けると、まだ決めていない印は外れる', () => {
+    const task = newTask({ undecidedAt: T1 });
+    expect(task.undecidedAt).toBe(T1);
+    expect(newTask({ undecidedAt: T1, dueDate: '2026-12-25' }).undecidedAt).toBeNull();
   });
 
   it('タイトルの前後の空白を除く', () => {

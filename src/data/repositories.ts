@@ -29,8 +29,10 @@ export type Listener<T> = (value: T) => void;
 export type ErrorListener = (error: unknown) => void;
 
 export interface TaskRepository {
-  /** ゴミ箱に入っていないタスク（order 順） */
+  /** ゴミ箱に入っていないタスク（order 順）。書き出しで、まだ決めていないものは含まない */
   list(): Promise<Task[]>;
+  /** 「書き出し」で書いて、いつやるかをまだ決めていないもの（書いた順） */
+  listUndecided(): Promise<Task[]>;
   /** ゴミ箱のタスク（削除が新しい順） */
   listDeleted(): Promise<Task[]>;
   get(id: ID): Promise<Task | undefined>;
@@ -52,8 +54,10 @@ export interface TaskRepository {
    * ゴミ箱に入っていないタスクは消さない
    */
   purge(ids: readonly ID[]): Promise<number>;
-  /** ゴミ箱に入っていないタスクの変化を購読する */
+  /** ゴミ箱に入っていないタスクの変化を購読する（まだ決めていないものは含まない） */
   subscribe(listener: Listener<Task[]>, onError?: ErrorListener): Unsubscribe;
+  /** 書き出しで、まだ決めていないものの変化を購読する */
+  subscribeUndecided(listener: Listener<Task[]>, onError?: ErrorListener): Unsubscribe;
   /** ゴミ箱のタスク（削除が新しい順）の変化を購読する */
   subscribeDeleted(listener: Listener<Task[]>, onError?: ErrorListener): Unsubscribe;
 }

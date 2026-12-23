@@ -30,7 +30,17 @@ function assertValidParent(tasks: readonly Task[], taskId: ID | null, parentId: 
 export function createTaskRepository(db: KinariDB, deps: RepositoryDeps): TaskRepository {
   async function listActive(): Promise<Task[]> {
     const tasks = await db.tasks.toArray();
-    return sortByOrder(tasks.filter((task) => task.deletedAt === null));
+    // 書き出しで「まだ決めていないもの」は、ここで外す（画面ごとに外すと漏れるため）
+    return sortByOrder(
+      tasks.filter((task) => task.deletedAt === null && task.undecidedAt == null),
+    );
+  }
+
+  async function listUndecided(): Promise<Task[]> {
+    const tasks = await db.tasks.toArray();
+    return sortByOrder(
+      tasks.filter((task) => task.deletedAt === null && task.undecidedAt != null),
+    );
   }
 
   async function listDeleted(): Promise<Task[]> {
@@ -127,6 +137,8 @@ export function createTaskRepository(db: KinariDB, deps: RepositoryDeps): TaskRe
 
   return {
     list: listActive,
+
+    listUndecided,
 
     listDeleted,
 
@@ -257,6 +269,10 @@ export function createTaskRepository(db: KinariDB, deps: RepositoryDeps): TaskRe
 
     subscribe(listener, onError) {
       return subscribeQuery(listActive, listener, onError);
+    },
+
+    subscribeUndecided(listener, onError) {
+      return subscribeQuery(listUndecided, listener, onError);
     },
 
     subscribeDeleted(listener, onError) {

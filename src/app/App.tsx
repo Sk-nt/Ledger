@@ -7,6 +7,7 @@ import { AppLayout } from './AppLayout';
 import { LoginPage } from './pages/LoginPage';
 import { getAppServices } from './bootstrap';
 import { AllTasksPage } from './pages/AllTasksPage';
+import { CapturePage } from './pages/CapturePage';
 import { NotFoundPage } from './pages/NotFoundPage';
 import { ProjectPage } from './pages/ProjectPage';
 import { SmartViewPage } from './pages/SmartViewPage';
@@ -42,6 +43,7 @@ function AppRoutes() {
           <Route path="login" element={<LoginPage />} />
           <Route element={<AppLayout />}>
             <Route index element={<AllTasksPage />} />
+            <Route path="capture" element={<CapturePage />} />
             {/* Inbox（仕分け）はなくした。前のアドレスは「すべてのタスク」へ */}
             <Route path="inbox" element={<Navigate to="/" replace />} />
             {/* 「今日」「今週」はカレンダーの 1 日・週に移したので、前のアドレスは「すべてのタスク」へ */}

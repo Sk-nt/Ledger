@@ -38,6 +38,7 @@ export type TaskEditableFields = Pick<
   | 'color'
   | 'calendarListId'
   | 'reminders'
+  | 'undecidedAt'
 >;
 
 /** 部分更新。undefined の項目は変更しない。null は「値を消す」 */
@@ -68,6 +69,8 @@ export interface NewTaskInput {
   calendarListId?: ID | null;
   /** リマインド（省略すると設定の既定） */
   reminders?: number[] | null;
+  /** 「書き出し」で書いて、いつやるかをまだ決めていない（期日があれば無視する） */
+  undecidedAt?: Timestamp | null;
 }
 
 export interface BuildTaskContext {
@@ -147,6 +150,8 @@ function normalizeTaskFields(fields: TaskEditableFields): TaskEditableFields {
     dateRule:
       fields.dueDate === null || fields.dateRule == null ? null : validateDateRule(fields.dateRule),
     reminders: normalizeReminders(fields.reminders),
+    // 期日があれば、いつやるかは決まっている（どの画面で期日を付けても、書き出しの画面に隠れたままにしない）
+    undecidedAt: fields.dueDate === null ? (fields.undecidedAt ?? null) : null,
   };
 }
 
@@ -172,6 +177,7 @@ export function buildTask(input: NewTaskInput, context: BuildTaskContext): Task 
     color: input.color ?? null,
     calendarListId: input.calendarListId ?? null,
     reminders: input.reminders ?? null,
+    undecidedAt: input.undecidedAt ?? null,
   });
   return {
     id: context.id,
@@ -203,6 +209,7 @@ function editableFieldsOf(task: Task): TaskEditableFields {
     color: task.color,
     calendarListId: task.calendarListId ?? null,
     reminders: task.reminders ?? null,
+    undecidedAt: task.undecidedAt ?? null,
   };
 }
 

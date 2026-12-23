@@ -14,7 +14,8 @@ import { CommandPalette } from '../features/command-palette/CommandPalette';
 import { usePaletteShortcut } from '../features/command-palette/usePaletteShortcut';
 import { useShortcutsShortcut } from '../features/shortcuts/useShortcutsShortcut';
 import { TaskRenameDialog } from '../features/tasks/TaskRenameDialog';
-import { LogoMark } from '../features/sidebar/LogoMark';
+import { CaptureLink } from '../features/capture/CaptureLink';
+import { useCaptureShortcut } from '../features/capture/useCaptureShortcut';
 import { Sidebar } from '../features/sidebar/Sidebar';
 import { areaOf } from '../features/sidebar/area';
 import { WelcomeRedirect } from './WelcomeRedirect';
@@ -129,7 +130,7 @@ function AppHeader({ onSlot }: { onSlot: (element: HTMLDivElement | null) => voi
             </Dialog.Portal>
           </Dialog.Root>
           <span className="flex shrink-0 items-center gap-2 font-semibold text-ink md:hidden">
-            <LogoMark />
+            <CaptureLink current={location.pathname === '/capture'} />
             <span className={cx(onNotes ? 'hidden' : 'hidden sm:inline')}>Ledger</span>
           </span>
           {/* ノートを開いているときは、ここにタイトルが入る */}
@@ -171,6 +172,7 @@ export function AppLayout() {
   // タスクの詳細（全画面）を開いている間は、通知を詳細の中に出す
   const taskOpen = useTaskPanel().openTaskId !== null;
   useQuickAddShortcut();
+  useCaptureShortcut();
   usePaletteShortcut();
   const eventDialogOpen = useEventDialog().target !== null;
   const shortcutsOpen = useShortcutsOpen();
@@ -181,8 +183,12 @@ export function AppLayout() {
   // 幅が足りないときはクイックカレンダーを描かない（隠すだけだと、見えないまま計算し続ける）
   const wide = useMediaQuery(QUICK_CALENDAR_QUERY);
   const editingNote = /^\/notes\/(?!folders\/)[^/]+$/.test(location.pathname);
-  // 設定の画面では、右のクイックカレンダーを出さない
-  const quickCalendar = wide && !editingNote && !location.pathname.startsWith('/settings');
+  // 設定・書き出しの画面では、右のクイックカレンダーを出さない
+  const quickCalendar =
+    wide &&
+    !editingNote &&
+    !location.pathname.startsWith('/settings') &&
+    location.pathname !== '/capture';
   const [slot, setSlot] = useState<HTMLDivElement | null>(null);
   return (
     // 画面全体はスクロールさせず、中身の領域だけをスクロールする（タスクの画面は、さらに一覧の中だけ）

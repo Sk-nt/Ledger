@@ -15,7 +15,7 @@ import { sidePanelStore, useSidePanelOpen } from '../../state/sidePanel';
 import { openShortcuts } from '../../state/shortcutsStore';
 import { setPaletteOpen } from '../../state/paletteStore';
 import type { AppArea } from './area';
-import { LogoMark } from './LogoMark';
+import { CaptureLink } from '../capture/CaptureLink';
 import { useLastPage, type PlaceArea } from '../../state/lastPlaces';
 
 /** 左のアイコンの列（24px）だけは線を 2px にする（ほかは icons.ts の 1.5px） */
@@ -40,7 +40,7 @@ const MENU_ITEM_CLASS =
   'flex min-h-9 w-full items-center gap-2.5 rounded-md px-2.5 text-left text-sm text-ink hover:bg-paper-sunken [&_svg]:size-4 [&_svg]:shrink-0';
 
 /**
- * サイドバーの左端の細い列。上にロゴ、アイコンで「タスク」「ノート」「カレンダー」を切り替え、
+ * サイドバーの左端の細い列。上にロゴ（書き出しの画面を開く）、アイコンで「タスク」「ノート」「カレンダー」を切り替え、
  * いちばん下の ≡ で、ショートカット・設定のメニューを出す。
  * パソコンでは、いまの種類のアイコンを押すとサイドパネルを開け閉めし、ほかの種類のアイコンはその画面へ移ってパネルを開く。
  * スマホのメニュー（drawer）の中では、アイコンを押してもメニューは閉じない（右の一覧から選ぶため）
@@ -63,10 +63,9 @@ export function ActivityRail({
   };
   return (
     <div className="flex w-16 shrink-0 flex-col items-center gap-1 py-4">
-      <span className="mb-4">
-        <LogoMark />
-        <span className="sr-only">Ledger</span>
-      </span>
+      <div className="mb-4">
+        <CaptureLink current={area === 'capture'} onNavigate={onNavigate} />
+      </div>
       <ul className="flex flex-col items-center gap-2">
         {AREAS.map((item) => {
           const current = item.area === area;

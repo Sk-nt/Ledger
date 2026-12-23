@@ -92,6 +92,22 @@ test.describe('PC', () => {
     await expectAccessible(page, 'タスクの詳細');
   });
 
+  test('書き出し', async ({ page }) => {
+    await page.goto('./#/capture');
+    const input = page.getByRole('textbox', { name: '書き出すこと' });
+    await input.fill('請求書を送る 明日');
+    await input.press('Enter');
+    await input.fill('コピー用紙が少ない');
+    await input.press('Enter');
+    await expect(page.getByRole('list', { name: '書き出したもの' }).getByRole('listitem')).toHaveCount(
+      2,
+    );
+    await expectAccessible(page, '書き出し');
+    await page.getByRole('button', { name: '全部出した' }).click();
+    await expect(page.getByRole('heading', { name: 'コピー用紙が少ない' })).toBeVisible();
+    await expectAccessible(page, 'いつやるか決める');
+  });
+
   test('設定', async ({ page }) => {
     await seed(page);
 

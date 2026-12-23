@@ -1,0 +1,79 @@
+import { describe, expect, it } from 'vitest';
+import { captureFields, parseCaptureDate, splitCaptureLines } from './capture';
+
+// 2026-12-23 は水曜日
+const TODAY = '2026-12-23';
+const parse = (text: string, today = TODAY) => parseCaptureDate(text, today);
+
+describe('parseCaptureDate', () => {
+  it.each([
+    ['今日 電話する', '2026-12-23'],
+    ['明日までに見積もり', '2026-12-24'],
+    ['明後日 返信', '2026-12-25'],
+    ['請求書を送る 金曜', '2026-12-25'],
+    ['水曜日に確認', '2026-12-23'],
+    ['火曜 会議', '2026-12-29'],
+    ['今週の金曜 提出', '2026-12-25'],
+    ['来週 発注', '2026-12-28'],
+    ['来週の金曜 締め', '2027-01-01'],
+    ['来週金曜日 締め', '2027-01-01'],
+    ['25日 振込', '2026-12-25'],
+    ['12/25 振込', '2026-12-25'],
+    ['12月25日(金)に振込', '2026-12-25'],
+    ['１２／２５ 振込', '2026-12-25'],
+  ])('%s → %s', (text, expected) => {
+    expect(parse(text)).toBe(expected);
+  });
+
+  it('過ぎた日は、次に来るその日にする（翌月・翌年）', () => {
+    expect(parse('10日 支払い')).toBe('2027-01-10');
+    expect(parse('1/5 新年の挨拶')).toBe('2027-01-05');
+    expect(parse('31日 締め', '2027-02-01')).toBe('2027-03-31');
+    expect(parse('23日 今やる')).toBe(TODAY);
+  });
+
+  it.each([
+    'コピー用紙が少ない',
+    '3日間の研修',
+    '25日分の請求書',
+    '3日以内に返す',
+    '1日1回 確認',
+    '毎週金曜 掃除',
+    '先週の金曜の議事録',
+    '再来週の金曜',
+    '再来週 出張',
+    '来週末 出かける',
+    '第2金曜 会議',
+    '来月25日 更新',
+    '来月の25日 更新',
+    '2/30 ない日',
+    '13/5 ない月',
+    '2027/12/25 年付き',
+    '今日の議事録を明日送る',
+  ])('迷うもの・期日でないものは読み取らない：%s', (text) => {
+    expect(parse(text)).toBeNull();
+  });
+
+  it('同じ日を 2 通りで書いていれば読み取る', () => {
+    expect(parse('12/25（金曜）に送る')).toBe('2026-12-25');
+  });
+});
+
+describe('splitCaptureLines', () => {
+  it('1 行 1 件に分け、空の行と箇条書きの印を除く', () => {
+    expect(splitCaptureLines('・牛乳\r\n\n - 電話 \n  返信\n-5 度')).toEqual([
+      '牛乳',
+      '電話',
+      '返信',
+      '-5 度',
+    ]);
+  });
+});
+
+describe('captureFields', () => {
+  it('長すぎる文は、全文をメモに残す', () => {
+    expect(captureFields('短い')).toEqual({ title: '短い', body: '' });
+    const long = 'あ'.repeat(600);
+    expect(captureFields(long)).toEqual({ title: 'あ'.repeat(500), body: long });
+  });
+});

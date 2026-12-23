@@ -118,6 +118,32 @@ describe('タスク', () => {
   });
 });
 
+describe('書き出し（まだ決めていないもの）', () => {
+  it('ふつうの一覧には出さず、期日を付けるか「あとで」にすると一覧に出る', async () => {
+    const at = new Date(clock).toISOString();
+    const paper = await repos.tasks.create({ title: 'コピー用紙', undecidedAt: at });
+    const call = await repos.tasks.create({ title: '折り返し', undecidedAt: at });
+    expect(await repos.tasks.list()).toEqual([]);
+    expect((await repos.tasks.listUndecided()).map((t) => t.id)).toEqual([paper.id, call.id]);
+
+    await repos.tasks.update(paper.id, { dueDate: '2026-12-25' });
+    await repos.tasks.update(call.id, { undecidedAt: null });
+    expect((await repos.tasks.list()).map((t) => t.id)).toEqual([paper.id, call.id]);
+    expect(await repos.tasks.listUndecided()).toEqual([]);
+  });
+
+  it('ゴミ箱から戻すと、まだ決めていないものに戻る', async () => {
+    const task = await repos.tasks.create({
+      title: 'メモ',
+      undecidedAt: new Date(clock).toISOString(),
+    });
+    const ids = await repos.tasks.softDelete(task.id);
+    expect(await repos.tasks.listUndecided()).toEqual([]);
+    await repos.tasks.restore(ids);
+    expect((await repos.tasks.listUndecided()).map((t) => t.id)).toEqual([task.id]);
+  });
+});
+
 describe('繰り返しタスク', () => {
   // 時計は 2026-12-01（火）
   const weekly = { frequency: 'weekly' as const, interval: 1, weekdays: [1 as const] };

@@ -7,6 +7,7 @@ import {
   FolderOpenIcon as FolderOpen,
   KeyboardIcon as Keyboard,
   ListDashesIcon as ListTodo,
+  PencilSimpleIcon as Pencil,
   PlusIcon as Plus,
   MagnifyingGlassIcon as Search,
   CalendarBlankIcon as CalendarBlank,
@@ -104,6 +105,14 @@ function PaletteBody({ onRun }: { onRun: (run: () => void) => void }) {
         run: () => {
           openQuickAdd({ dueDate: today });
         },
+      },
+      {
+        id: 'capture',
+        section: '操作',
+        label: '頭の中を書き出す',
+        keywords: 'capture dump かきだし 書き出し',
+        icon: <Pencil />,
+        run: go('/capture'),
       },
       {
         id: 'new-note',
