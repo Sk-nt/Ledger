@@ -22,6 +22,8 @@ import { WelcomeRedirect } from './WelcomeRedirect';
 import { QuickCalendar } from '../features/quick-calendar/QuickCalendar';
 import { QuickAddDialog } from '../features/tasks/QuickAddDialog';
 import { useQuickAddShortcut } from '../features/tasks/useQuickAddShortcut';
+import { NoteTabs } from '../features/notes/NoteTabs';
+import { useDiscardEmptyNotes } from '../features/notes/useDiscardEmptyNotes';
 import { useApplyTheme } from '../state/themeStore';
 import { useReminderNotifications } from '../features/notifications/useReminderNotifications';
 import { useMediaQuery } from '../state/media';
@@ -169,6 +171,7 @@ export function AppLayout() {
   const location = useLocation();
   // 左のアイコンで種類を切り替えたとき、前回のページを開けるように覚えておく
   useRememberPage(areaOf(location.pathname), location.pathname);
+  useDiscardEmptyNotes(location.pathname);
   // タスクの詳細（全画面）を開いている間は、通知を詳細の中に出す
   const taskOpen = useTaskPanel().openTaskId !== null;
   useQuickAddShortcut();
@@ -182,7 +185,8 @@ export function AppLayout() {
   useReminderNotifications();
   // 幅が足りないときはクイックカレンダーを描かない（隠すだけだと、見えないまま計算し続ける）
   const wide = useMediaQuery(QUICK_CALENDAR_QUERY);
-  const editingNote = /^\/notes\/(?!folders\/)[^/]+$/.test(location.pathname);
+  const openNoteId = /^\/notes\/(?!folders\/)([^/]+)$/.exec(location.pathname)?.[1];
+  const editingNote = openNoteId !== undefined;
   // 設定・Inbox の画面では、右のクイックカレンダーを出さない
   const onInbox = location.pathname === '/inbox';
   const quickCalendar =
@@ -208,6 +212,7 @@ export function AppLayout() {
       </aside>
 
       <div className="flex min-w-0 flex-1 flex-col">
+        {openNoteId !== undefined && <NoteTabs noteId={openNoteId} />}
         <AppHeader onSlot={setSlot} />
         {/* Inbox は、白い入力欄とカードが浮かんで見えるよう、画面全体を少し暗いグレーにする */}
         <main

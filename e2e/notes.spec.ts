@@ -338,8 +338,9 @@ test('ノートを複数選んで、まとめてフォルダへ移したり消�
   await card('三つ目').click({ modifiers: ['Shift'] });
   await expect(bar).toContainText('3 件選択中');
   await expect(page.getByRole('heading', { level: 1, name: 'すべてのノート' })).toBeVisible();
-  // 角のチェックで 1 枚外す
-  await list.getByRole('checkbox', { name: '「二つ目」を選ぶ' }).uncheck();
+  // もう一度 Ctrl＋クリックで 1 枚外す（チェックボックスは出さない）
+  await expect(list.getByRole('checkbox')).toHaveCount(0);
+  await card('二つ目').click({ modifiers: ['ControlOrMeta'] });
   await expect(bar).toContainText('2 件選択中');
 
   await bar.getByRole('button', { name: 'フォルダへ移動' }).click();
@@ -528,7 +529,7 @@ test('ノートにページを作り、写真と PDF を入れられる', async 
   await expectAccessible(page, 'ページと写真・PDF のあるノート', 'iframe');
 
   // 左上の矢印で閉じると、ページは親のノートへ戻る
-  await page.getByRole('link', { name: 'ノートを閉じる' }).click();
+  await page.getByRole('link', { name: '「旅行の計画」へ戻る' }).click();
   await expect(page.getByRole('textbox', { name: 'ノートのタイトル' })).toHaveValue('旅行の計画');
   await page
     .getByRole('navigation', { name: 'メインメニュー' })
@@ -572,7 +573,10 @@ test('ノートをピン留めすると一覧の先頭に出て、タイトル�
   const pin = page.getByRole('button', { name: '一覧の先頭にピン留め' });
   await expect(pin).toHaveAttribute('aria-pressed', 'true');
   const titleInput = page.getByRole('textbox', { name: 'ノートのタイトル' });
+  await expect(titleInput).toHaveCSS('border-top-color', 'rgba(0, 0, 0, 0)');
   const titleBox = await titleInput.boundingBox();
+  // 短いタイトルなら、欄も短い
+  expect(titleBox?.width).toBeLessThan(140);
   const pinBox = await pin.boundingBox();
   expect(Math.abs((pinBox?.x ?? 0) - ((titleBox?.x ?? 0) + (titleBox?.width ?? 0)))).toBeLessThan(
     12,
@@ -587,6 +591,91 @@ test('ノートをピン留めすると一覧の先頭に出て、タイトル�
   await expect(pin).toHaveAttribute('aria-pressed', 'false');
   await openAllNotes();
   await expect(list.getByRole('link', { name: /ピン留め/ })).toHaveCount(0);
+});
+
+test('開いたノートはタブに並び、切り替えたり閉じたりできる', async ({ page }) => {
+  await (await menu(page, 'notes')).getByRole('link', { name: /^すべてのノート/ }).click();
+  await page.getByRole('main').getByRole('button', { name: '新しいノート' }).first().click();
+  const titleInput = page.getByRole('textbox', { name: 'ノートのタイトル' });
+  const tabs = page.getByRole('navigation', { name: '開いているノート' });
+  const add = tabs.getByRole('button', { name: '新しいノートをタブで開く' });
+  await expect(titleInput).toBeFocused();
+  await page.keyboard.type('一つ目');
+  await page.keyboard.press('Enter');
+  for (const [index, name] of ['二つ目', '三つ目'].entries()) {
+    await add.click();
+    await expect(tabs.getByRole('link')).toHaveCount(index + 2);
+    await expect(titleInput).toBeFocused();
+    await page.keyboard.type(name);
+    await page.keyboard.press('Enter');
+    await expect(tabs.getByRole('link', { name })).toHaveAttribute('aria-current', 'page');
+  }
+  await expect(tabs.getByRole('link')).toHaveText(['一つ目', '二つ目', '三つ目']);
+  await expectAccessible(page, 'ノートのタブ');
+
+  // ページは親のタブにまとまり、タブを戻すと見ていたページが開く
+  const settings = page.getByRole('complementary', { name: 'ノートの設定' });
+  await settings.getByRole('button', { name: 'ページを追加' }).click();
+  await expect(settings.getByText('三つ目のページ')).toBeVisible();
+  await expect(titleInput).toBeFocused();
+  await page.keyboard.type('中のページ');
+  await page.keyboard.press('Enter');
+  await expect(tabs.getByRole('link')).toHaveCount(3);
+
+  // 右のパネルは、閉じると別のタブでも閉じたまま
+  const toggle = page.getByRole('button', { name: 'ノートの設定', exact: true });
+  await toggle.click();
+  await expect(settings).toHaveCount(0);
+  await tabs.getByRole('link', { name: '一つ目' }).click();
+  await expect(titleInput).toHaveValue('一つ目');
+  await expect(settings).toHaveCount(0);
+  await toggle.click();
+  await expect(settings).toBeVisible();
+  await tabs.getByRole('link', { name: '三つ目' }).click();
+  await expect(titleInput).toHaveValue('中のページ');
+
+  // リロードしても残る。開いているタブを閉じると隣へ、最後の 1 枚なら一覧へ
+  await page.reload();
+  await expect(tabs.getByRole('link')).toHaveCount(3);
+  await tabs.getByRole('button', { name: '「一つ目」のタブを閉じる' }).click();
+  await expect(titleInput).toHaveValue('中のページ');
+  await tabs.getByRole('button', { name: '「三つ目」のタブを閉じる' }).click();
+  await expect(titleInput).toHaveValue('二つ目');
+  await tabs.getByRole('button', { name: '「二つ目」のタブを閉じる' }).click();
+  // タブを閉じても、ノートは消えない
+  await expect(
+    page.getByRole('list', { name: 'すべてのノートのノート' }).getByRole('link'),
+  ).toHaveCount(3);
+});
+
+test('何も書かずに離れたノートは残らず、空のページは残る', async ({ page }) => {
+  await (await menu(page, 'notes')).getByRole('link', { name: /^すべてのノート/ }).click();
+  const main = page.getByRole('main');
+  const titleInput = page.getByRole('textbox', { name: 'ノートのタイトル' });
+  await main.getByRole('button', { name: '新しいノート' }).first().click();
+  await expect(titleInput).toBeFocused();
+  await page.getByRole('link', { name: '一覧へ戻る' }).click();
+  await expect(main.getByText('ノートはまだありません')).toBeVisible();
+
+  // タイトルの欄から出ずにブラウザの「戻る」で離れても、書いたものは残る
+  await main.getByRole('button', { name: '新しいノート' }).first().click();
+  await expect(titleInput).toBeFocused();
+  await page.keyboard.type('書きかけ');
+  await page.goBack();
+  const list = main.getByRole('list', { name: 'すべてのノートのノート' });
+  await list.getByRole('link', { name: /^書きかけ/ }).dblclick();
+
+  const pages = page
+    .getByRole('complementary', { name: 'ノートの設定' })
+    .getByRole('region', { name: 'ページ' });
+  await pages.getByRole('button', { name: 'ページを追加' }).click();
+  await expect(titleInput).toHaveValue('');
+  await page.getByRole('link', { name: '「書きかけ」へ戻る' }).click();
+  await expect(titleInput).toHaveValue('書きかけ');
+  await expect(pages.getByRole('link', { name: /^無題のページ/ })).toBeVisible();
+
+  await openSettings(page, 'ゴミ箱');
+  await expect(page.getByText('ゴミ箱は空です')).toBeVisible();
 });
 
 test('開いたフォルダの名前を、見出しの欄でその場で変えられる', async ({ page }) => {

@@ -790,6 +790,23 @@ describe('ノートのページと写真・PDF', () => {
     await expectDomainError(repos.notes.update(page.id, { parentId: 'gone' }), 'not-found');
   });
 
+  it('何も書いていないノートだけを、ゴミ箱に入れずに消す', async () => {
+    const empty = await repos.notes.create({});
+    const titled = await repos.notes.create({ title: '題名' });
+    const written = await repos.notes.create({ body: '<p>本文</p>' });
+    const parent = await repos.notes.create({});
+    const page = await repos.notes.create({ parentId: parent.id });
+    expect(await repos.notes.removeIfEmpty(empty.id)).toBe(true);
+    for (const note of [titled, written, parent]) {
+      expect(await repos.notes.removeIfEmpty(note.id)).toBe(false);
+    }
+    expect(await repos.notes.removeIfEmpty('gone')).toBe(false);
+    expect((await repos.notes.list()).map((n) => n.id).sort()).toEqual(
+      [titled.id, written.id, parent.id, page.id].sort(),
+    );
+    expect(await repos.notes.listDeleted()).toEqual([]);
+  });
+
   it('ページだけを消すと、親のノートは残る', async () => {
     const root = await repos.notes.create({ title: '旅行' });
     const page = await repos.notes.create({ title: '持ち物', parentId: root.id });

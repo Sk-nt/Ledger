@@ -11,6 +11,7 @@ import {
 import { useMemo, useState, type ReactNode } from 'react';
 import { useLocation, useNavigate } from 'react-router';
 import { ConfirmDialog } from '../../components/ui/ConfirmDialog';
+import { useClosingPanel } from '../../components/ui/useClosingPanel';
 import { activeProjects, countOpenTasksByProject, nextProjectColor } from '../../domain/projects';
 import type { Project } from '../../domain/types';
 import { cx } from '../../lib/cx';
@@ -335,23 +336,24 @@ export function Sidebar({ onNavigate, drawer = false }: SidebarProps & { drawer?
   // Inbox の画面では、書くことに集中できるよう一覧を閉じておく（スマホのメニューの中では出す）
   const panelOpen = drawer || area === 'settings' || (open && area !== 'capture');
   // 閉じるときも動かすため、消えるアニメーションが終わるまでパネルを残す（2026-12-21 の依頼）
-  const [shown, setShown] = useState(panelOpen);
-  if (panelOpen && !shown) setShown(true);
-  const closing = shown && !panelOpen;
+  const { shown, closing, onAnimationEnd } = useClosingPanel(panelOpen);
   return (
-    <nav aria-label="メインメニュー" className="flex h-full">
+    <nav aria-label="メインメニュー" className="relative flex h-full">
       <ActivityRail area={area} drawer={drawer} onNavigate={onNavigate} />
       {shown && (
         <div
           // 閉じている途中は読み上げ・操作の対象から外す
           inert={closing}
-          onAnimationEnd={(event) => {
-            if (closing && event.target === event.currentTarget) setShown(false);
-          }}
+          onAnimationEnd={onAnimationEnd}
           className={cx(
             'flex min-w-0 flex-col gap-6 overflow-y-auto border-l border-line px-3 py-5',
             // 開くときに左から少しすべり込む（スマホのドロワーは、ドロワー自体が動くので付けない）
-            drawer ? 'flex-1' : cx('w-60', closing ? 'animate-panel-out' : 'animate-panel-in'),
+            drawer
+              ? 'flex-1'
+              : closing
+                ? // 消える動きを待たずに中身を広げるため、場所を取らずに重ねる（2026-12-23 の依頼）
+                  'absolute inset-y-0 left-full z-30 w-60 animate-panel-out border-r bg-paper-sunken'
+                : 'w-60 animate-panel-in',
           )}
         >
           {area === 'settings' ? (

@@ -62,7 +62,7 @@ export function CaptureCardList({
       {tasks.length > 0 && (
         <ul
           aria-label="書き出したもの"
-          className="mx-auto mt-24 grid max-w-5xl gap-3 sm:grid-cols-2 lg:grid-cols-3"
+          className="mx-auto mt-24 grid max-w-6xl gap-3 sm:grid-cols-2 lg:grid-cols-4"
         >
           {tasks.map((task) => (
             <CaptureCard

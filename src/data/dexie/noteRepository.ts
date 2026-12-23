@@ -133,6 +133,18 @@ export function createNoteRepository(db: KinariDB, deps: RepositoryDeps): NoteRe
       return db.transaction('rw', db.notes, () => removeOne(id, timestamp(deps)));
     },
 
+    removeIfEmpty(id) {
+      return db.transaction('rw', db.notes, db.noteFiles, db.localNoteFiles, async () => {
+        const note = await db.notes.get(id);
+        if (!note || note.deletedAt != null) return false;
+        if (note.title.trim() !== '' || note.body.trim() !== '') return false;
+        // ゴミ箱のページも、戻すときに親が要るので数える
+        if ((await db.notes.filter((other) => other.parentId === id).count()) > 0) return false;
+        await hardDelete([id]);
+        return true;
+      });
+    },
+
     createMany(inputs) {
       return db.transaction('rw', db.notes, async () => {
         const created: Note[] = [];

@@ -158,6 +158,8 @@ export interface NoteRepository {
    * すぐの「元に戻す」のための、入れる前の中身を返す
    */
   remove(id: ID): Promise<RemovedNotes>;
+  /** タイトルも本文もページもないノートなら、ゴミ箱に入れずに消す。消したかどうかを返す */
+  removeIfEmpty(id: ID): Promise<boolean>;
   /** 消したノートを、そのままの中身（ID・日時も）で戻す（「元に戻す」） */
   restore(removed: RemovedNotes): Promise<void>;
   /** まとめて作る。1 つのトランザクションで、1 件でも失敗したら何も作らない */

@@ -204,7 +204,7 @@ export function NoteBoard({
     setSelection({ scope, ids: new Set() });
     setFolderSelection({ scope, id: folder.id });
   }
-  // Shift＋クリックで範囲を選ぶときの起点（最後に Ctrl＋クリック・チェックしたノート）
+  // Shift＋クリックで範囲を選ぶときの起点（最後にクリックしたノート）
   const anchorRef = useRef<ID | null>(null);
   const [moveOpen, setMoveOpen] = useState(false);
   const [deletingSelection, setDeletingSelection] = useState(false);
@@ -780,7 +780,7 @@ export function NoteBoard({
                                 disabled={cardMenus.disabled}
                                 onContextMenu={stopToParentMenu}
                               >
-                                <div className="group relative">
+                                <div>
                                   <NoteCard
                                     note={note}
                                     selected={selected.has(note.id)}
@@ -792,25 +792,6 @@ export function NoteBoard({
                                     onCardClick={onCardClick}
                                     onCardDoubleClick={onCardDoubleClick}
                                   />
-                                  {/* キーボードや指でも選べるよう、角にチェックを置く（ふだんは触れたときだけ見せる） */}
-                                  <span
-                                    className={cx(
-                                      'absolute top-2 right-2 flex size-7 items-center justify-center rounded-md bg-paper-raised/90 transition-opacity',
-                                      selected.size > 0 || coarse
-                                        ? 'opacity-100'
-                                        : 'opacity-0 group-hover:opacity-100 focus-within:opacity-100',
-                                    )}
-                                  >
-                                    <input
-                                      type="checkbox"
-                                      checked={selected.has(note.id)}
-                                      onChange={() => {
-                                        toggleSelected(note.id);
-                                      }}
-                                      aria-label={`「${noteTitle(note)}」を選ぶ`}
-                                      className="size-4 cursor-pointer accent-ai"
-                                    />
-                                  </span>
                                 </div>
                               </ContextMenu.Trigger>
                               <ContextMenu.Portal>
@@ -1082,7 +1063,7 @@ const NoteCardFace = memo(function NoteCardFace({ note }: { note: Note }) {
 });
 
 const NOTE_CARD_CLASS =
-  'flex aspect-[3/4] flex-col gap-2 overflow-hidden rounded-lg border p-4 pr-10 transition-shadow';
+  'flex aspect-[3/4] flex-col gap-2 overflow-hidden rounded-lg border p-4 transition-shadow';
 
 /** ノートのカード。ノート・選択・薄く残す状態が変わらなければ描き直さない */
 const NoteCard = memo(function NoteCard({
@@ -1134,6 +1115,7 @@ function NoteDragOverlay({ note, count }: { note: Note; count: number }) {
       className={cx(
         NOTE_CARD_CLASS,
         'relative cursor-grabbing border-line bg-paper-raised shadow-xl ring-1 ring-ai/40',
+        count > 1 && 'pr-14',
       )}
     >
       <NoteCardFace note={note} />

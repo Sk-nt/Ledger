@@ -11,6 +11,7 @@ import {
   XIcon as X,
 } from '../../components/icons';
 import { Button } from '../../components/ui/Button';
+import { useClosingPanel } from '../../components/ui/useClosingPanel';
 import { ConfirmDialog } from '../../components/ui/ConfirmDialog';
 import { EmptyState, ErrorState, LoadingState } from '../../components/ui/States';
 import { folderPath, noteTitle, pagesOf } from '../../domain/notes';
@@ -49,6 +50,8 @@ export function NotePage() {
   const folders = useNoteFolders();
   const tasks = useTasks();
   const statuses = useStatuses();
+  // 広い画面で右のパネルを出しているか。タブで別のノートへ移っても、閉じたままにする
+  const [wideOpen, setWideOpen] = useState(true);
 
   if ([notes, folders, tasks, statuses].some((s) => s.status === 'error')) {
     return (
@@ -92,6 +95,8 @@ export function NotePage() {
       folders={folders.data}
       tasks={tasks.data}
       statuses={statuses.data}
+      wideOpen={wideOpen}
+      onWideOpenChange={setWideOpen}
     />
   );
 }
@@ -102,12 +107,16 @@ function NoteEditor({
   folders,
   tasks,
   statuses,
+  wideOpen,
+  onWideOpenChange,
 }: {
   note: Note;
   notes: readonly Note[];
   folders: readonly NoteFolder[];
   tasks: readonly Task[];
   statuses: readonly StatusDef[];
+  wideOpen: boolean;
+  onWideOpenChange: (open: boolean) => void;
 }) {
   const repositories = useRepositories();
   const navigate = useNavigate();
@@ -159,18 +168,26 @@ function NoteEditor({
   const focusTitle = (location.state as { focusTitle?: boolean } | null)?.focusTitle === true;
   // 右のパネル（ノートの設定）。広い画面でははじめから出し、狭い画面では押したときだけ上に重ねて出す
   const wideScreen = useMediaQuery(WIDE_QUERY);
-  const [panelChoice, setPanelChoice] = useState<boolean | null>(null);
-  const showPanel = panelChoice ?? wideScreen;
+  const [narrowOpen, setNarrowOpen] = useState(false);
+  const showPanel = wideScreen ? wideOpen : narrowOpen;
+  const panel = useClosingPanel(showPanel);
+  // 開け閉めしたときだけ動かす（タブで切り替えるたびに動くと、ちらついて見える）
+  const [toggled, setToggled] = useState(false);
+  function setShowPanel(open: boolean) {
+    setToggled(true);
+    if (wideScreen) onWideOpenChange(open);
+    else setNarrowOpen(open);
+  }
   const panelId = useId();
 
   return (
-    <div className="flex h-full">
+    <div className="relative flex h-full overflow-hidden">
       {/* タイトルは、画面上部のバーの左側（検索窓の反対側）に出す */}
       <HeaderSlot>
         <Link
           to={closeTo}
-          aria-label="ノートを閉じる"
-          title={parent ? `閉じて「${noteTitle(parent)}」へ戻る` : '閉じて一覧へ戻る'}
+          aria-label={parent ? `「${noteTitle(parent)}」へ戻る` : '一覧へ戻る'}
+          title={parent ? `「${noteTitle(parent)}」へ戻る` : '一覧へ戻る'}
           className="inline-flex size-9 shrink-0 items-center justify-center rounded-md text-ink-muted hover:bg-paper-sunken hover:text-ink"
         >
           <ArrowLeft aria-hidden="true" className="size-5" />
@@ -212,7 +229,7 @@ function NoteEditor({
           aria-controls={showPanel ? panelId : undefined}
           className={cx('shrink-0 px-2', showPanel && 'bg-paper-sunken text-ink')}
           onClick={() => {
-            setPanelChoice(!showPanel);
+            setShowPanel(!showPanel);
           }}
         >
           <SidebarSimple aria-hidden="true" className="size-5 -scale-x-100" />
@@ -302,19 +319,25 @@ function NoteEditor({
         )}
       </div>
 
-      {showPanel && (
+      {panel.shown && (
         <aside
           id={panelId}
           aria-label="ノートの設定"
           onKeyDown={(event) => {
             if (!wideScreen && event.key === 'Escape' && !event.defaultPrevented) {
-              setPanelChoice(false);
+              setShowPanel(false);
             }
           }}
+          // 閉じている途中は読み上げ・操作の対象から外す
+          inert={panel.closing}
+          onAnimationEnd={panel.onAnimationEnd}
           className={cx(
             // 上の設定・ページの一覧・下の削除ボタンを縦に並べ、ページの一覧だけをスクロールする（2026-12-18 の依頼）
             'flex w-80 shrink-0 flex-col gap-6 overflow-hidden border-l border-line bg-paper px-4 py-4',
             !wideScreen && 'fixed inset-y-0 right-0 z-30 max-w-[85vw] shadow-xl',
+            // 消える動きを待たずに本文を広げるため、場所を取らずに重ねる
+            wideScreen && panel.closing && 'absolute inset-y-0 right-0 z-30',
+            panel.closing ? 'animate-panel-right-out' : toggled && 'animate-panel-right-in',
           )}
         >
           {/* 上の設定。ふだんはスクロールしないが、画面が低くて入りきらないときだけこの中でスクロールする */}
@@ -326,7 +349,7 @@ function NoteEditor({
                   aria-label="ノートの設定を閉じる"
                   className="px-2"
                   onClick={() => {
-                    setPanelChoice(false);
+                    setShowPanel(false);
                   }}
                 >
                   <X aria-hidden="true" className="size-4" />
@@ -446,15 +469,31 @@ function TitleInput({
 }) {
   const [draft, setDraft] = useState(note.title);
   const ref = useRef<HTMLInputElement>(null);
+  // 書き換えたまま、まだ保存していないか（ほかの場所で変えた名前を、古い文字で上書きしないように）
+  const dirtyRef = useRef(false);
 
   useEffect(() => {
     if (autoFocus) ref.current?.focus();
   }, [autoFocus]);
 
   function commit() {
+    if (!dirtyRef.current) return;
+    dirtyRef.current = false;
     const next = draft.trim();
     if (next !== note.title) onSave(next);
   }
+
+  // 欄から出ずに画面を離れたとき（ブラウザの「戻る」など）も、書いたタイトルを保存する
+  const commitRef = useRef(commit);
+  useEffect(() => {
+    commitRef.current = commit;
+  });
+  useEffect(
+    () => () => {
+      commitRef.current();
+    },
+    [],
+  );
 
   function handleKeyDown(event: KeyboardEvent<HTMLInputElement>) {
     if (event.nativeEvent.isComposing) return;
@@ -464,14 +503,14 @@ function TitleInput({
     }
   }
 
-  // 枠はいつも出し、入力中は青い枠ではなく影で示す（Inbox の入力欄と同じ。2026-12-23 の依頼）。
-  // 欄の幅を文字の長さに合わせる：同じ文字の見えない span と欄を、グリッドの同じマスに重ねる
-  // （span の幅がマスの幅になる。長すぎるときは、あいた幅までで欄の中をスクロールする）
+  // ふだんは枠なし、入力中だけ細い枠と影を出す（2026-12-23 の依頼）。
+  // 欄の幅を文字の長さに合わせる：同じ文字の見えない span で幅を決め、欄をその上に重ねる
+  // （欄そのものは約 20 文字分より縮まないので、幅の計算に入れない。長すぎるときは欄の中をスクロールする）
   return (
-    <div className="grid min-w-0 grid-cols-[minmax(0,max-content)]">
+    <div className="relative min-w-0">
       <span
         aria-hidden="true"
-        className="invisible col-start-1 row-start-1 overflow-hidden border border-transparent px-2 py-1 text-lg font-semibold whitespace-pre"
+        className="invisible block overflow-hidden border border-transparent py-1 pr-2.5 pl-2 text-lg font-semibold whitespace-pre"
       >
         {draft === '' ? '無題のノート' : draft}
       </span>
@@ -481,11 +520,12 @@ function TitleInput({
         placeholder="無題のノート"
         aria-label="ノートのタイトル"
         onChange={(event) => {
+          dirtyRef.current = true;
           setDraft(event.target.value);
         }}
         onBlur={commit}
         onKeyDown={handleKeyDown}
-        className="col-start-1 row-start-1 w-full min-w-0 rounded-md border border-line bg-paper-raised px-2 py-1 text-lg font-semibold text-ink transition-shadow placeholder:text-ink-muted/60 focus:shadow-md focus-visible:outline-hidden"
+        className="absolute inset-0 w-full rounded-md border border-transparent bg-transparent px-2 py-1 text-lg font-semibold text-ink transition-shadow placeholder:text-ink-muted/60 focus:border-line focus:bg-paper-raised focus:shadow-md focus-visible:outline-hidden"
       />
     </div>
   );

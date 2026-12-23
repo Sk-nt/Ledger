@@ -2,6 +2,7 @@ import type { NavigateFunction } from 'react-router';
 import type { Repositories } from '../../data/repositories';
 import { noteTitle } from '../../domain/notes';
 import type { ID, Note } from '../../domain/types';
+import { markNewNote } from '../../state/newNotes';
 import { showToast } from '../../state/toastStore';
 import { reportActionError } from '../tasks/taskActions';
 
@@ -17,7 +18,11 @@ export function createNoteAndOpen(
       taskIds: input.taskIds ?? [],
       parentId: input.parentId ?? null,
     })
-    .then((note) => navigate(`/notes/${note.id}`, { state: { focusTitle: true } }))
+    .then((note) => {
+      // 何も書かずに離れたら消す。ページは、空のままでも残す（2026-12-23 の依頼）
+      if (note.parentId == null) markNewNote(note.id);
+      return navigate(`/notes/${note.id}`, { state: { focusTitle: true } });
+    })
     .catch((error: unknown) => {
       reportActionError(error, 'ノートを作れませんでした。もう一度お試しください');
     });
