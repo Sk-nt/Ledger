@@ -143,6 +143,66 @@ function barClass(task: Task, statuses: readonly StatusDef[]) {
   );
 }
 
+/** ドラッグ中のゴースト：いま離すとこうなる、という日付と行 */
+interface Ghost {
+  /** 新しい日付を入れたタスク */
+  task: Task;
+  rowKey: string;
+}
+
+/** ゴーストの段。同じ行なら元の帯の段、ほかの行なら重ならない段（なければ先頭） */
+function ghostLane(
+  segments: readonly WeekSegment[],
+  taskId: string,
+  startColumn: number,
+  endColumn: number,
+): number {
+  const own = segments.find((segment) => segment.task.id === taskId);
+  if (own) return own.lane;
+  const lanes = segments.reduce((max, segment) => Math.max(max, segment.lane + 1), 1);
+  for (let lane = 0; lane < lanes; lane += 1) {
+    const free = segments.every(
+      (s) => s.lane !== lane || s.endColumn < startColumn || s.startColumn > endColumn,
+    );
+    if (free) return lane;
+  }
+  return 0;
+}
+
+/** 帯を動かしている間、離したあとの位置と長さを点線の枠で見せる */
+function GhostBar({
+  ghost,
+  days,
+  segments,
+  statuses,
+}: {
+  ghost: Ghost;
+  days: readonly DateOnly[];
+  segments: readonly WeekSegment[];
+  statuses: readonly StatusDef[];
+}) {
+  const [segment] = layoutWeek(days, [ghost.task]);
+  if (segment === undefined) return null;
+  const lane = ghostLane(segments, ghost.task.id, segment.startColumn, segment.endColumn);
+  return (
+    <div
+      aria-hidden="true"
+      data-timeline-ghost=""
+      style={{
+        ...barProps(taskColor(ghost.task)).style,
+        gridColumn: `${String(segment.startColumn + 2)} / ${String(segment.endColumn + 3)}`,
+        gridRow: lane + 1,
+      }}
+      className={cx(
+        barClass(ghost.task, statuses),
+        'pointer-events-none relative z-[15] mx-0.5 my-0.5 opacity-75 outline-2 outline-ink outline-dashed',
+      )}
+    >
+      <span className="truncate">{displayTitle(ghost.task)}</span>
+    </div>
+  );
+}
+
 /** 今の時刻の位置の赤い縦線。時計に合わせて描き直すのはここだけ（2026-12-21） */
 function NowMarker() {
   const now = useNow();
@@ -224,6 +284,7 @@ function ResizeHandle({
 
 function TaskBar({
   segment,
+  dimmed,
   statuses,
   hintId,
   onOpen,
@@ -231,6 +292,8 @@ function TaskBar({
   onStepRow,
 }: {
   segment: WeekSegment;
+  /** 動かしている間は、元の帯を薄くする（端のつまみのときも） */
+  dimmed: boolean;
   statuses: readonly StatusDef[];
   /** 操作の説明の id */
   hintId: string;
@@ -286,7 +349,7 @@ function TaskBar({
             'cursor-grab hover:brightness-95 active:cursor-grabbing',
             segment.continuesBefore && 'rounded-l-none',
             segment.continuesAfter && 'rounded-r-none',
-            isDragging && 'opacity-40',
+            (isDragging || dimmed) && 'opacity-40',
           )}
         >
           <span className="truncate">{displayTitle(task)}</span>
@@ -555,6 +618,7 @@ function ScrollTimeline({
   const today = useToday();
   const hintId = useId();
   const [activeTaskId, setActiveTaskId] = useState<string | null>(null);
+  const [ghost, setGhost] = useState<Ghost | null>(null);
   // 掴んだときにポインター（キーボードなら帯）の下にあった日
   const fromRef = useRef<DateOnly | null>(null);
 
@@ -815,30 +879,48 @@ function ScrollTimeline({
     setActiveTaskId(kind === 'move' ? (taskOf(active.id)?.id ?? null) : null);
   }
 
-  function handleDragOver({ over }: DragOverEvent) {
-    if (fromRef.current === null && over) fromRef.current = parseCellId(over.id).date;
+  /** いま離したときの変更。ゴーストと、離したときの保存の両方で使う */
+  function dragPatch(
+    task: Task,
+    activeId: UniqueIdentifier,
+    overId: UniqueIdentifier,
+    from: DateOnly | null,
+  ): TaskPatch {
+    const { kind } = parseDragId(activeId);
+    const { rowKey, date: to } = parseCellId(overId);
+    if (kind !== 'move') return resizeTaskDates(task, kind, to) ?? {};
+    let patch: TaskPatch = {};
+    if (from !== null && to !== from) patch = moveTaskDates(task, from, to);
+    if (projectId === null && rowKey !== rowKeyOf(task)) {
+      patch = { ...patch, projectId: rowKey === NO_PROJECT ? null : rowKey };
+    }
+    return patch;
+  }
+
+  function handleDragOver({ active, over }: DragOverEvent) {
+    const task = taskOf(active.id);
+    if (!task || !over) {
+      setGhost(null);
+      return;
+    }
+    const target = parseCellId(over.id);
+    fromRef.current ??= target.date;
+    // 端のつまみは期間だけを変えるので、ほかの行の上へ動いても元の行に出す
+    const moving = parseDragId(active.id).kind === 'move';
+    setGhost({
+      task: { ...task, ...dragPatch(task, active.id, over.id, fromRef.current) },
+      rowKey: moving ? target.rowKey : rowKeyOf(task),
+    });
   }
 
   function handleDragEnd({ active, over }: DragEndEvent) {
     setActiveTaskId(null);
+    setGhost(null);
     const task = taskOf(active.id);
     const from = fromRef.current;
     fromRef.current = null;
     if (!task || !over) return;
-    const { kind } = parseDragId(active.id);
-    const { rowKey, date: to } = parseCellId(over.id);
-    let patch: TaskPatch = {};
-    if (kind === 'move') {
-      if (from !== null && to !== from) patch = moveTaskDates(task, from, to);
-      if (projectId === null) {
-        const nextProject = rowKey === NO_PROJECT ? null : rowKey;
-        const currentKey = rowKeyOf(task);
-        const currentRow = currentKey === NO_PROJECT ? null : currentKey;
-        if (nextProject !== currentRow) patch = { ...patch, projectId: nextProject };
-      }
-    } else {
-      patch = resizeTaskDates(task, kind, to) ?? {};
-    }
+    const patch = dragPatch(task, active.id, over.id, from);
     if (Object.keys(patch).length === 0) return;
     saveTaskPatch(
       repositories,
@@ -861,6 +943,7 @@ function ScrollTimeline({
         onDragEnd={handleDragEnd}
         onDragCancel={() => {
           setActiveTaskId(null);
+          setGhost(null);
           fromRef.current = null;
         }}
         accessibility={{
@@ -973,6 +1056,7 @@ function ScrollTimeline({
                     <TaskBar
                       key={segment.task.id}
                       segment={segment}
+                      dimmed={ghost?.task.id === segment.task.id}
                       statuses={statuses}
                       hintId={hintId}
                       onOpen={openTask}
@@ -980,18 +1064,35 @@ function ScrollTimeline({
                       onStepRow={stepRow}
                     />
                   ))}
+                  {ghost?.rowKey === row.key && (
+                    <GhostBar ghost={ghost} days={days} segments={segments} statuses={statuses} />
+                  )}
                 </div>
               );
             })}
           </div>
         </div>
-        <DragOverlay>
+        {/* 離した位置はゴーストで見せているので、元の位置へ戻る動きは付けない */}
+        <DragOverlay dropAnimation={null}>
           {activeTask && (
             <div
               style={barProps(taskColor(activeTask)).style}
               className={cx(barClass(activeTask, statuses), 'shadow-lg ring-1 ring-ai/40')}
             >
               {displayTitle(activeTask)}
+            </div>
+          )}
+          {/* 変わったあとの日付を、マウスのそばに出す */}
+          {ghost && (
+            <div
+              aria-hidden="true"
+              data-timeline-dates=""
+              className={cx(
+                'w-max rounded-md bg-paper-raised px-2 py-1 text-xs font-medium text-ink shadow-lg ring-1 ring-line',
+                activeTask ? 'mt-1' : 'mt-7',
+              )}
+            >
+              {spanLabel(ghost.task)}
             </div>
           )}
         </DragOverlay>

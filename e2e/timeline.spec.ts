@@ -239,3 +239,46 @@ test('端のつまみを矢印キーで動かすと、期間が伸びる', async
     forward ? { start: iso(0), due: iso(delta) } : { start: iso(delta), due: iso(0) },
   );
 });
+
+test('マウスで帯を動かす間、離したあとの位置と日付をゴーストで見せる', async ({ page }) => {
+  await page.getByRole('button', { name: '2週', exact: true }).click();
+  const bar = row(page, '引っ越し').getByRole('button', { name: /^見積もり/ });
+  const ghost = page.locator('[data-timeline-ghost]');
+  const dates = page.locator('[data-timeline-dates]');
+  const centerOf = async (target: typeof bar) => {
+    const box = await target.boundingBox();
+    if (box === null) throw new Error('帯の位置がわかりません');
+    return { x: box.x + box.width / 2, y: box.y + box.height / 2, width: box.width };
+  };
+  await expect(bar).toBeInViewport();
+  // 1 日だけの帯の幅（左右に 2px ずつの余白）から、1 日の列の幅を出す
+  const one = await centerOf(bar);
+  // 2 週の表示は週の始まりから。右端に近いことはないので、いつも右へ動かせる
+  const dayWidth = one.width + 4;
+
+  // 期日のつまみを 2 日先へ：帯が 3 日分に伸びて見える
+  const handle = await centerOf(page.getByRole('button', { name: '「見積もり」の期日を変える' }));
+  await page.mouse.move(handle.x, handle.y);
+  await page.mouse.down();
+  await page.mouse.move(handle.x + 10, handle.y, { steps: 3 });
+  await page.mouse.move(one.x + dayWidth * 2, handle.y, { steps: 10 });
+  await expect(ghost).toBeVisible();
+  await expect(dates).toHaveText(new RegExp(`${dayLabel(0)}から${dayLabel(2)}まで`));
+  expect((await ghost.boundingBox())?.width ?? 0).toBeGreaterThan(dayWidth * 2.5);
+  await page.mouse.up();
+  await expect(ghost).toHaveCount(0);
+  await expect(bar).toHaveAccessibleName(new RegExp(`${dayLabel(0)}から${dayLabel(2)}まで`));
+
+  // 帯そのものを 1 日先へ。Esc でやめると何も変わらない
+  await page.mouse.move(one.x, one.y);
+  await page.mouse.down();
+  await page.mouse.move(one.x + 10, one.y, { steps: 3 });
+  await page.mouse.move(one.x + dayWidth, one.y, { steps: 10 });
+  await expect(dates).toHaveText(new RegExp(`${dayLabel(1)}から${dayLabel(3)}まで`));
+  await page.keyboard.press('Escape');
+  await expect(ghost).toHaveCount(0);
+  // 帯の上で離すとクリックになって詳細が開くので、外へ出してから離す
+  await page.mouse.move(one.x, 5);
+  await page.mouse.up();
+  await expect(bar).toHaveAccessibleName(new RegExp(`${dayLabel(0)}から${dayLabel(2)}まで`));
+});
