@@ -118,7 +118,7 @@ describe('タスク', () => {
   });
 });
 
-describe('書き出し（まだ決めていないもの）', () => {
+describe('Inbox（まだ決めていないもの）', () => {
   it('ふつうの一覧には出さず、期日を付けるか「あとで」にすると一覧に出る', async () => {
     const at = new Date(clock).toISOString();
     const paper = await repos.tasks.create({ title: 'コピー用紙', undecidedAt: at });

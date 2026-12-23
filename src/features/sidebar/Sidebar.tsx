@@ -332,7 +332,7 @@ function CalendarLinks({ onNavigate }: SidebarProps) {
 export function Sidebar({ onNavigate, drawer = false }: SidebarProps & { drawer?: boolean }) {
   const area = areaOf(useLocation().pathname);
   const open = useSidePanelOpen();
-  // 書き出しの画面では、書くことに集中できるよう一覧を閉じておく（スマホのメニューの中では出す）
+  // Inbox の画面では、書くことに集中できるよう一覧を閉じておく（スマホのメニューの中では出す）
   const panelOpen = drawer || area === 'settings' || (open && area !== 'capture');
   // 閉じるときも動かすため、消えるアニメーションが終わるまでパネルを残す（2026-12-21 の依頼）
   const [shown, setShown] = useState(panelOpen);

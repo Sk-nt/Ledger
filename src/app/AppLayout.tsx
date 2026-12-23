@@ -130,7 +130,7 @@ function AppHeader({ onSlot }: { onSlot: (element: HTMLDivElement | null) => voi
             </Dialog.Portal>
           </Dialog.Root>
           <span className="flex shrink-0 items-center gap-2 font-semibold text-ink md:hidden">
-            <CaptureLink current={location.pathname === '/capture'} />
+            <CaptureLink current={location.pathname === '/inbox'} />
             <span className={cx(onNotes ? 'hidden' : 'hidden sm:inline')}>Ledger</span>
           </span>
           {/* ノートを開いているときは、ここにタイトルが入る */}
@@ -183,12 +183,12 @@ export function AppLayout() {
   // 幅が足りないときはクイックカレンダーを描かない（隠すだけだと、見えないまま計算し続ける）
   const wide = useMediaQuery(QUICK_CALENDAR_QUERY);
   const editingNote = /^\/notes\/(?!folders\/)[^/]+$/.test(location.pathname);
-  // 設定・書き出しの画面では、右のクイックカレンダーを出さない
+  // 設定・Inbox の画面では、右のクイックカレンダーを出さない
   const quickCalendar =
     wide &&
     !editingNote &&
     !location.pathname.startsWith('/settings') &&
-    location.pathname !== '/capture';
+    location.pathname !== '/inbox';
   const [slot, setSlot] = useState<HTMLDivElement | null>(null);
   return (
     // 画面全体はスクロールさせず、中身の領域だけをスクロールする（タスクの画面は、さらに一覧の中だけ）

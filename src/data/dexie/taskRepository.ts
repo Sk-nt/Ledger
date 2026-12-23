@@ -30,7 +30,7 @@ function assertValidParent(tasks: readonly Task[], taskId: ID | null, parentId: 
 export function createTaskRepository(db: KinariDB, deps: RepositoryDeps): TaskRepository {
   async function listActive(): Promise<Task[]> {
     const tasks = await db.tasks.toArray();
-    // 書き出しで「まだ決めていないもの」は、ここで外す（画面ごとに外すと漏れるため）
+    // Inbox で「まだ決めていないもの」は、ここで外す（画面ごとに外すと漏れるため）
     return sortByOrder(tasks.filter((task) => task.deletedAt === null && task.undecidedAt == null));
   }
 

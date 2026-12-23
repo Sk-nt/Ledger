@@ -4,7 +4,7 @@ import { useUndecidedTasks } from '../../state/liveData';
 import { LogoMark } from '../sidebar/LogoMark';
 
 /**
- * 書き出しの画面の入口（Ledger のロゴ。2026-12-23 の依頼）。
+ * Inbox の画面の入口（Ledger のロゴ。2026-12-23 の依頼）。
  * まだ決めていないものがあるときは、ロゴの右下に小さい灰色の点だけを付ける。
  * 作業中に気にならないよう、数字・目立つ色・動きは使わない（件数はマウスを乗せると分かる）
  */
@@ -19,10 +19,10 @@ export function CaptureLink({
   const count = undecided.status === 'ready' ? undecided.data.length : 0;
   return (
     <Link
-      to="/capture"
-      aria-label={count > 0 ? '書き出し（まだ決めていないものがあります）' : '書き出し'}
+      to="/inbox"
+      aria-label={count > 0 ? 'Inbox（まだ決めていないものがあります）' : 'Inbox'}
       title={
-        count > 0 ? `書き出し（W）：まだ決めていないもの ${String(count)} 件` : '書き出し（W）'
+        count > 0 ? `Inbox（W）：まだ決めていないもの ${String(count)} 件` : 'Inbox（W）'
       }
       aria-current={current ? 'page' : undefined}
       onClick={onNavigate}

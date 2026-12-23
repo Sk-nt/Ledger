@@ -381,7 +381,8 @@ export function TaskDetailPanel() {
           {openTaskId !== null && (
             <TaskDetailContent taskId={openTaskId} onClose={closeTask} onDirtyChange={setDirty} />
           )}
-          {/* 通知は小窓の中に出す（外に出すと、通知を押したときに小窓の外の操作とみなされて閉じる） */}
+          {/* 部品としては小窓の中に置く（外に置くと、通知を押したときに小窓の外の操作とみなされて閉じる）。
+              見た目は、ほかの画面と同じ画面の右下に出る */}
           <Toaster />
         </Dialog.Content>
       </Dialog.Portal>

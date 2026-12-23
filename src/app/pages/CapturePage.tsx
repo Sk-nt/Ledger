@@ -47,7 +47,7 @@ function AllDecided({ onBack }: { onBack: () => void }) {
 }
 
 /**
- * 書き出しの画面（2026-12-23 の依頼）：頭の中にあることを 1 行ずつ全部書き、
+ * Inbox の画面（2026-12-23 の依頼）：頭の中にあることを 1 行ずつ全部書き、
  * 書き終わってから、日付のないものだけを 1 件ずつ「いつやりますか？」と聞く
  */
 export function CapturePage() {
@@ -109,8 +109,8 @@ export function CapturePage() {
     <PageContainer>
       <div className="mx-auto max-w-xl">
         <PageHeader
-          title="書き出し"
-          description={deciding ? '1 件ずつ決めます' : '頭の中にあることを、全部どうぞ'}
+          title="Inbox"
+          description={deciding ? '1 件ずつ決めます' : '頭の中を空っぽにしよう'}
         />
         {deciding ? (
           next === undefined ? (
@@ -120,7 +120,8 @@ export function CapturePage() {
           )
         ) : (
           <>
-            <div className="divide-y divide-line rounded-xl bg-paper-raised ring-1 ring-line">
+            {/* 入力中の強調は、欄ではなく外側の枠に付ける（枠が二重に見えないように） */}
+            <div className="divide-y divide-line rounded-xl bg-paper-raised ring-1 ring-line has-[>input:focus-visible]:ring-2 has-[>input:focus-visible]:ring-ai">
               {rows.length > 0 && (
                 <ul aria-label="書き出したもの" className="divide-y divide-line">
                   {rows.map((task) => (
@@ -163,7 +164,7 @@ export function CapturePage() {
                   const end = input.selectionEnd ?? draft.length;
                   void add(draft.slice(0, start) + text + draft.slice(end));
                 }}
-                className="block min-h-12 w-full rounded-xl bg-transparent px-3 text-sm text-ink placeholder:text-ink-muted focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ai"
+                className="block min-h-12 w-full bg-transparent px-3 text-sm text-ink placeholder:text-ink-muted focus-visible:outline-hidden"
               />
             </div>
             {(rows.length > 0 || draft.trim() !== '') && (
@@ -178,7 +179,7 @@ export function CapturePage() {
                     });
                   }}
                 >
-                  全部出した
+                  整理する
                 </Button>
               </div>
             )}

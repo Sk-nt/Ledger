@@ -109,10 +109,10 @@ function PaletteBody({ onRun }: { onRun: (run: () => void) => void }) {
       {
         id: 'capture',
         section: '操作',
-        label: '頭の中を書き出す',
-        keywords: 'capture dump かきだし 書き出し',
+        label: 'Inbox を開く',
+        keywords: 'capture dump いんぼっくす かきだし 書き出し',
         icon: <Pencil />,
-        run: go('/capture'),
+        run: go('/inbox'),
       },
       {
         id: 'new-note',

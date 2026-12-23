@@ -112,7 +112,7 @@ export function DecideCard({
           捨てる
         </Button>
         <Button variant="ghost" onClick={onBack} className="ml-auto">
-          書き出しに戻る
+          Inbox に戻る
         </Button>
       </div>
     </section>

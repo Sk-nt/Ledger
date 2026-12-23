@@ -10,7 +10,7 @@ describe('areaOf', () => {
     expect(areaOf('/projects/p1')).toBe('tasks');
     expect(areaOf('/settings')).toBe('settings');
     expect(areaOf('/settings/tags')).toBe('settings');
-    expect(areaOf('/capture')).toBe('capture');
+    expect(areaOf('/inbox')).toBe('capture');
     expect(areaOf('/notebook')).toBe('tasks');
   });
 });

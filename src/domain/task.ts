@@ -69,7 +69,7 @@ export interface NewTaskInput {
   calendarListId?: ID | null;
   /** リマインド（省略すると設定の既定） */
   reminders?: number[] | null;
-  /** 「書き出し」で書いて、いつやるかをまだ決めていない（期日があれば無視する） */
+  /** Inbox で書いて、いつやるかをまだ決めていない（期日があれば無視する） */
   undecidedAt?: Timestamp | null;
 }
 
@@ -150,7 +150,7 @@ function normalizeTaskFields(fields: TaskEditableFields): TaskEditableFields {
     dateRule:
       fields.dueDate === null || fields.dateRule == null ? null : validateDateRule(fields.dateRule),
     reminders: normalizeReminders(fields.reminders),
-    // 期日があれば、いつやるかは決まっている（どの画面で期日を付けても、書き出しの画面に隠れたままにしない）
+    // 期日があれば、いつやるかは決まっている（どの画面で期日を付けても、Inbox の画面に隠れたままにしない）
     undecidedAt: fields.dueDate === null ? (fields.undecidedAt ?? null) : null,
   };
 }

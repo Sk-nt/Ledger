@@ -80,13 +80,13 @@ function useSharedLiveData<T>(owner: object, key: string, start: Subscribe<T>): 
   return useSyncExternalStore(subscribe, () => source.state);
 }
 
-/** 「書き出し」で書いて、いつやるかをまだ決めていないもの（書いた順） */
+/** Inbox で書いて、いつやるかをまだ決めていないもの（書いた順） */
 export function useUndecidedTasks(): LiveState<Task[]> {
   const { tasks } = useRepositories();
   return useSharedLiveData(tasks, 'undecided', (l, e) => tasks.subscribeUndecided(l, e));
 }
 
-/** ゴミ箱に入っていないタスク（並び順）。書き出しで、まだ決めていないものは含まない */
+/** ゴミ箱に入っていないタスク（並び順）。Inbox で、まだ決めていないものは含まない */
 export function useTasks(): LiveState<Task[]> {
   const { tasks } = useRepositories();
   return useSharedLiveData(tasks, 'active', (l, e) => tasks.subscribe(l, e));

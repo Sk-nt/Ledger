@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { cards } from './taskBoard';
+import { cards, openTask } from './taskBoard';
 
 test.use({ viewport: { width: 1280, height: 800 } });
 
@@ -7,7 +7,7 @@ const input = (page: Page) => page.getByRole('textbox', { name: '書き出すこ
 const rows = (page: Page) =>
   page.getByRole('list', { name: '書き出したもの' }).getByRole('listitem');
 const logo = (page: Page) =>
-  page.getByRole('navigation', { name: 'メインメニュー' }).getByRole('link', { name: /^書き出し/ });
+  page.getByRole('navigation', { name: 'メインメニュー' }).getByRole('link', { name: /^Inbox/ });
 const dot = (page: Page) => page.getByTestId('capture-dot').filter({ visible: true });
 
 async function write(page: Page, text: string) {
@@ -52,7 +52,7 @@ test('ロゴから開いて書き、決めるまではほかの画面に出さ�
   // 続きから決める（日付のないものだけを聞く）
   await logo(page).click();
   await expect(rows(page)).toHaveCount(2);
-  await page.getByRole('button', { name: '全部出した' }).click();
+  await page.getByRole('button', { name: '整理する' }).click();
   await expect(page.getByText('あと 2 件')).toBeVisible();
   await expect(page.getByRole('heading', { name: 'コピー用紙が少ない' })).toBeFocused();
   await page.getByRole('button', { name: /^来週/ }).click();
@@ -72,7 +72,7 @@ test('W キーで開き、キーボードだけで決められる。元に戻す
   await page.keyboard.type('棚を片付ける');
   // Enter を押していない 1 行も、決める画面に入る
   await page.keyboard.press('Tab');
-  await expect(page.getByRole('button', { name: '全部出した' })).toBeFocused();
+  await expect(page.getByRole('button', { name: '整理する' })).toBeFocused();
   await page.keyboard.press('Enter');
   await expect(page.getByRole('heading', { name: '棚を片付ける' })).toBeVisible();
   await page.getByRole('button', { name: /^今日/ }).focus();
@@ -89,7 +89,7 @@ test('日付を選ぶ・ノートにする・捨てる', async ({ page }) => {
   await write(page, '二つ目');
   await write(page, '三つ目');
   await expect(rows(page)).toHaveCount(3);
-  await page.getByRole('button', { name: '全部出した' }).click();
+  await page.getByRole('button', { name: '整理する' }).click();
   await page.getByLabel('日付を選ぶ').fill('2099-01-05');
   await expect(page.getByRole('heading', { name: '二つ目' })).toBeVisible();
   await page.getByRole('button', { name: 'ノートにする' }).click();
@@ -134,4 +134,25 @@ test('書きかけの 1 行は、ほかの画面へ移っても残る', async ({
   await openAllTasks(page);
   await logo(page).click();
   await expect(input(page)).toHaveValue('書きかけ');
+});
+
+test('通知が出ているときにタスクを開いても、通知は画面の右下に出る', async ({ page }) => {
+  await logo(page).click();
+  await write(page, 'お腹すいた');
+  await page.getByRole('button', { name: '整理する' }).click();
+  await page.getByRole('button', { name: 'あとで', exact: true }).click();
+  await page.getByRole('link', { name: 'すべてのタスクを見る' }).click();
+  const panel = await openTask(page, 'お腹すいた');
+  const toast = page.getByRole('region', { name: '通知' }).getByRole('listitem').first();
+  // 通知が消えないよう、マウスを乗せておく
+  await toast.hover();
+  const toastBox = await toast.boundingBox();
+  const panelBox = await panel.boundingBox();
+  if (toastBox === null || panelBox === null) throw new Error('通知か小窓が見つかりません');
+  // 画面（1280×800）の右下
+  expect(toastBox.x + toastBox.width).toBeGreaterThan(1200);
+  expect(toastBox.y + toastBox.height).toBeGreaterThan(740);
+  // 小窓は画面の中央のまま
+  expect(Math.abs(panelBox.x + panelBox.width / 2 - 640)).toBeLessThan(12);
+  expect(Math.abs(panelBox.y + panelBox.height / 2 - 400)).toBeLessThan(12);
 });
