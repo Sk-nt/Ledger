@@ -219,6 +219,10 @@ test('カードは横 4 列に並び、3 段目までスクロールせずに見
   const fifth = await inboxCards(page).nth(4).boundingBox();
   expect(fourth?.y).toBe(first?.y);
   expect(fifth?.x).toBe(first?.x);
+  // カードの間は、縦も横も同じ
+  const second = await inboxCards(page).nth(1).boundingBox();
+  if (!first || !second || !fifth) throw new Error('カードが見つかりません');
+  expect(fifth.y - first.y - first.height).toBeCloseTo(second.x - first.x - first.width, 0);
   await expect(inboxCards(page).nth(11)).toBeInViewport({ ratio: 1 });
 });
 
