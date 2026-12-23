@@ -10,7 +10,7 @@ import { captureCardId, decideLater, moveToNote } from './captureActions';
 import { CaptureCardMenu } from './CaptureCardMenu';
 
 /**
- * Inbox のカード 1 枚（見るだけ。直すのは編集の窓で）。大きさは「題名 1 行＋メモ 3 行」で固定する。
+ * Inbox のカード 1 枚（見るだけ。直すのは編集の窓で）。大きさは「題名 1 行＋メモ 2 行」で固定する。
  * クリックで選び、ダブルクリックか鉛筆で編集、右上の「…」で整理する
  */
 export function CaptureCard({
@@ -91,13 +91,13 @@ export function CaptureCard({
           onDone={onDone}
         />
       </div>
-      {/* メモは 3 行分の高さで固定する（なくても、短くても、カードの大きさは同じ） */}
-      <div className="mt-1 h-18">
-        <p className="line-clamp-3 text-sm leading-6 break-words whitespace-pre-line text-ink">
+      {/* メモは 2 行分の高さで固定する（なくても、短くても、カードの大きさは同じ） */}
+      <div className="mt-1 h-12">
+        <p className="line-clamp-2 text-sm leading-6 break-words whitespace-pre-line text-ink">
           {task.body}
         </p>
       </div>
-      <div className="mt-2 flex min-h-7 items-center justify-between gap-2">
+      <div className="mt-1 flex min-h-7 items-center justify-between gap-2">
         {task.dueDate !== null && (
           <button
             type="button"

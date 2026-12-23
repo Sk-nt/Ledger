@@ -62,7 +62,8 @@ export function CaptureCardList({
       {tasks.length > 0 && (
         <ul
           aria-label="書き出したもの"
-          className="mx-auto mt-24 grid max-w-6xl gap-3 sm:grid-cols-2 lg:grid-cols-4"
+          // 4 列・3 段がまとめて見えるようにする。低い画面では、入力欄との間も詰める
+          className="mt-24 grid gap-x-8 gap-y-4 sm:grid-cols-2 lg:grid-cols-4 [@media(max-height:820px)]:mt-12"
         >
           {tasks.map((task) => (
             <CaptureCard

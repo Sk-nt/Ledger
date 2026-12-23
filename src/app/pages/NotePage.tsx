@@ -497,7 +497,7 @@ function TitleInput({
     }
   }
 
-  // ふだんは枠なし、入力中だけ細い枠と影を出す（2026-12-23 の依頼）。
+  // ふだんは枠なし、入力中だけ細い枠を出す（2026-12-23 の依頼）。
   // 欄の幅を文字の長さに合わせる：同じ文字の見えない span で幅を決め、欄をその上に重ねる
   // （欄そのものは約 20 文字分より縮まないので、幅の計算に入れない。長すぎるときは欄の中をスクロールする）
   return (
@@ -519,7 +519,7 @@ function TitleInput({
         }}
         onBlur={commit}
         onKeyDown={handleKeyDown}
-        className="absolute inset-0 w-full rounded-md border border-transparent bg-transparent px-2 py-1 text-lg font-semibold text-ink transition-shadow placeholder:text-ink-muted/60 focus:border-line focus:bg-paper-raised focus:shadow-md focus-visible:outline-hidden"
+        className="absolute inset-0 w-full rounded-md border border-transparent bg-transparent px-2 py-1 text-lg font-semibold text-ink placeholder:text-ink-muted/60 focus:border-line focus:bg-paper-raised focus-visible:outline-hidden"
       />
     </div>
   );

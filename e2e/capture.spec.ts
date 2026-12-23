@@ -207,6 +207,21 @@ test('カードの大きさは、メモの長さにかかわらず同じ', async
   expect(long?.width).toBe(empty?.width);
 });
 
+test('カードは横 4 列に並び、3 段目までスクロールせずに見える', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await logo(page).click();
+  for (let index = 1; index <= 12; index += 1) {
+    await write(page, `カード${String(index)}`);
+    await expect(inboxCards(page)).toHaveCount(index);
+  }
+  const first = await inboxCards(page).nth(0).boundingBox();
+  const fourth = await inboxCards(page).nth(3).boundingBox();
+  const fifth = await inboxCards(page).nth(4).boundingBox();
+  expect(fourth?.y).toBe(first?.y);
+  expect(fifth?.x).toBe(first?.x);
+  await expect(inboxCards(page).nth(11)).toBeInViewport({ ratio: 1 });
+});
+
 test('書きかけは、ほかの画面へ移っても残る', async ({ page }) => {
   await logo(page).click();
   await title(page).fill('書きかけ');

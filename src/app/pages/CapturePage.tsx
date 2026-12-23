@@ -59,8 +59,8 @@ export function CapturePage() {
   const shown = sortByOrder([...byId.values()]).reverse();
 
   return (
-    <PageContainer>
-      <header className="pt-6 pb-5 text-center md:pt-12">
+    <PageContainer wide>
+      <header className="pt-6 pb-5 text-center">
         <h1 className="text-2xl font-semibold tracking-wide text-ink">Inbox</h1>
         <p className="mt-1 text-sm text-ink-muted">思いついたことを書き出す</p>
       </header>
