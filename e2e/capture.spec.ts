@@ -182,9 +182,7 @@ test('「…」の「いつやりますか？」で期日を決めると、す�
   await expect(inboxCards(page)).toHaveCount(2);
 
   await openMenu('電話する');
-  await menu('電話する')
-    .getByRole('button', { name: /^明日/ })
-    .click();
+  await menu('電話する').getByRole('button', { name: /^明日/ }).click();
   await expect(inboxCards(page)).toHaveCount(1);
   await expect(title(page)).toBeFocused();
   // 元に戻すと、まだ決めていないカードに戻る
