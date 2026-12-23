@@ -116,12 +116,7 @@ export function CapturePage() {
           next === undefined ? (
             <AllDecided onBack={back} />
           ) : (
-            <DecideCard
-              task={next}
-              remaining={undecided.data.length}
-              today={today}
-              onBack={back}
-            />
+            <DecideCard task={next} remaining={undecided.data.length} today={today} onBack={back} />
           )
         ) : (
           <>

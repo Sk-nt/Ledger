@@ -49,7 +49,10 @@ export function DecideCard({
   }
 
   return (
-    <section aria-label="いつやるか決める" className="rounded-xl bg-paper-raised p-5 ring-1 ring-line">
+    <section
+      aria-label="いつやるか決める"
+      className="rounded-xl bg-paper-raised p-5 ring-1 ring-line"
+    >
       <div aria-live="polite">
         <p className="text-sm text-ink-muted">あと {remaining} 件</p>
         <h2
@@ -66,8 +69,8 @@ export function DecideCard({
           <Button
             key={label}
             onClick={(event) => {
-            press(event, () => decideDate(repositories, task, date));
-          }}
+              press(event, () => decideDate(repositories, task, date));
+            }}
             className="min-h-14 flex-col gap-0"
           >
             <span className="font-medium">{label}</span>
@@ -87,15 +90,27 @@ export function DecideCard({
         />
       </div>
       <div className="mt-4 flex flex-wrap gap-2 border-t border-line pt-4">
-        <Button onClick={(event) => {
+        <Button
+          onClick={(event) => {
             press(event, () => decideLater(repositories, task));
-          }}>あとで</Button>
-        <Button onClick={(event) => {
+          }}
+        >
+          あとで
+        </Button>
+        <Button
+          onClick={(event) => {
             press(event, () => moveToNote(repositories, task));
-          }}>ノートにする</Button>
-        <Button onClick={(event) => {
+          }}
+        >
+          ノートにする
+        </Button>
+        <Button
+          onClick={(event) => {
             press(event, () => deleteTaskWithUndo(repositories, task));
-          }}>捨てる</Button>
+          }}
+        >
+          捨てる
+        </Button>
         <Button variant="ghost" onClick={onBack} className="ml-auto">
           書き出しに戻る
         </Button>

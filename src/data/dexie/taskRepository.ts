@@ -31,16 +31,12 @@ export function createTaskRepository(db: KinariDB, deps: RepositoryDeps): TaskRe
   async function listActive(): Promise<Task[]> {
     const tasks = await db.tasks.toArray();
     // 書き出しで「まだ決めていないもの」は、ここで外す（画面ごとに外すと漏れるため）
-    return sortByOrder(
-      tasks.filter((task) => task.deletedAt === null && task.undecidedAt == null),
-    );
+    return sortByOrder(tasks.filter((task) => task.deletedAt === null && task.undecidedAt == null));
   }
 
   async function listUndecided(): Promise<Task[]> {
     const tasks = await db.tasks.toArray();
-    return sortByOrder(
-      tasks.filter((task) => task.deletedAt === null && task.undecidedAt != null),
-    );
+    return sortByOrder(tasks.filter((task) => task.deletedAt === null && task.undecidedAt != null));
   }
 
   async function listDeleted(): Promise<Task[]> {

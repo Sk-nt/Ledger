@@ -21,7 +21,9 @@ export function CaptureLink({
     <Link
       to="/capture"
       aria-label={count > 0 ? '書き出し（まだ決めていないものがあります）' : '書き出し'}
-      title={count > 0 ? `書き出し（W）：まだ決めていないもの ${String(count)} 件` : '書き出し（W）'}
+      title={
+        count > 0 ? `書き出し（W）：まだ決めていないもの ${String(count)} 件` : '書き出し（W）'
+      }
       aria-current={current ? 'page' : undefined}
       onClick={onNavigate}
       className={cx(

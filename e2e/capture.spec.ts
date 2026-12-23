@@ -37,7 +37,11 @@ test('ロゴから開いて書き、決めるまではほかの画面に出さ�
   await write(page, 'コピー用紙が少ない');
   await write(page, '田中さんに折り返し');
   await expect(rows(page)).toHaveCount(3);
-  await expect(rows(page).first().getByRole('button', { name: /の期日を外す$/ })).toBeVisible();
+  await expect(
+    rows(page)
+      .first()
+      .getByRole('button', { name: /の期日を外す$/ }),
+  ).toBeVisible();
   await expect(dot(page)).toHaveCount(1);
 
   // 日付を読み取れたものだけが、すべてのタスクに出る

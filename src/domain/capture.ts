@@ -53,9 +53,7 @@ export function parseCaptureDate(text: string, today: DateOnly): DateOnly | null
     add(nextMonthDay(Number(match[1]), Number(match[2]), today));
   }
   // 25日（「来月25日」「3日間」「25日分」「1日1回」などは除く）
-  for (const match of source.matchAll(
-    /(?<![\d月年])(?<!月の)(\d{1,2})日(?![間分後前目以中\d])/g,
-  )) {
+  for (const match of source.matchAll(/(?<![\d月年])(?<!月の)(\d{1,2})日(?![間分後前目以中\d])/g)) {
     add(nextDayOfMonth(Number(match[1]), today));
   }
   // 来週の金曜（日曜始まりで数えた翌週）・来週（次の月曜）

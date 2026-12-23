@@ -99,9 +99,9 @@ test.describe('PC', () => {
     await input.press('Enter');
     await input.fill('コピー用紙が少ない');
     await input.press('Enter');
-    await expect(page.getByRole('list', { name: '書き出したもの' }).getByRole('listitem')).toHaveCount(
-      2,
-    );
+    await expect(
+      page.getByRole('list', { name: '書き出したもの' }).getByRole('listitem'),
+    ).toHaveCount(2);
     await expectAccessible(page, '書き出し');
     await page.getByRole('button', { name: '全部出した' }).click();
     await expect(page.getByRole('heading', { name: 'コピー用紙が少ない' })).toBeVisible();
