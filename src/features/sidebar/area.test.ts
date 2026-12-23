@@ -11,6 +11,7 @@ describe('areaOf', () => {
     expect(areaOf('/settings')).toBe('settings');
     expect(areaOf('/settings/tags')).toBe('settings');
     expect(areaOf('/inbox')).toBe('capture');
+    expect(areaOf('/capture')).toBe('capture');
     expect(areaOf('/notebook')).toBe('tasks');
   });
 });

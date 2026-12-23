@@ -88,9 +88,37 @@ export function splitCaptureLines(text: string): string[] {
     .filter((line) => line !== '');
 }
 
-/** 1 行をタスクの題名とメモにする。題名の上限を超える長い文は、全文をメモにも残す */
-export function captureFields(line: string): { title: string; body: string } {
-  return line.length <= MAX_TITLE_LENGTH
-    ? { title: line, body: '' }
-    : { title: line.slice(0, MAX_TITLE_LENGTH), body: line };
+export interface CaptureEntry {
+  title: string;
+  body: string;
+}
+
+/**
+ * 入力欄のタイトルとメモから、保存する中身を作る。タイトルが空ならメモの最初の行をタイトルにし、
+ * どちらも空なら null。題名の上限を超える長いタイトルは、全文をメモにも残す
+ */
+export function captureEntry(titleText: string, memoText = ''): CaptureEntry | null {
+  let title = titleText.trim();
+  let memo = memoText.trim();
+  if (title === '') {
+    const [first = '', ...rest] = memo.split(/\r?\n/);
+    title = first.trim();
+    memo = rest.join('\n').trim();
+  }
+  if (title === '') return null;
+  if (title.length <= MAX_TITLE_LENGTH) return { title, body: memo };
+  return {
+    title: title.slice(0, MAX_TITLE_LENGTH),
+    body: memo === '' ? title : `${title}\n\n${memo}`,
+  };
+}
+
+/** メモをノートの本文（HTML）にする。改行がなくならないよう、1 行を 1 段落にする */
+export function memoToNoteBody(memo: string): string {
+  if (memo === '') return '';
+  return memo
+    .split(/\r?\n/)
+    .map((line) => line.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;'))
+    .map((line) => `<p>${line}</p>`)
+    .join('');
 }

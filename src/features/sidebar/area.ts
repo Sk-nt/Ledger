@@ -6,6 +6,7 @@ export function areaOf(pathname: string): AppArea {
   if (pathname === '/settings' || pathname.startsWith('/settings/')) return 'settings';
   if (pathname === '/notes' || pathname.startsWith('/notes/')) return 'notes';
   if (pathname === '/calendar' || pathname.startsWith('/calendar/')) return 'calendar';
-  if (pathname === '/inbox') return 'capture';
+  // /capture は Inbox の前のアドレス（App.tsx で /inbox へ移す）
+  if (pathname === '/inbox' || pathname === '/capture') return 'capture';
   return 'tasks';
 }

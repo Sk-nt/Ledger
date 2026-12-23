@@ -2,6 +2,7 @@ import { useEffect } from 'react';
 import { useStore } from 'zustand';
 import { createJSONStorage, persist } from 'zustand/middleware';
 import { createStore } from 'zustand/vanilla';
+import { areaOf } from '../features/sidebar/area';
 import type { CalendarMode } from '../domain/calendar';
 
 /** カレンダーの表示：日・週・月と、予定のリストの「スケジュール」 */
@@ -57,7 +58,9 @@ export const lastPlacesStore = createStore<LastPlacesState>()(
           const raw = record.pages as Record<string, unknown>;
           for (const area of ['tasks', 'notes', 'calendar'] as const) {
             const path = raw[area];
-            if (isPath(path)) pages[area] = path;
+            // 別の種類の画面を覚えてしまった値は捨てる（2026-12-23：Inbox の前のアドレスを
+            // タスクのページとして覚え、「タスク」を押すと Inbox が開いていた）
+            if (isPath(path) && areaOf(path) === area) pages[area] = path;
           }
         }
         const mode = MODES.find((m) => m === record.calendarMode) ?? current.calendarMode;

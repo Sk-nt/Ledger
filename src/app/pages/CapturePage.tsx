@@ -1,86 +1,42 @@
 import { useEffect, useRef, useState } from 'react';
-import { Link } from 'react-router';
-import { PageHeader } from '../../components/PageHeader';
-import { Button } from '../../components/ui/Button';
 import { ErrorState, LoadingState } from '../../components/ui/States';
-import { splitCaptureLines } from '../../domain/capture';
+import type { CaptureEntry } from '../../domain/capture';
 import { sortByOrder } from '../../domain/order';
 import type { ID } from '../../domain/types';
-import { captureLines } from '../../features/capture/captureActions';
-import { CaptureRow } from '../../features/capture/CaptureRow';
-import { DecideCard } from '../../features/capture/DecideCard';
-import { captureDraftStore, useCaptureDraft } from '../../state/captureDraft';
+import { captureEntries } from '../../features/capture/captureActions';
+import { CaptureCard } from '../../features/capture/CaptureCard';
+import { CaptureForm } from '../../features/capture/CaptureForm';
 import { useToday } from '../../state/clock';
 import { useTasks, useUndecidedTasks } from '../../state/liveData';
 import { useRepositories } from '../../state/repositoriesContext';
 import { PageContainer } from './PageContainer';
 
-/** 全部決め終わったとき */
-function AllDecided({ onBack }: { onBack: () => void }) {
-  const headingRef = useRef<HTMLHeadingElement>(null);
-  useEffect(() => {
-    headingRef.current?.focus();
-  }, []);
-  return (
-    <section className="rounded-xl bg-paper-raised p-8 text-center ring-1 ring-line">
-      <h2
-        ref={headingRef}
-        tabIndex={-1}
-        className="text-lg font-semibold text-ink focus:outline-none"
-      >
-        頭の中が空になりました
-      </h2>
-      <p className="mt-2 text-sm text-ink-muted">書いたことは、Ledger が覚えています。</p>
-      <div className="mt-5 flex flex-wrap items-center justify-center gap-2">
-        <Button variant="primary" onClick={onBack}>
-          続けて書き出す
-        </Button>
-        <Link
-          to="/"
-          className="inline-flex min-h-9 items-center rounded-md px-3 text-sm text-ink underline underline-offset-2 hover:bg-paper-sunken"
-        >
-          すべてのタスクを見る
-        </Link>
-      </div>
-    </section>
-  );
-}
-
 /**
- * Inbox の画面（2026-12-23 の依頼）：頭の中にあることを 1 行ずつ全部書き、
- * 書き終わってから、日付のないものだけを 1 件ずつ「いつやりますか？」と聞く
+ * Inbox の画面（2026-12-23 の依頼）：中央の上に見出しと入力欄、その下に書き出したものをカードで並べる。
+ * カードは 1 枚ずつ、右上の「…」から整理する
  */
 export function CapturePage() {
   const repositories = useRepositories();
   const today = useToday();
   const undecided = useUndecidedTasks();
   const tasks = useTasks();
-  const draft = useCaptureDraft();
-  const { setDraft } = captureDraftStore.getState();
-  const [deciding, setDeciding] = useState(false);
-  // 日付を読み取った行はすぐふつうのタスクになるので、この画面を開いている間だけ一覧に残す
+  // 日付を読み取ったものはすぐふつうのタスクになるので、この画面を開いている間だけ一覧に残す
   const [datedIds, setDatedIds] = useState<ReadonlySet<ID>>(new Set());
-  const inputRef = useRef<HTMLInputElement>(null);
+  const titleRef = useRef<HTMLInputElement>(null);
 
   const ready = undecided.status === 'ready' && tasks.status === 'ready';
   useEffect(() => {
-    if (ready && !deciding) inputRef.current?.focus();
-  }, [ready, deciding]);
+    if (ready) titleRef.current?.focus();
+  }, [ready]);
 
   const keep = (ids: readonly ID[]) => {
     if (ids.length > 0) setDatedIds((current) => new Set([...current, ...ids]));
   };
 
-  async function add(text: string) {
-    const lines = splitCaptureLines(text);
-    // 続けて打てるよう、保存を待たずに欄を空ける
-    setDraft('');
-    if (lines.length === 0) return;
-    const { datedIds: ids, failed } = await captureLines(repositories, lines, today);
+  async function add(entries: readonly CaptureEntry[]): Promise<CaptureEntry[]> {
+    const { datedIds: ids, failed } = await captureEntries(repositories, entries, today);
     keep(ids);
-    if (failed.length > 0) {
-      setDraft([captureDraftStore.getState().draft, ...failed].filter((s) => s !== '').join(' '));
-    }
+    return failed;
   }
 
   if (undecided.status === 'error' || tasks.status === 'error') {
@@ -92,100 +48,48 @@ export function CapturePage() {
   }
   if (undecided.status !== 'ready' || tasks.status !== 'ready') return <LoadingState />;
 
-  // 2 つの一覧は別々に届くので、期日を付け外しした直後に同じものが 2 行出ないよう ID でまとめる
+  // 2 つの一覧は別々に届くので、期日を付け外しした直後に同じものが 2 枚出ないよう ID でまとめる
   const byId = new Map(
     [...tasks.data.filter((task) => datedIds.has(task.id)), ...undecided.data].map((task) => [
       task.id,
       task,
     ]),
   );
-  const rows = sortByOrder([...byId.values()]);
-  const [next] = undecided.data;
-  const back = () => {
-    setDeciding(false);
-  };
+  // 書いたものがすぐ入力欄の下に見えるよう、新しいものから並べる
+  const shown = sortByOrder([...byId.values()]).reverse();
 
   return (
     <PageContainer>
+      <header className="pt-6 pb-5 text-center md:pt-12">
+        <h1 className="text-2xl font-semibold tracking-wide text-ink">Inbox</h1>
+        <p className="mt-1 text-sm text-ink-muted">頭の中を空っぽにしよう</p>
+      </header>
       <div className="mx-auto max-w-xl">
-        <PageHeader
-          title="Inbox"
-          description={deciding ? '1 件ずつ決めます' : '頭の中を空っぽにしよう'}
-        />
-        {deciding ? (
-          next === undefined ? (
-            <AllDecided onBack={back} />
-          ) : (
-            <DecideCard task={next} remaining={undecided.data.length} today={today} onBack={back} />
-          )
-        ) : (
-          <>
-            {/* 入力中の強調は、欄ではなく外側の枠に付ける（枠が二重に見えないように） */}
-            <div className="divide-y divide-line rounded-xl bg-paper-raised ring-1 ring-line has-[>input:focus-visible]:ring-2 has-[>input:focus-visible]:ring-ai">
-              {rows.length > 0 && (
-                <ul aria-label="書き出したもの" className="divide-y divide-line">
-                  {rows.map((task) => (
-                    <CaptureRow
-                      key={task.id}
-                      task={task}
-                      today={today}
-                      onDated={(dated) => {
-                        keep([dated.id]);
-                      }}
-                      onDone={() => {
-                        inputRef.current?.focus();
-                      }}
-                    />
-                  ))}
-                </ul>
-              )}
-              <input
-                ref={inputRef}
-                aria-label="書き出すこと"
-                placeholder="思いついたことを書いて Enter"
-                autoComplete="off"
-                enterKeyHint="enter"
-                value={draft}
-                onChange={(event) => {
-                  setDraft(event.target.value);
-                }}
-                onKeyDown={(event) => {
-                  if (event.key !== 'Enter' || event.nativeEvent.isComposing) return;
-                  event.preventDefault();
-                  void add(draft);
-                }}
-                onPaste={(event) => {
-                  const text = event.clipboardData.getData('text/plain');
-                  if (!/[\r\n]/.test(text.trim())) return;
-                  // 複数行を貼ったら、1 行を 1 件にする
-                  event.preventDefault();
-                  const input = event.currentTarget;
-                  const start = input.selectionStart ?? draft.length;
-                  const end = input.selectionEnd ?? draft.length;
-                  void add(draft.slice(0, start) + text + draft.slice(end));
-                }}
-                className="block min-h-12 w-full bg-transparent px-3 text-sm text-ink placeholder:text-ink-muted focus-visible:outline-hidden"
-              />
-            </div>
-            {(rows.length > 0 || draft.trim() !== '') && (
-              <div className="mt-4 flex items-center justify-between gap-3">
-                <p className="text-sm text-ink-muted">{rows.length} 件</p>
-                <Button
-                  variant="primary"
-                  onClick={() => {
-                    // 書きかけの 1 行も入れてから、決める画面へ進む
-                    void add(draft).then(() => {
-                      setDeciding(true);
-                    });
-                  }}
-                >
-                  整理する
-                </Button>
-              </div>
-            )}
-          </>
-        )}
+        <CaptureForm titleRef={titleRef} onAdd={add} />
       </div>
+      {shown.length > 0 && (
+        <ul
+          aria-label="書き出したもの"
+          className="mx-auto mt-8 grid max-w-5xl items-start gap-3 sm:grid-cols-2 lg:grid-cols-3"
+        >
+          {shown.map((task) => (
+            <CaptureCard
+              key={task.id}
+              task={task}
+              today={today}
+              onKeep={(id) => {
+                keep([id]);
+              }}
+              onHide={(id) => {
+                setDatedIds((current) => new Set([...current].filter((other) => other !== id)));
+              }}
+              onDone={() => {
+                titleRef.current?.focus();
+              }}
+            />
+          ))}
+        </ul>
+      )}
     </PageContainer>
   );
 }

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { captureFields, parseCaptureDate, splitCaptureLines } from './capture';
+import { captureEntry, memoToNoteBody, parseCaptureDate, splitCaptureLines } from './capture';
 
 // 2026-12-23 は水曜日
 const TODAY = '2026-12-23';
@@ -70,10 +70,29 @@ describe('splitCaptureLines', () => {
   });
 });
 
-describe('captureFields', () => {
-  it('長すぎる文は、全文をメモに残す', () => {
-    expect(captureFields('短い')).toEqual({ title: '短い', body: '' });
+describe('captureEntry', () => {
+  it('タイトルとメモの前後の空白を除く', () => {
+    expect(captureEntry(' 電話 ', '\n田中さん\n10 時\n')).toEqual({
+      title: '電話',
+      body: '田中さん\n10 時',
+    });
+  });
+
+  it('タイトルが空なら、メモの最初の行をタイトルにする', () => {
+    expect(captureEntry('', '電話\n10 時')).toEqual({ title: '電話', body: '10 時' });
+    expect(captureEntry('  ', ' \n ')).toBeNull();
+  });
+
+  it('長すぎるタイトルは、全文をメモに残す', () => {
     const long = 'あ'.repeat(600);
-    expect(captureFields(long)).toEqual({ title: 'あ'.repeat(500), body: long });
+    expect(captureEntry(long)).toEqual({ title: 'あ'.repeat(500), body: long });
+    expect(captureEntry(long, 'メモ')?.body).toBe(`${long}\n\nメモ`);
+  });
+});
+
+describe('memoToNoteBody', () => {
+  it('1 行を 1 段落にし、記号はそのままの文字として出す', () => {
+    expect(memoToNoteBody('a < b & c\n\n次')).toBe('<p>a &lt; b &amp; c</p><p></p><p>次</p>');
+    expect(memoToNoteBody('')).toBe('');
   });
 });

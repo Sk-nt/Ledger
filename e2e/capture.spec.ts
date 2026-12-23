@@ -3,17 +3,27 @@ import { cards, openTask } from './taskBoard';
 
 test.use({ viewport: { width: 1280, height: 800 } });
 
-const input = (page: Page) => page.getByRole('textbox', { name: '書き出すこと' });
-const rows = (page: Page) =>
+const title = (page: Page) => page.getByRole('textbox', { name: 'タイトル', exact: true });
+const memo = (page: Page) => page.getByRole('textbox', { name: 'メモ', exact: true });
+const inboxCards = (page: Page) =>
   page.getByRole('list', { name: '書き出したもの' }).getByRole('listitem');
 const logo = (page: Page) =>
   page.getByRole('navigation', { name: 'メインメニュー' }).getByRole('link', { name: /^Inbox/ });
 const dot = (page: Page) => page.getByTestId('capture-dot').filter({ visible: true });
 
 async function write(page: Page, text: string) {
-  await input(page).fill(text);
-  await input(page).press('Enter');
-  await expect(input(page)).toHaveValue('');
+  await title(page).fill(text);
+  await title(page).press('Enter');
+  await expect(title(page)).toHaveValue('');
+}
+
+async function organize(page: Page, name: string, choice: 'あとで' | 'ノートにする' | 'ゴミ箱') {
+  await page.getByRole('button', { name: `「${name}」を整理する` }).click();
+  await page
+    .getByRole('dialog', { name: `「${name}」を整理する` })
+    .getByRole('button', { name: choice })
+    .click();
+  await expect(page.getByRole('button', { name: `「${name}」を整理する` })).toHaveCount(0);
 }
 
 async function openAllTasks(page: Page) {
@@ -29,19 +39,18 @@ test.beforeEach(async ({ page }) => {
   await expect(page.getByRole('heading', { level: 1, name: 'すべてのタスク' })).toBeVisible();
 });
 
-test('ロゴから開いて書き、決めるまではほかの画面に出さない', async ({ page }) => {
+test('書くとカードになり、整理するまではほかの画面に出さない', async ({ page }) => {
   await expect(dot(page)).toHaveCount(0);
   await logo(page).click();
-  await expect(input(page)).toBeFocused();
+  await expect(title(page)).toBeFocused();
   await write(page, '請求書を送る 明日');
   await write(page, 'コピー用紙が少ない');
-  await write(page, '田中さんに折り返し');
-  await expect(rows(page)).toHaveCount(3);
-  await expect(
-    rows(page)
-      .first()
-      .getByRole('button', { name: /の期日を外す$/ }),
-  ).toBeVisible();
+  await expect(inboxCards(page)).toHaveCount(2);
+  // 新しいものが先頭
+  await expect(page.getByRole('textbox', { name: 'カードのタイトル' }).first()).toHaveValue(
+    'コピー用紙が少ない',
+  );
+  await expect(page.getByRole('button', { name: /の期日を外す$/ })).toHaveCount(1);
   await expect(dot(page)).toHaveCount(1);
 
   // 日付を読み取れたものだけが、すべてのタスクに出る
@@ -49,99 +58,127 @@ test('ロゴから開いて書き、決めるまではほかの画面に出さ�
   await expect(cards(page)).toHaveCount(1);
   await expect(cards(page).first()).toContainText('請求書を送る 明日');
 
-  // 続きから決める（日付のないものだけを聞く）
   await logo(page).click();
-  await expect(rows(page)).toHaveCount(2);
-  await page.getByRole('button', { name: '整理する' }).click();
-  await expect(page.getByText('あと 2 件')).toBeVisible();
-  await expect(page.getByRole('heading', { name: 'コピー用紙が少ない' })).toBeFocused();
-  await page.getByRole('button', { name: /^来週/ }).click();
-  await expect(page.getByRole('heading', { name: '田中さんに折り返し' })).toBeVisible();
-  await page.getByRole('button', { name: 'あとで', exact: true }).click();
-  await expect(page.getByRole('heading', { name: '頭の中が空になりました' })).toBeFocused();
+  await expect(inboxCards(page)).toHaveCount(1);
+  await organize(page, 'コピー用紙が少ない', 'あとで');
+  await expect(title(page)).toBeFocused();
   await expect(dot(page)).toHaveCount(0);
-
-  await page.getByRole('link', { name: 'すべてのタスクを見る' }).click();
-  await expect(cards(page)).toHaveCount(3);
+  await openAllTasks(page);
+  await expect(cards(page)).toHaveCount(2);
 });
 
-test('W キーで開き、キーボードだけで決められる。元に戻すこともできる', async ({ page }) => {
-  await page.getByRole('heading', { level: 1 }).click();
-  await page.keyboard.press('w');
-  await expect(input(page)).toBeFocused();
-  await page.keyboard.type('棚を片付ける');
-  // Enter を押していない 1 行も、決める画面に入る
-  await page.keyboard.press('Tab');
-  await expect(page.getByRole('button', { name: '整理する' })).toBeFocused();
-  await page.keyboard.press('Enter');
-  await expect(page.getByRole('heading', { name: '棚を片付ける' })).toBeVisible();
-  await page.getByRole('button', { name: /^今日/ }).focus();
-  await page.keyboard.press('Enter');
-  await expect(page.getByRole('heading', { name: '頭の中が空になりました' })).toBeVisible();
-
-  await page.getByRole('button', { name: '元に戻す' }).click();
-  await expect(page.getByRole('heading', { name: '棚を片付ける' })).toBeVisible();
-});
-
-test('日付を選ぶ・ノートにする・捨てる', async ({ page }) => {
+test('メモは、タスクのメモにもノートの本文にもなる', async ({ page }) => {
   await logo(page).click();
-  await write(page, '一つ目');
-  await write(page, '二つ目');
-  await write(page, '三つ目');
-  await expect(rows(page)).toHaveCount(3);
-  await page.getByRole('button', { name: '整理する' }).click();
-  await page.getByLabel('日付を選ぶ').fill('2099-01-05');
-  await expect(page.getByRole('heading', { name: '二つ目' })).toBeVisible();
-  await page.getByRole('button', { name: 'ノートにする' }).click();
-  await expect(page.getByRole('heading', { name: '三つ目' })).toBeVisible();
-  await page.getByRole('button', { name: '捨てる', exact: true }).click();
-  await expect(page.getByRole('heading', { name: '頭の中が空になりました' })).toBeVisible();
+  await title(page).fill('備品の注文');
+  await memo(page).fill('コピー用紙');
+  await memo(page).press('Shift+Enter');
+  await memo(page).pressSequentially('ホチキスの針');
+  await memo(page).press('Enter');
+  await expect(memo(page)).toHaveValue('');
+  await expect(title(page)).toBeFocused();
+  await expect(page.getByRole('textbox', { name: 'カードのメモ' })).toHaveValue(
+    'コピー用紙\nホチキスの針',
+  );
+  await organize(page, '備品の注文', 'あとで');
+
+  await title(page).fill('会議で聞いたこと');
+  await memo(page).fill('来期の予定\n担当の変更');
+  await memo(page).press('Enter');
+  await organize(page, '会議で聞いたこと', 'ノートにする');
 
   await openAllTasks(page);
   await expect(cards(page)).toHaveCount(1);
-  await expect(cards(page).first()).toContainText('一つ目');
+  const panel = await openTask(page, '備品の注文');
+  await expect(panel.getByRole('textbox', { name: 'メモ', exact: true })).toHaveValue(
+    'コピー用紙\nホチキスの針',
+  );
+
   await page.goto('./#/notes');
-  await expect(page.getByText('二つ目').first()).toBeVisible();
+  await page.reload();
+  await page.getByRole('main').getByRole('link', { name: /^会議で聞いたこと/ }).dblclick();
+  // 改行が段落として残る
+  await expect(page.getByRole('main').getByText('来期の予定', { exact: true })).toBeVisible();
+  await expect(page.getByRole('main').getByText('担当の変更', { exact: true })).toBeVisible();
 });
 
-test('複数行を貼ると 1 行が 1 件になり、読み取った日付は外せる', async ({ page }) => {
+test('W キーで開き、キーボードだけで整理して元に戻せる', async ({ page }) => {
+  await page.getByRole('heading', { level: 1 }).click();
+  await page.keyboard.press('w');
+  await expect(title(page)).toBeFocused();
+  await page.keyboard.type('棚を片付ける');
+  await page.keyboard.press('Enter');
+  await expect(inboxCards(page)).toHaveCount(1);
+  await page.getByRole('button', { name: '「棚を片付ける」を整理する' }).focus();
+  await page.keyboard.press('Enter');
+  await expect(page.getByRole('button', { name: 'あとで', exact: true })).toBeFocused();
+  // Esc で閉じると「…」へ戻る
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('button', { name: '「棚を片付ける」を整理する' })).toBeFocused();
+  await organize(page, '棚を片付ける', 'ゴミ箱');
+  await expect(inboxCards(page)).toHaveCount(0);
+
+  await page.getByRole('button', { name: '元に戻す' }).click();
+  await expect(inboxCards(page)).toHaveCount(1);
+});
+
+test('複数行を貼ると 1 行が 1 枚になり、読み取った日付は外せる', async ({ page }) => {
   await logo(page).click();
-  await input(page).evaluate((element) => {
+  await title(page).evaluate((element) => {
     const data = new DataTransfer();
     data.setData('text/plain', '・見積もり 明日\n\n・備品を頼む\n');
     element.dispatchEvent(
       new ClipboardEvent('paste', { clipboardData: data, bubbles: true, cancelable: true }),
     );
   });
-  await expect(rows(page)).toHaveCount(2);
-  await expect(page.getByRole('textbox', { name: '書き出したこと' }).first()).toHaveValue(
-    '見積もり 明日',
-  );
+  await expect(inboxCards(page)).toHaveCount(2);
   await page.getByRole('button', { name: /の期日を外す$/ }).click();
   await expect(page.getByRole('button', { name: /の期日を外す$/ })).toHaveCount(0);
-  await expect(rows(page)).toHaveCount(2);
+  await expect(inboxCards(page)).toHaveCount(2);
 
-  // 文字を直して日付を書くと、また読み取る
-  const second = page.getByRole('textbox', { name: '書き出したこと' }).nth(1);
-  await second.fill('備品を頼む 今日');
-  await second.press('Enter');
+  // カードの文字を直して日付を書くと、また読み取る
+  const first = page.getByRole('textbox', { name: 'カードのタイトル' }).first();
+  await expect(first).toHaveValue('備品を頼む');
+  await first.fill('備品を頼む 今日');
+  await first.press('Enter');
   await expect(page.getByRole('button', { name: /の期日を外す$/ })).toHaveCount(1);
+  // 期日の付いたカードは、整理すると一覧から外れる（タスクは期日つきのまま）
+  await organize(page, '備品を頼む 今日', 'あとで');
+  await expect(inboxCards(page)).toHaveCount(1);
 });
 
-test('書きかけの 1 行は、ほかの画面へ移っても残る', async ({ page }) => {
+test('書きかけは、ほかの画面へ移っても残る', async ({ page }) => {
   await logo(page).click();
-  await input(page).fill('書きかけ');
+  await title(page).fill('書きかけ');
+  await memo(page).fill('途中のメモ');
   await openAllTasks(page);
   await logo(page).click();
-  await expect(input(page)).toHaveValue('書きかけ');
+  await expect(title(page)).toHaveValue('書きかけ');
+  await expect(memo(page)).toHaveValue('途中のメモ');
+});
+
+test('Inbox の前のアドレスを開いたあとも、すべてのタスクを開ける', async ({ page }) => {
+  await page.goto('./#/capture');
+  await expect(page.getByRole('heading', { level: 1, name: 'Inbox' })).toBeVisible();
+  await openAllTasks(page);
+
+  // 前の版で間違って覚えてしまった端末でも、開き直すと直る
+  await logo(page).click();
+  await page.evaluate(() => {
+    localStorage.setItem(
+      'ledger:last-places',
+      JSON.stringify({ state: { pages: { tasks: '/capture' }, calendarMode: 'week' }, version: 1 }),
+    );
+  });
+  await page.reload();
+  await expect(page.getByRole('heading', { level: 1, name: 'Inbox' })).toBeVisible();
+  await openAllTasks(page);
 });
 
 test('通知が出ているときにタスクを開いても、通知は画面の右下に出る', async ({ page }) => {
   await logo(page).click();
   await write(page, 'お腹すいた');
-  await page.getByRole('button', { name: '整理する' }).click();
-  await page.getByRole('button', { name: 'あとで', exact: true }).click();
-  await page.getByRole('link', { name: 'すべてのタスクを見る' }).click();
+  await organize(page, 'お腹すいた', 'あとで');
+  await openAllTasks(page);
   const panel = await openTask(page, 'お腹すいた');
   const toast = page.getByRole('region', { name: '通知' }).getByRole('listitem').first();
   // 通知が消えないよう、マウスを乗せておく

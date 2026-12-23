@@ -31,6 +31,7 @@ import {
   Download as LuDownload,
   Eye as LuEye,
   EyeOff as LuEyeOff,
+  Ellipsis as LuEllipsis,
   FileText as LuFileText,
   Folder as LuFolder,
   FolderOpen as LuFolderOpen,
@@ -167,6 +168,8 @@ export const MoonIcon = /*#__PURE__*/ icon(LuMoon, 'MoonIcon');
 export const NoteIcon = /*#__PURE__*/ icon(LuBookOpen, 'NoteIcon');
 /** ノート（左のアイコンの列） */
 export const NotebookIcon = /*#__PURE__*/ icon(LuBookOpen, 'NotebookIcon');
+/** 三点リーダー（カードのメニュー） */
+export const EllipsisIcon = /*#__PURE__*/ icon(LuEllipsis, 'EllipsisIcon');
 export const EyeIcon = /*#__PURE__*/ icon(LuEye, 'EyeIcon');
 export const EyeOffIcon = /*#__PURE__*/ icon(LuEyeOff, 'EyeOffIcon');
 export const FunctionIcon = /*#__PURE__*/ icon(LuSquareFunction, 'FunctionIcon');

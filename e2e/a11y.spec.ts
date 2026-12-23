@@ -94,7 +94,7 @@ test.describe('PC', () => {
 
   test('Inbox', async ({ page }) => {
     await page.goto('./#/inbox');
-    const input = page.getByRole('textbox', { name: '書き出すこと' });
+    const input = page.getByRole('textbox', { name: 'タイトル', exact: true });
     await input.fill('請求書を送る 明日');
     await input.press('Enter');
     await input.fill('コピー用紙が少ない');
@@ -103,9 +103,9 @@ test.describe('PC', () => {
       page.getByRole('list', { name: '書き出したもの' }).getByRole('listitem'),
     ).toHaveCount(2);
     await expectAccessible(page, 'Inbox');
-    await page.getByRole('button', { name: '整理する' }).click();
-    await expect(page.getByRole('heading', { name: 'コピー用紙が少ない' })).toBeVisible();
-    await expectAccessible(page, 'いつやるか決める');
+    await page.getByRole('button', { name: '「コピー用紙が少ない」を整理する' }).click();
+    await expect(page.getByRole('button', { name: 'ノートにする' })).toBeVisible();
+    await expectAccessible(page, 'カードの整理');
   });
 
   test('設定', async ({ page }) => {

@@ -5,7 +5,7 @@ import { LogoMark } from '../sidebar/LogoMark';
 
 /**
  * Inbox の画面の入口（Ledger のロゴ。2026-12-23 の依頼）。
- * まだ決めていないものがあるときは、ロゴの右下に小さい灰色の点だけを付ける。
+ * まだ決めていないものがあるときは、ロゴの右上に灰色の点だけを付ける。
  * 作業中に気にならないよう、数字・目立つ色・動きは使わない（件数はマウスを乗せると分かる）
  */
 export function CaptureLink({
@@ -34,7 +34,7 @@ export function CaptureLink({
         <span
           aria-hidden="true"
           data-testid="capture-dot"
-          className="absolute right-0.5 bottom-0.5 size-1.5 rounded-full bg-ink-muted"
+          className="absolute top-0.5 right-0.5 size-2.5 rounded-full bg-ink-muted ring-2 ring-paper-sunken"
         />
       )}
     </Link>
