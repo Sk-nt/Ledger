@@ -566,7 +566,7 @@ function LinkedTasks({
           onChange={(event) => {
             setQuery(event.target.value);
           }}
-          className="min-h-8 w-full rounded-md border border-line bg-paper-raised px-2 text-sm text-ink placeholder:text-ink-muted"
+          className="min-h-8 w-full rounded-md border border-line bg-paper-raised px-2 text-sm text-ink placeholder:text-ink-muted focus-visible:outline-hidden"
         />
         {keyword !== '' && (
           <ul

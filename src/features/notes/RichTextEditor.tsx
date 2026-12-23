@@ -225,7 +225,7 @@ function EditorBody({
 
   return (
     // 与えられた高さいっぱいに広げ、本文が長いときは書式のボタンを残したまま本文の中だけをスクロールする
-    <div className="relative flex min-h-0 flex-1 flex-col overflow-hidden rounded-md border border-line bg-paper-raised focus-within:border-ai">
+    <div className="relative flex min-h-0 flex-1 flex-col overflow-hidden rounded-md border border-line bg-paper-raised">
       <Toolbar editor={editor} onInsertFiles={onAddFile ? insertFiles : undefined} />
       <div
         ref={scrollRef}

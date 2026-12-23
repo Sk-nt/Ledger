@@ -129,7 +129,7 @@ export function FolderPicker({
             setOpen(true);
           }}
           onKeyDown={handleKeyDown}
-          className="min-h-8 w-56 rounded-md border border-line bg-paper-raised py-1 pr-7 pl-2 text-sm text-ink placeholder:text-ink-muted"
+          className="min-h-8 w-56 rounded-md border border-line bg-paper-raised py-1 pr-7 pl-2 text-sm text-ink placeholder:text-ink-muted focus-visible:outline-hidden"
         />
         <CaretDown
           aria-hidden="true"
