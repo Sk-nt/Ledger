@@ -27,6 +27,7 @@ import { NotePages } from '../../features/notes/NotePages';
 import { reportActionError } from '../../features/tasks/taskActions';
 import { useNoteFolders, useNotes, useStatuses, useTasks } from '../../state/liveData';
 import { useMediaQuery } from '../../state/media';
+import { setNotePanelOpen, useNotePanelOpen } from '../../state/notePanel';
 import { useRepositories } from '../../state/repositoriesContext';
 import { useTaskPanel } from '../../state/taskPanel';
 import { showToast } from '../../state/toastStore';
@@ -50,8 +51,6 @@ export function NotePage() {
   const folders = useNoteFolders();
   const tasks = useTasks();
   const statuses = useStatuses();
-  // 広い画面で右のパネルを出しているか。タブで別のノートへ移っても、閉じたままにする
-  const [wideOpen, setWideOpen] = useState(true);
 
   if ([notes, folders, tasks, statuses].some((s) => s.status === 'error')) {
     return (
@@ -95,8 +94,6 @@ export function NotePage() {
       folders={folders.data}
       tasks={tasks.data}
       statuses={statuses.data}
-      wideOpen={wideOpen}
-      onWideOpenChange={setWideOpen}
     />
   );
 }
@@ -107,16 +104,12 @@ function NoteEditor({
   folders,
   tasks,
   statuses,
-  wideOpen,
-  onWideOpenChange,
 }: {
   note: Note;
   notes: readonly Note[];
   folders: readonly NoteFolder[];
   tasks: readonly Task[];
   statuses: readonly StatusDef[];
-  wideOpen: boolean;
-  onWideOpenChange: (open: boolean) => void;
 }) {
   const repositories = useRepositories();
   const navigate = useNavigate();
@@ -168,6 +161,7 @@ function NoteEditor({
   const focusTitle = (location.state as { focusTitle?: boolean } | null)?.focusTitle === true;
   // 右のパネル（ノートの設定）。広い画面でははじめから出し、狭い画面では押したときだけ上に重ねて出す
   const wideScreen = useMediaQuery(WIDE_QUERY);
+  const wideOpen = useNotePanelOpen();
   const [narrowOpen, setNarrowOpen] = useState(false);
   const showPanel = wideScreen ? wideOpen : narrowOpen;
   const panel = useClosingPanel(showPanel);
@@ -175,7 +169,7 @@ function NoteEditor({
   const [toggled, setToggled] = useState(false);
   function setShowPanel(open: boolean) {
     setToggled(true);
-    if (wideScreen) onWideOpenChange(open);
+    if (wideScreen) setNotePanelOpen(open);
     else setNarrowOpen(open);
   }
   const panelId = useId();
