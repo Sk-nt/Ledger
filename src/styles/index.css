@@ -9,6 +9,8 @@
   --color-paper: #ffffff;
   --color-paper-raised: #ffffff;
   --color-paper-sunken: #f6f6f7;
+  /* サイドパネルより少し暗い面（Inbox の画面の背景） */
+  --color-paper-deep: #ececef;
   --color-ink: #1f2328;
   --color-ink-muted: #5d6470;
   --color-line: #e6e7ea;
@@ -53,6 +55,7 @@ html.dark {
   --color-paper: #18181b;
   --color-paper-raised: #212124;
   --color-paper-sunken: #121214;
+  --color-paper-deep: #0b0b0d;
   --color-ink: #ececef;
   --color-ink-muted: #a1a1aa;
   --color-line: #34343a;

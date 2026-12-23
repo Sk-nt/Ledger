@@ -65,12 +65,12 @@ export function CaptureForm({
   }
 
   return (
-    // ふだんはグレー、入力中は白にする。青い枠は付けない（2026-12-23 の依頼）
-    <div className="rounded-xl bg-paper-sunken px-4 py-2 ring-1 ring-line transition-colors focus-within:bg-paper-raised">
+    // 入力中は、青い枠ではなく影でさりげなく示す（2026-12-23 の依頼）
+    <div className="rounded-xl bg-paper-raised px-4 py-2 ring-1 ring-line transition-shadow focus-within:shadow-lg">
       <input
         ref={titleRef}
         aria-label="タイトル"
-        placeholder="思いついたことを書いて Enter"
+        placeholder="タイトル"
         autoComplete="off"
         enterKeyHint="done"
         value={draft.title}
@@ -83,7 +83,7 @@ export function CaptureForm({
       />
       <textarea
         aria-label="メモ"
-        placeholder={touch ? 'メモ' : 'メモ（改行は Shift＋Enter）'}
+        placeholder="メモ"
         rows={1}
         value={draft.memo}
         onChange={(event) => {

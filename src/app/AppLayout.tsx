@@ -184,11 +184,9 @@ export function AppLayout() {
   const wide = useMediaQuery(QUICK_CALENDAR_QUERY);
   const editingNote = /^\/notes\/(?!folders\/)[^/]+$/.test(location.pathname);
   // 設定・Inbox の画面では、右のクイックカレンダーを出さない
+  const onInbox = location.pathname === '/inbox';
   const quickCalendar =
-    wide &&
-    !editingNote &&
-    !location.pathname.startsWith('/settings') &&
-    location.pathname !== '/inbox';
+    wide && !editingNote && !location.pathname.startsWith('/settings') && !onInbox;
   const [slot, setSlot] = useState<HTMLDivElement | null>(null);
   return (
     // 画面全体はスクロールさせず、中身の領域だけをスクロールする（タスクの画面は、さらに一覧の中だけ）
@@ -211,7 +209,15 @@ export function AppLayout() {
 
       <div className="flex min-w-0 flex-1 flex-col">
         <AppHeader onSlot={setSlot} />
-        <main id="main" tabIndex={-1} className="min-h-0 flex-1 overflow-y-auto focus:outline-none">
+        {/* Inbox は、白い入力欄とカードが浮かんで見えるよう、画面全体を少し暗いグレーにする */}
+        <main
+          id="main"
+          tabIndex={-1}
+          className={cx(
+            'min-h-0 flex-1 overflow-y-auto focus:outline-none',
+            onInbox && 'bg-paper-deep',
+          )}
+        >
           <HeaderSlotProvider slot={slot}>
             {/* 画面を移動したらエラー表示をリセットする */}
             <AppErrorBoundary

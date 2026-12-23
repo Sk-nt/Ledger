@@ -62,7 +62,7 @@ export function CapturePage() {
     <PageContainer>
       <header className="pt-6 pb-5 text-center md:pt-12">
         <h1 className="text-2xl font-semibold tracking-wide text-ink">Inbox</h1>
-        <p className="mt-1 text-sm text-ink-muted">頭の中を空っぽにしよう</p>
+        <p className="mt-1 text-sm text-ink-muted">思いついたことを書き出す</p>
       </header>
       <div className="mx-auto max-w-xl">
         <CaptureForm titleRef={titleRef} onAdd={add} />
