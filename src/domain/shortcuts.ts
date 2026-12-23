@@ -10,8 +10,8 @@ export interface ShortcutGroup {
   entries: ShortcutEntry[];
 }
 
-/** Ctrl / Cmd のように OS で変わる修飾キーの表示 */
-const MOD_KEY = 'Ctrl / ⌘';
+/** 修飾キーの表示。Mac の記号は出さない（2026-12-23 の依頼。Mac では Command キーで動く） */
+const MOD_KEY = 'Ctrl';
 
 /** マウスの操作（一覧ではマウスのアイコンで出す。2026-12-17） */
 export const MOUSE_CLICK = 'mouse:click';
@@ -30,6 +30,7 @@ export const MOUSE_LABELS: Record<string, string> = {
 /**
  * 一覧の中身（2026-12-17 に全体を見直し：実際に動く操作と照らし合わせ、抜けていたタイムライン・
  * ノートの本文・コマンドパレットの先頭／末尾・マウスの操作を足した）。
+ * 2026-12-23：タイムラインの欄・Mac の記号・見れば分かる操作を外した。
  * 2026-12-21：右クリックのメニューのキー・コマンドパレット・完了の Space・カードを持ち上げる操作を外した
  */
 export const SHORTCUT_GROUPS: ShortcutGroup[] = [
@@ -42,7 +43,7 @@ export const SHORTCUT_GROUPS: ShortcutGroup[] = [
       { keys: [[MOD_KEY, '/'], ['?']], description: 'この一覧を開く（? は入力欄の外で）' },
       { keys: [[MOD_KEY, ',']], description: '設定を開く' },
       { keys: [['Esc']], description: 'ダイアログ・パネル・メニューを閉じる' },
-      { keys: [['Tab'], ['Shift', 'Tab']], description: '次／前の操作できる部品へ移る' },
+      { keys: [['Tab'], ['Shift', 'Tab']], description: '次／前に移る' },
     ],
   },
   {
@@ -65,38 +66,11 @@ export const SHORTCUT_GROUPS: ShortcutGroup[] = [
   {
     title: 'タスク',
     entries: [
-      {
-        keys: [[MOUSE_CLICK]],
-        description: 'タスクの詳細を見る（ボード・カレンダー・タイムライン）',
-      },
-      {
-        keys: [[MOUSE_DOUBLE_CLICK]],
-        description: 'タスクを編集で開く（ボード・カレンダー・タイムライン）',
-      },
+      { keys: [[MOUSE_CLICK]], description: 'タスクの詳細を見る' },
+      { keys: [[MOUSE_DOUBLE_CLICK]], description: 'タスクを編集で開く' },
       { keys: [['F2']], description: '選んだタスクの名前を変える' },
       { keys: [[MOD_KEY, 'Enter']], description: 'タスクの詳細を保存して閉じる' },
       { keys: [['Esc']], description: 'タスクの詳細の変更を取り消して閉じる' },
-    ],
-  },
-  {
-    title: 'タスクのタイムライン',
-    entries: [
-      {
-        keys: [
-          ['Alt', '←'],
-          ['Alt', '→'],
-        ],
-        description: '帯を 1 日ずつ動かす',
-      },
-      {
-        keys: [
-          ['Alt', '↑'],
-          ['Alt', '↓'],
-        ],
-        description: '帯を上下のプロジェクトへ移す',
-      },
-      { keys: [['←'], ['→']], description: '帯の端のつまみで、開始日・期日を 1 日ずつ変える' },
-      { keys: [[MOUSE_DRAG]], description: '帯を動かす（端のつまみで開始日・期日を変える）' },
     ],
   },
   {
@@ -110,24 +84,18 @@ export const SHORTCUT_GROUPS: ShortcutGroup[] = [
         keys: [[MOUSE_RIGHT_CLICK]],
         description: '予定のメニュー（開く・複製・コピー・色・削除）',
       },
-      {
-        keys: [[MOUSE_RIGHT_CLICK]],
-        description: '日の空いた所：コピーした予定を貼り付ける・予定を作成',
-      },
-      { keys: [[MOUSE_CLICK]], description: '月の表示の日の空いた所：その日の一覧を開く' },
       { keys: [[MOUSE_DRAG]], description: '週・日の表示の空いた所：時間を選んで予定を作成' },
     ],
   },
   {
     title: 'ノートの一覧',
     entries: [
+      { keys: [[MOUSE_CLICK]], description: 'ノートを選ぶ' },
+      { keys: [[MOUSE_DOUBLE_CLICK]], description: 'ノートを開く' },
       { keys: [[MOD_KEY, 'A']], description: 'すべてのノートを選ぶ' },
       { keys: [[MOD_KEY, 'C']], description: '選んだノートをコピーする' },
       { keys: [[MOD_KEY, 'X']], description: '選んだノートを切り取る' },
-      {
-        keys: [[MOD_KEY, 'V']],
-        description: '開いているフォルダへ貼り付ける（コピーは複製、切り取りは移動）',
-      },
+      { keys: [[MOD_KEY, 'V']], description: '開いているフォルダへ貼り付ける' },
       {
         keys: [['Delete'], ['Backspace']],
         description: '選んだノートを削除する（「元に戻す」で戻せる）',
@@ -135,8 +103,6 @@ export const SHORTCUT_GROUPS: ShortcutGroup[] = [
       { keys: [['Enter']], description: '選んだ 1 件のノートを開く' },
       { keys: [['F2']], description: '選んだノート・フォルダの名前を変える' },
       { keys: [['Esc']], description: '選択を外す' },
-      { keys: [[MOUSE_CLICK]], description: 'ノートを選ぶ' },
-      { keys: [[MOUSE_DOUBLE_CLICK]], description: 'ノートを開く' },
       { keys: [[MOD_KEY, MOUSE_CLICK]], description: 'ノートを 1 件ずつ選ぶ・外す' },
       { keys: [['Shift', MOUSE_CLICK]], description: '前に選んだノートからの範囲を選ぶ' },
       { keys: [[MOUSE_DRAG]], description: '空いた所から四角で囲んで選ぶ' },
@@ -145,7 +111,6 @@ export const SHORTCUT_GROUPS: ShortcutGroup[] = [
   {
     title: 'ノートのページ（右のパネル）',
     entries: [
-      { keys: [[MOUSE_CLICK]], description: 'ページを開く' },
       { keys: [[MOD_KEY, MOUSE_CLICK]], description: 'ページを 1 件ずつ選ぶ・外す' },
       { keys: [['Shift', MOUSE_CLICK]], description: '前に選んだページからの範囲を選ぶ' },
       { keys: [[MOD_KEY, 'A']], description: 'すべてのページを選ぶ' },

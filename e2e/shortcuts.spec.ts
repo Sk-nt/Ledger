@@ -19,8 +19,16 @@ test('ショートカット一覧は小窓で、左下の ≡ のメニューか
     .getByRole('button', { name: /キーボードショートカット/ })
     .click();
   await expect(dialog(page).getByText('コマンドパレットを開く（検索・移動・追加）')).toBeVisible();
-  await expect(dialog(page).getByRole('heading', { name: 'タスクのタイムライン' })).toBeVisible();
-  // 2026-12-21 に外した操作は出さない
+  // 2026-12-23 に外した欄・Mac の記号
+  await expect(dialog(page).getByRole('heading', { name: 'タスクのタイムライン' })).toHaveCount(0);
+  await expect(dialog(page)).not.toContainText('⌘');
+  await expect(dialog(page)).not.toContainText('ボード・カレンダー・タイムライン');
+  await expect(dialog(page).getByText('次／前に移る', { exact: true })).toBeVisible();
+  // ノートの一覧は「選ぶ・開く」が先頭
+  await expect(
+    dialog(page).getByRole('region', { name: 'ノートの一覧' }).locator('dt'),
+  ).toContainText(['ノートを選ぶ', 'ノートを開く', 'すべてのノートを選ぶ']);
+  // 2026-12-21・23 に外した操作は出さない
   for (const removed of [
     '右クリックのメニューを開く（タスク・予定の上で）',
     '最初／最後の候補へ移る',
@@ -32,6 +40,9 @@ test('ショートカット一覧は小窓で、左下の ≡ のメニューか
     '選んだ候補を実行する',
     'タスクの詳細を開く／入力を確定する',
     'カードを別の列・日へ動かす',
+    '日の空いた所：コピーした予定を貼り付ける・予定を作成',
+    '月の表示の日の空いた所：その日の一覧を開く',
+    'ページを開く',
   ]) {
     await expect(dialog(page).getByText(removed, { exact: true })).toHaveCount(0);
   }
@@ -95,14 +106,12 @@ test('一覧には、カレンダーのマウスの操作もアイコン付き�
   for (const title of [
     'どこでも',
     'タスク',
-    'タスクのタイムライン',
     'カレンダー（予定）',
     'ノートの一覧',
     'ノートの本文',
   ]) {
     await expect(dialog(page).getByRole('heading', { name: title, exact: true })).toBeVisible();
   }
-  await expect(dialog(page).getByText('帯を 1 日ずつ動かす')).toBeVisible();
   await expect(dialog(page).getByText('大見出し／中見出し／小見出し')).toBeVisible();
   const section = dialog(page).getByRole('region', { name: 'カレンダー（予定）' });
   await expect(section).toBeVisible();
