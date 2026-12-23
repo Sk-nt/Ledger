@@ -464,6 +464,7 @@ function TitleInput({
     }
   }
 
+  // 枠はいつも出し、入力中は青い枠ではなく影で示す（Inbox の入力欄と同じ。2026-12-23 の依頼）。
   // 欄の幅を文字の長さに合わせる：同じ文字の見えない span と欄を、グリッドの同じマスに重ねる
   // （span の幅がマスの幅になる。長すぎるときは、あいた幅までで欄の中をスクロールする）
   return (
@@ -484,7 +485,7 @@ function TitleInput({
         }}
         onBlur={commit}
         onKeyDown={handleKeyDown}
-        className="col-start-1 row-start-1 w-full min-w-0 rounded-md border border-transparent bg-transparent px-2 py-1 text-lg font-semibold text-ink placeholder:text-ink-muted/60 hover:border-line focus:border-line focus:bg-paper-raised"
+        className="col-start-1 row-start-1 w-full min-w-0 rounded-md border border-line bg-paper-raised px-2 py-1 text-lg font-semibold text-ink transition-shadow placeholder:text-ink-muted/60 focus:shadow-md focus-visible:outline-hidden"
       />
     </div>
   );
