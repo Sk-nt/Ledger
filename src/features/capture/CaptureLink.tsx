@@ -21,9 +21,7 @@ export function CaptureLink({
     <Link
       to="/inbox"
       aria-label={count > 0 ? 'Inbox（まだ決めていないものがあります）' : 'Inbox'}
-      title={
-        count > 0 ? `Inbox（W）：まだ決めていないもの ${String(count)} 件` : 'Inbox（W）'
-      }
+      title={count > 0 ? `Inbox（W）：まだ決めていないもの ${String(count)} 件` : 'Inbox（W）'}
       aria-current={current ? 'page' : undefined}
       onClick={onNavigate}
       className={cx(
