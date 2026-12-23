@@ -60,6 +60,7 @@ import {
   Plus as LuPlus,
   Repeat as LuRepeat,
   RotateCcw as LuRotateCcw,
+  RotateCwClock as LuRotateCwClock,
   Search as LuSearch,
   SearchX as LuSearchX,
   Settings as LuSettings,
@@ -168,6 +169,8 @@ export const MoonIcon = /*#__PURE__*/ icon(LuMoon, 'MoonIcon');
 export const NoteIcon = /*#__PURE__*/ icon(LuBookOpen, 'NoteIcon');
 /** ノート（左のアイコンの列） */
 export const NotebookIcon = /*#__PURE__*/ icon(LuBookOpen, 'NotebookIcon');
+/** あとで（Inbox のカードのメニュー） */
+export const RotateCwClockIcon = /*#__PURE__*/ icon(LuRotateCwClock, 'RotateCwClockIcon');
 /** 三点リーダー（カードのメニュー） */
 export const EllipsisIcon = /*#__PURE__*/ icon(LuEllipsis, 'EllipsisIcon');
 export const EyeIcon = /*#__PURE__*/ icon(LuEye, 'EyeIcon');

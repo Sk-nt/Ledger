@@ -65,8 +65,8 @@ export function CaptureForm({
   }
 
   return (
-    // 入力中の強調は、欄ではなく外側の枠に付ける（枠が二重に見えないように）
-    <div className="rounded-xl bg-paper-raised px-4 py-2 ring-1 ring-line has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-ai">
+    // ふだんはグレー、入力中は白にする。青い枠は付けない（2026-12-23 の依頼）
+    <div className="rounded-xl bg-paper-sunken px-4 py-2 ring-1 ring-line transition-colors focus-within:bg-paper-raised">
       <input
         ref={titleRef}
         aria-label="タイトル"

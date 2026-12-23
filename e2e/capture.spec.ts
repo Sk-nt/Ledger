@@ -7,6 +7,8 @@ const title = (page: Page) => page.getByRole('textbox', { name: 'タイトル', 
 const memo = (page: Page) => page.getByRole('textbox', { name: 'メモ', exact: true });
 const inboxCards = (page: Page) =>
   page.getByRole('list', { name: '書き出したもの' }).getByRole('listitem');
+const card = (page: Page, name: string) => page.getByRole('button', { name, exact: true });
+const editor = (page: Page) => page.getByRole('dialog', { name: 'Inbox を編集' });
 const logo = (page: Page) =>
   page.getByRole('navigation', { name: 'メインメニュー' }).getByRole('link', { name: /^Inbox/ });
 const dot = (page: Page) => page.getByTestId('capture-dot').filter({ visible: true });
@@ -47,9 +49,8 @@ test('書くとカードになり、整理するまではほかの画面に出�
   await write(page, 'コピー用紙が少ない');
   await expect(inboxCards(page)).toHaveCount(2);
   // 新しいものが先頭
-  await expect(page.getByRole('textbox', { name: 'カードのタイトル' }).first()).toHaveValue(
-    'コピー用紙が少ない',
-  );
+  await expect(inboxCards(page).first()).toContainText('コピー用紙が少ない');
+  await expect(inboxCards(page).first().getByText('今日', { exact: true })).toBeVisible();
   await expect(page.getByRole('button', { name: /の期日を外す$/ })).toHaveCount(1);
   await expect(dot(page)).toHaveCount(1);
 
@@ -76,9 +77,7 @@ test('メモは、タスクのメモにもノートの本文にもなる', async
   await memo(page).press('Enter');
   await expect(memo(page)).toHaveValue('');
   await expect(title(page)).toBeFocused();
-  await expect(page.getByRole('textbox', { name: 'カードのメモ' })).toHaveValue(
-    'コピー用紙\nホチキスの針',
-  );
+  await expect(inboxCards(page).getByText('コピー用紙 ホチキスの針')).toBeVisible();
   await organize(page, '備品の注文', 'あとで');
 
   await title(page).fill('会議で聞いたこと');
@@ -138,15 +137,74 @@ test('複数行を貼ると 1 行が 1 枚になり、読み取った日付は�
   await expect(page.getByRole('button', { name: /の期日を外す$/ })).toHaveCount(0);
   await expect(inboxCards(page)).toHaveCount(2);
 
-  // カードの文字を直して日付を書くと、また読み取る
-  const first = page.getByRole('textbox', { name: 'カードのタイトル' }).first();
-  await expect(first).toHaveValue('備品を頼む');
-  await first.fill('備品を頼む 今日');
-  await first.press('Enter');
+  // 編集して日付を書くと、また読み取る
+  await page.getByRole('button', { name: '「備品を頼む」を編集' }).click();
+  const field = editor(page).getByRole('textbox', { name: 'タイトル', exact: true });
+  await expect(field).toHaveValue('備品を頼む');
+  await field.fill('備品を頼む 今日');
+  await field.press('Enter');
+  await expect(editor(page)).toBeHidden();
   await expect(page.getByRole('button', { name: /の期日を外す$/ })).toHaveCount(1);
   // 期日の付いたカードは、整理すると一覧から外れる（タスクは期日つきのまま）
   await organize(page, '備品を頼む 今日', 'あとで');
   await expect(inboxCards(page)).toHaveCount(1);
+});
+
+test('ダブルクリックで編集の窓を開き、保存・キャンセルできる', async ({ page }) => {
+  await logo(page).click();
+  await write(page, '電話する');
+  await card(page, '電話する').dblclick();
+  await expect(editor(page).getByRole('textbox', { name: 'タイトル', exact: true })).toBeFocused();
+  await editor(page).getByRole('textbox', { name: 'タイトル', exact: true }).fill('田中さんに電話');
+  await editor(page).getByRole('textbox', { name: 'メモ', exact: true }).fill('請求書の件');
+  await editor(page).getByRole('button', { name: '保存' }).click();
+  await expect(editor(page)).toBeHidden();
+  await expect(card(page, '田中さんに電話')).toBeFocused();
+  await expect(inboxCards(page).getByText('請求書の件')).toBeVisible();
+
+  // 編集中の Delete・Backspace は、カードを消さない。キャンセルすると変わらない
+  await card(page, '田中さんに電話').dblclick();
+  await page.keyboard.press('Backspace');
+  await editor(page).getByRole('button', { name: 'キャンセル' }).click();
+  await expect(editor(page)).toBeHidden();
+  await expect(card(page, '田中さんに電話')).toBeVisible();
+});
+
+test('クリックで選び、Delete キーでゴミ箱に入れて元に戻せる', async ({ page }) => {
+  await logo(page).click();
+  await write(page, '残すもの');
+  await write(page, '消すもの');
+  await expect(inboxCards(page)).toHaveCount(2);
+
+  // 選んだあと入力欄で Delete を押しても、カードは消えない
+  await card(page, '消すもの').click();
+  await expect(card(page, '消すもの')).toHaveAttribute('aria-pressed', 'true');
+  await title(page).click();
+  await expect(card(page, '消すもの')).toHaveAttribute('aria-pressed', 'false');
+  await page.keyboard.press('Delete');
+  await expect(inboxCards(page)).toHaveCount(2);
+
+  await card(page, '消すもの').click();
+  await page.keyboard.press('Delete');
+  await expect(inboxCards(page)).toHaveCount(1);
+  await expect(card(page, '残すもの')).toBeVisible();
+  await page.getByRole('button', { name: '元に戻す' }).click();
+  await expect(card(page, '消すもの')).toBeVisible();
+});
+
+test('カードの大きさは、メモの長さにかかわらず同じ', async ({ page }) => {
+  await logo(page).click();
+  await write(page, 'メモなし');
+  await expect(inboxCards(page)).toHaveCount(1);
+  const empty = await inboxCards(page).first().boundingBox();
+  await title(page).fill('長いメモ'.repeat(20));
+  await memo(page).fill(['1', '2', '3', '4', '5', '6'].join('\n'));
+  await memo(page).press('Enter');
+  await expect(inboxCards(page)).toHaveCount(2);
+  const long = await inboxCards(page).first().boundingBox();
+  expect(empty?.height).toBeGreaterThan(100);
+  expect(long?.height).toBe(empty?.height);
+  expect(long?.width).toBe(empty?.width);
 });
 
 test('書きかけは、ほかの画面へ移っても残る', async ({ page }) => {

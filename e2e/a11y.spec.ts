@@ -106,6 +106,12 @@ test.describe('PC', () => {
     await page.getByRole('button', { name: '「コピー用紙が少ない」を整理する' }).click();
     await expect(page.getByRole('button', { name: 'ノートにする' })).toBeVisible();
     await expectAccessible(page, 'カードの整理');
+    await page.keyboard.press('Escape');
+    await page.getByRole('button', { name: 'コピー用紙が少ない', exact: true }).click();
+    await expectAccessible(page, '選んだカード');
+    await page.getByRole('button', { name: '「コピー用紙が少ない」を編集' }).click();
+    await expect(page.getByRole('dialog', { name: 'Inbox を編集' })).toBeVisible();
+    await expectAccessible(page, 'Inbox を編集');
   });
 
   test('設定', async ({ page }) => {

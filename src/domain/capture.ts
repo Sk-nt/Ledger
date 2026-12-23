@@ -1,6 +1,6 @@
-import { addDays, nextMonday } from 'date-fns';
+import { addDays, differenceInCalendarDays, nextMonday } from 'date-fns';
 import { parseDateOnly, toDateOnly } from '../lib/date';
-import type { DateOnly } from './types';
+import type { DateOnly, Timestamp } from './types';
 import { MAX_TITLE_LENGTH } from './validation';
 
 const WEEKDAYS = '日月火水木金土';
@@ -121,4 +121,11 @@ export function memoToNoteBody(memo: string): string {
     .map((line) => line.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;'))
     .map((line) => `<p>${line}</p>`)
     .join('');
+}
+
+/** いつ書き出したか：今日・昨日・◯日前 */
+export function addedLabel(createdAt: Timestamp, today: DateOnly): string {
+  const days = differenceInCalendarDays(parseDateOnly(today), new Date(createdAt));
+  if (days <= 0) return '今日';
+  return days === 1 ? '昨日' : `${String(days)}日前`;
 }

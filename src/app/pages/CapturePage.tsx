@@ -4,7 +4,7 @@ import type { CaptureEntry } from '../../domain/capture';
 import { sortByOrder } from '../../domain/order';
 import type { ID } from '../../domain/types';
 import { captureEntries } from '../../features/capture/captureActions';
-import { CaptureCard } from '../../features/capture/CaptureCard';
+import { CaptureCardList } from '../../features/capture/CaptureCardList';
 import { CaptureForm } from '../../features/capture/CaptureForm';
 import { useToday } from '../../state/clock';
 import { useTasks, useUndecidedTasks } from '../../state/liveData';
@@ -67,29 +67,19 @@ export function CapturePage() {
       <div className="mx-auto max-w-xl">
         <CaptureForm titleRef={titleRef} onAdd={add} />
       </div>
-      {shown.length > 0 && (
-        <ul
-          aria-label="書き出したもの"
-          className="mx-auto mt-8 grid max-w-5xl items-start gap-3 sm:grid-cols-2 lg:grid-cols-3"
-        >
-          {shown.map((task) => (
-            <CaptureCard
-              key={task.id}
-              task={task}
-              today={today}
-              onKeep={(id) => {
-                keep([id]);
-              }}
-              onHide={(id) => {
-                setDatedIds((current) => new Set([...current].filter((other) => other !== id)));
-              }}
-              onDone={() => {
-                titleRef.current?.focus();
-              }}
-            />
-          ))}
-        </ul>
-      )}
+      <CaptureCardList
+        tasks={shown}
+        today={today}
+        onKeep={(id) => {
+          keep([id]);
+        }}
+        onHide={(id) => {
+          setDatedIds((current) => new Set([...current].filter((other) => other !== id)));
+        }}
+        onDone={() => {
+          titleRef.current?.focus();
+        }}
+      />
     </PageContainer>
   );
 }

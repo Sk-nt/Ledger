@@ -4,6 +4,11 @@ import type { DateOnly, ID, Task } from '../../domain/types';
 import { showUndoToast } from '../../state/toastStore';
 import { reportActionError } from '../tasks/taskActions';
 
+/** カードの題名のボタンの id（編集の窓を閉じたとき、フォーカスを戻すのに使う） */
+export function captureCardId(id: ID): string {
+  return `capture-card-${id}`;
+}
+
 /**
  * 書き出したものを保存する。タイトルから日付を読み取れたら期日の付いたふつうのタスク、
  * 読み取れなければ「まだ決めていないもの」にする。保存できなかったものは failed で返す（入力欄に戻すため）

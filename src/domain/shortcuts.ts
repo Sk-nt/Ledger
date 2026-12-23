@@ -46,6 +46,20 @@ export const SHORTCUT_GROUPS: ShortcutGroup[] = [
     ],
   },
   {
+    title: 'Inbox',
+    entries: [
+      { keys: [['Enter']], description: '書いたものをカードにする' },
+      { keys: [['Shift', 'Enter']], description: 'メモの中で改行する' },
+      { keys: [[MOUSE_CLICK]], description: 'カードを選ぶ' },
+      { keys: [[MOUSE_DOUBLE_CLICK]], description: 'カードを編集する' },
+      {
+        keys: [['Delete'], ['Backspace']],
+        description: '選んだカードをゴミ箱に入れる（「元に戻す」で戻せる）',
+      },
+      { keys: [['Esc']], description: '選択を外す' },
+    ],
+  },
+  {
     title: 'タスク',
     entries: [
       {

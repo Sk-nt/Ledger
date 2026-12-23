@@ -1,9 +1,9 @@
 import * as Popover from '@radix-ui/react-popover';
 import { useRef, useState, type ReactNode } from 'react';
 import {
-  ClockIcon as Clock,
   EllipsisIcon as Ellipsis,
   NoteIcon as Note,
+  RotateCwClockIcon as Later,
   TrashIcon as Trash,
 } from '../../components/icons';
 
@@ -26,7 +26,7 @@ export function CaptureCardMenu({
   const chosenRef = useRef(false);
 
   const items: { label: string; icon: ReactNode; run: () => void }[] = [
-    { label: 'あとで', icon: <Clock />, run: onLater },
+    { label: 'あとで', icon: <Later />, run: onLater },
     { label: 'ノートにする', icon: <Note />, run: onNote },
     { label: 'ゴミ箱', icon: <Trash />, run: onTrash },
   ];
@@ -44,7 +44,7 @@ export function CaptureCardMenu({
           type="button"
           aria-label={`「${title}」を整理する`}
           title="整理する"
-          className="inline-flex size-8 shrink-0 items-center justify-center rounded-md text-ink-muted hover:bg-paper-sunken hover:text-ink data-[state=open]:bg-paper-sunken data-[state=open]:text-ink"
+          className="relative z-10 inline-flex size-8 shrink-0 items-center justify-center rounded-md text-ink-muted hover:bg-paper-sunken hover:text-ink data-[state=open]:bg-paper-sunken data-[state=open]:text-ink"
         >
           <Ellipsis aria-hidden="true" className="size-5" />
         </button>
@@ -73,7 +73,7 @@ export function CaptureCardMenu({
                     setOpen(false);
                     run();
                   }}
-                  className="flex min-h-14 w-24 flex-col items-center justify-center gap-1 rounded-xl border border-ai/40 text-xs text-ai hover:border-ai hover:bg-paper-sunken [&_svg]:size-5"
+                  className="flex min-h-14 w-24 flex-col items-center justify-center gap-1 rounded-xl border border-ink/20 text-xs text-ink hover:border-ink/40 hover:bg-paper-sunken [&_svg]:size-5"
                 >
                   <span aria-hidden="true">{icon}</span>
                   {label}

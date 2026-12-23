@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { captureEntry, memoToNoteBody, parseCaptureDate, splitCaptureLines } from './capture';
+import {
+  addedLabel,
+  captureEntry,
+  memoToNoteBody,
+  parseCaptureDate,
+  splitCaptureLines,
+} from './capture';
 
 // 2026-12-23 は水曜日
 const TODAY = '2026-12-23';
@@ -94,5 +100,16 @@ describe('memoToNoteBody', () => {
   it('1 行を 1 段落にし、記号はそのままの文字として出す', () => {
     expect(memoToNoteBody('a < b & c\n\n次')).toBe('<p>a &lt; b &amp; c</p><p></p><p>次</p>');
     expect(memoToNoteBody('')).toBe('');
+  });
+});
+
+describe('addedLabel', () => {
+  it('今日・昨日・◯日前で表す（時刻ではなく日付で数える）', () => {
+    const at = (day: number, hour: number) => new Date(2026, 11, day, hour).toISOString();
+    expect(addedLabel(at(23, 0), TODAY)).toBe('今日');
+    expect(addedLabel(at(22, 23), TODAY)).toBe('昨日');
+    expect(addedLabel(at(13, 12), TODAY)).toBe('10日前');
+    // 時計のずれた端末で先の時刻になっていても、今日とする
+    expect(addedLabel(at(24, 1), TODAY)).toBe('今日');
   });
 });

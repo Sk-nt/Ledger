@@ -1,28 +1,33 @@
-import type { KeyboardEvent } from 'react';
-import { XIcon as X } from '../../components/icons';
-import { parseCaptureDate } from '../../domain/capture';
+import { ClockIcon as Clock, PencilLineIcon as Pencil, XIcon as X } from '../../components/icons';
+import { addedLabel } from '../../domain/capture';
 import { shortDateLabel } from '../../domain/recurrence';
 import type { DateOnly, ID, Task } from '../../domain/types';
-import { MAX_TITLE_LENGTH } from '../../domain/validation';
+import { cx } from '../../lib/cx';
 import { useRepositories } from '../../state/repositoriesContext';
 import { showUndoToast } from '../../state/toastStore';
 import { deleteTaskWithUndo, saveTaskPatch } from '../tasks/taskActions';
-import { decideLater, moveToNote } from './captureActions';
+import { captureCardId, decideLater, moveToNote } from './captureActions';
 import { CaptureCardMenu } from './CaptureCardMenu';
 
-const FIELD_CLASS =
-  'block w-full resize-none field-sizing-content bg-transparent text-sm text-ink focus-visible:outline-hidden';
-
-/** Inbox のカード 1 枚。文字はその場で直せ、右上の「…」から 1 枚ずつ整理する */
+/**
+ * Inbox のカード 1 枚（見るだけ。直すのは編集の窓で）。大きさは「題名 1 行＋メモ 3 行」で固定する。
+ * クリックで選び、ダブルクリックか鉛筆で編集、右上の「…」で整理する
+ */
 export function CaptureCard({
   task,
   today,
+  selected,
+  onSelect,
+  onEdit,
   onKeep,
   onHide,
   onDone,
 }: {
   task: Task;
   today: DateOnly;
+  selected: boolean;
+  onSelect: () => void;
+  onEdit: () => void;
   /** 期日が付いても、この画面を開いている間は一覧に残す */
   onKeep: (id: ID) => void;
   /** 一覧から外す（期日の付いたものは、もうふつうのタスクになっている） */
@@ -31,28 +36,6 @@ export function CaptureCard({
   onDone: () => void;
 }) {
   const repositories = useRepositories();
-
-  function saveTitle(field: HTMLTextAreaElement) {
-    const title = field.value.replace(/\s*\r?\n\s*/g, ' ').trim();
-    if (title === '' || title === task.title) {
-      field.value = task.title;
-      return;
-    }
-    // 外した日付が勝手に戻らないよう、書いてある日付が変わったときだけ期日を付け直す
-    const dueDate = parseCaptureDate(title, today);
-    if (dueDate !== null && dueDate !== parseCaptureDate(task.title, today)) {
-      onKeep(task.id);
-      saveTaskPatch(repositories, task.id, { title, dueDate, undecidedAt: null });
-    } else {
-      saveTaskPatch(repositories, task.id, { title });
-    }
-  }
-
-  function cancelOnEscape(event: KeyboardEvent<HTMLTextAreaElement>, saved: string) {
-    if (event.key !== 'Escape' || event.nativeEvent.isComposing) return;
-    event.currentTarget.value = saved;
-    event.currentTarget.blur();
-  }
 
   function later() {
     if (task.dueDate === null) {
@@ -66,27 +49,36 @@ export function CaptureCard({
   }
 
   return (
-    <li className="flex flex-col gap-2 rounded-xl bg-paper-raised p-3 ring-1 ring-line has-[textarea:focus-visible]:ring-2 has-[textarea:focus-visible]:ring-ai">
-      <div className="flex items-start gap-2">
-        <textarea
-          // 保存した中身が変わったら、欄も作り直す
-          key={task.title}
-          rows={1}
-          aria-label="カードのタイトル"
-          defaultValue={task.title}
-          maxLength={MAX_TITLE_LENGTH}
-          onBlur={(event) => {
-            saveTitle(event.currentTarget);
-          }}
-          onKeyDown={(event) => {
-            cancelOnEscape(event, task.title);
-            if (event.key === 'Enter' && !event.nativeEvent.isComposing) {
-              event.preventDefault();
-              event.currentTarget.blur();
-            }
-          }}
-          className={`${FIELD_CLASS} min-w-0 flex-1 py-1.5 font-medium break-words`}
-        />
+    <li
+      data-capture-card
+      className={cx(
+        'relative flex min-w-0 flex-col rounded-xl p-3 ring-1 has-[[data-card-title]:focus-visible]:ring-2 has-[[data-card-title]:focus-visible]:ring-ai',
+        selected ? 'bg-ai-soft ring-ai' : 'bg-paper-raised ring-line',
+      )}
+    >
+      <div className="flex items-center gap-0.5">
+        {/* 題名のボタンを見えない面でカード全体に広げ、どこを押しても選べるようにする */}
+        <button
+          type="button"
+          id={captureCardId(task.id)}
+          data-card-title
+          aria-pressed={selected}
+          title={task.title}
+          onClick={onSelect}
+          onDoubleClick={onEdit}
+          className="min-h-8 min-w-0 flex-1 cursor-default truncate text-left text-base font-bold text-ink after:absolute after:inset-0 after:rounded-xl focus-visible:outline-hidden"
+        >
+          {task.title}
+        </button>
+        <button
+          type="button"
+          aria-label={`「${task.title}」を編集`}
+          title="編集"
+          onClick={onEdit}
+          className="relative z-10 inline-flex size-8 shrink-0 items-center justify-center rounded-md text-ink-muted hover:bg-paper-sunken hover:text-ink"
+        >
+          <Pencil aria-hidden="true" className="size-4" />
+        </button>
         <CaptureCardMenu
           title={task.title}
           onLater={later}
@@ -99,40 +91,37 @@ export function CaptureCard({
           onDone={onDone}
         />
       </div>
-      {task.body !== '' && (
-        <textarea
-          key={task.body}
-          rows={1}
-          aria-label="カードのメモ"
-          defaultValue={task.body}
-          onBlur={(event) => {
-            const body = event.currentTarget.value.trim();
-            if (body !== task.body) saveTaskPatch(repositories, task.id, { body });
-          }}
-          onKeyDown={(event) => {
-            cancelOnEscape(event, task.body);
-          }}
-          className={`${FIELD_CLASS} max-h-60 leading-relaxed`}
-        />
-      )}
-      {task.dueDate !== null && (
-        <button
-          type="button"
-          aria-label={`${shortDateLabel(task.dueDate)} の期日を外す`}
-          title="期日を外す"
-          onClick={() => {
-            saveTaskPatch(repositories, task.id, {
-              dueDate: null,
-              undecidedAt: new Date().toISOString(),
-            });
-            onDone();
-          }}
-          className="inline-flex min-h-7 items-center gap-1 self-start rounded-md bg-paper-sunken px-2 text-xs text-ink hover:ring-1 hover:ring-line"
-        >
-          {shortDateLabel(task.dueDate)}
-          <X aria-hidden="true" className="size-3" />
-        </button>
-      )}
+      {/* メモは 3 行分の高さで固定する（なくても、短くても、カードの大きさは同じ） */}
+      <div className="mt-1 h-18">
+        <p className="line-clamp-3 text-sm leading-6 break-words whitespace-pre-line text-ink">
+          {task.body}
+        </p>
+      </div>
+      <div className="mt-2 flex min-h-7 items-center justify-between gap-2">
+        {task.dueDate !== null && (
+          <button
+            type="button"
+            aria-label={`${shortDateLabel(task.dueDate)} の期日を外す`}
+            title="期日を外す"
+            onClick={() => {
+              saveTaskPatch(repositories, task.id, {
+                dueDate: null,
+                undecidedAt: new Date().toISOString(),
+              });
+              onDone();
+            }}
+            className="relative z-10 inline-flex min-h-7 items-center gap-1 rounded-md bg-paper-sunken px-2 text-xs text-ink hover:ring-1 hover:ring-line"
+          >
+            {shortDateLabel(task.dueDate)}
+            <X aria-hidden="true" className="size-3" />
+          </button>
+        )}
+        <p className="ml-auto inline-flex items-center gap-1 text-xs text-ink-muted">
+          <Clock aria-hidden="true" className="size-3.5" />
+          <span className="sr-only">追加した日：</span>
+          <time dateTime={task.createdAt}>{addedLabel(task.createdAt, today)}</time>
+        </p>
+      </div>
     </li>
   );
 }
