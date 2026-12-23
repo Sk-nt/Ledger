@@ -95,7 +95,10 @@ test('メモは、タスクのメモにもノートの本文にもなる', async
 
   await page.goto('./#/notes');
   await page.reload();
-  await page.getByRole('main').getByRole('link', { name: /^会議で聞いたこと/ }).dblclick();
+  await page
+    .getByRole('main')
+    .getByRole('link', { name: /^会議で聞いたこと/ })
+    .dblclick();
   // 改行が段落として残る
   await expect(page.getByRole('main').getByText('来期の予定', { exact: true })).toBeVisible();
   await expect(page.getByRole('main').getByText('担当の変更', { exact: true })).toBeVisible();
