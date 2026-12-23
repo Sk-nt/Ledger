@@ -49,8 +49,8 @@ function pageTitle(note: Note, isRoot: boolean): string {
  * ノートの設定パネルの「ページ」。親のノートと、その中のページを並べ、
  * 押すとそのページを開く（タイトルと本文の始めを小さく見せる）。ページの中ではページを作らず、親に足す。
  * 右クリックで、開く・名前を変更・削除（2026-12-18 の依頼）。
- * ページ（サブノート）は、ノートの一覧と同じく、マウスのクリックで選び（Ctrl・⌘＋クリックで足し外し、
- * Shift＋クリックで範囲）、ダブルクリックで開く。選んでいるときは、Ctrl＋A・C・X・V、Delete、F2、Esc が使える
+ * ページ（サブノート）は、マウスのクリックで開き、Ctrl・⌘＋クリックで足し外し、Shift＋クリックで範囲を選ぶ
+ * （何も選んでいなければ、開いているページから選び始める）。選んでいるときは、Ctrl＋A・C・X・V、Delete、F2、Esc が使える
  */
 export function NotePages({
   root,
@@ -68,6 +68,8 @@ export function NotePages({
   const coarse = useMediaQuery('(pointer: coarse)');
   const [renaming, setRenaming] = useState<Note | null>(null);
   const [deleting, setDeleting] = useState<Note | null>(null);
+  // 選んだページをまとめて削除する前の確認
+  const [deletingSelection, setDeletingSelection] = useState(false);
   const deletingRoot = deleting !== null && deleting.id === root.id;
   const [selected, setSelected] = useState<ReadonlySet<string>>(new Set());
   const anchorRef = useRef<string | null>(null);
@@ -87,8 +89,13 @@ export function NotePages({
       return;
     }
     event.preventDefault();
+    // クリックで開くとこの部品は作り直されるので、起点は「いま開いているページ」にする。
+    // 開いているページも選んだ見た目なので、Ctrl・Shift で足し始めたら一緒に選ぶ（2026-12-23）
+    const openId = current.id === root.id ? null : current.id;
+    anchorRef.current ??= openId;
     if (event.ctrlKey || event.metaKey) {
       const next = new Set(selected);
+      if (selectedPages.length === 0 && openId !== null && openId !== id) next.add(openId);
       if (next.has(id)) next.delete(id);
       else next.add(id);
       anchorRef.current = id;
@@ -109,22 +116,16 @@ export function NotePages({
     }
   }
 
-  /** 選んだページ（なければフォーカスのあるページ）をゴミ箱に入れ、「元に戻す」を出す */
-  function removePages(targets: readonly Note[]) {
-    if (targets.length === 0) return;
+  /** ページをまとめてゴミ箱に入れ、「元に戻す」を出す。失敗したら例外を投げる */
+  async function trashPages(targets: readonly Note[]) {
     const name =
       targets.length === 1 && targets[0]
         ? `ページ「${pageTitle(targets[0], false)}」`
         : `${String(targets.length)} 件のページ`;
-    removeNotesWithUndo(repositories, targets, { label: name })
-      .then(() => {
-        setSelected(new Set());
-        // 開いているページを消したら、親のノートへ戻る
-        if (targets.some((page) => page.id === current.id)) void navigate(`/notes/${root.id}`);
-      })
-      .catch((error: unknown) => {
-        reportActionError(error, 'ページを削除できませんでした。もう一度お試しください');
-      });
+    await removeNotesWithUndo(repositories, targets, { label: name });
+    setSelected(new Set());
+    // 開いているページを消したら、親のノートへ戻る
+    if (targets.some((page) => page.id === current.id)) void navigate(`/notes/${root.id}`);
   }
 
   function pastePages() {
@@ -204,7 +205,9 @@ export function NotePages({
     } else if (!mod && (event.key === 'Delete' || event.key === 'Backspace')) {
       if (targets.length === 0) return;
       event.preventDefault();
-      removePages(targets);
+      trashPages(targets).catch((error: unknown) => {
+        reportActionError(error, 'ページを削除できませんでした。もう一度お試しください');
+      });
     } else if (!mod && event.key === 'F2') {
       const [only] = targets;
       if (targets.length !== 1 || only === undefined) return;
@@ -250,6 +253,8 @@ export function NotePages({
             const isRoot = item.id === root.id;
             const isCurrent = item.id === current.id;
             const isSelected = !isRoot && selected.has(item.id);
+            // 選んだページの上で右クリックしたら、選んだものをまとめて消す
+            const removesSelection = isSelected && selectedPages.length > 1;
             const preview = excerpt(item.body, 60);
             return (
               <li key={item.id}>
@@ -318,12 +323,17 @@ export function NotePages({
                       <ContextMenu.Separator className="my-1 h-px bg-line" />
                       <ContextMenu.Item
                         onSelect={() => {
-                          setDeleting(item);
+                          if (removesSelection) setDeletingSelection(true);
+                          else setDeleting(item);
                         }}
                         className={cx(MENU_ITEM_CLASS, 'text-red-700')}
                       >
                         <Trash2 aria-hidden="true" className="size-4" />
-                        {isRoot ? 'ノートを削除' : 'ページを削除'}
+                        {removesSelection
+                          ? `選んだ ${String(selectedPages.length)} 件を削除`
+                          : isRoot
+                            ? 'ノートを削除'
+                            : 'ページを削除'}
                       </ContextMenu.Item>
                     </ContextMenu.Content>
                   </ContextMenu.Portal>
@@ -346,6 +356,15 @@ export function NotePages({
           if (renaming === null) return;
           await repositories.notes.update(renaming.id, { title: name });
         }}
+      />
+      <ConfirmDialog
+        open={deletingSelection}
+        onOpenChange={setDeletingSelection}
+        title={`選んだ ${String(selectedPages.length)} 件のページを削除`}
+        description="ページと、その中の写真・PDF をゴミ箱に移します。30 日間は設定の「ゴミ箱」から元に戻せます。紐づけたタスクは残ります。"
+        confirmLabel="削除する"
+        danger
+        onConfirm={() => trashPages(selectedPages)}
       />
       <ConfirmDialog
         open={deleting !== null}

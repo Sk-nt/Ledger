@@ -868,12 +868,19 @@ export function NoteBoard({
                                   </ContextMenu.Sub>
                                   <ContextMenu.Item
                                     onSelect={() => {
-                                      setDeletingNote(note);
+                                      // 選んだノートの上なら、選んだものをまとめて消す
+                                      if (selected.has(note.id) && selectedNotes.length > 1) {
+                                        setDeletingSelection(true);
+                                      } else {
+                                        setDeletingNote(note);
+                                      }
                                     }}
                                     className={cx(MENU_ITEM_CLASS, 'text-red-700')}
                                   >
                                     <Trash2 aria-hidden="true" className="size-4" />
-                                    削除
+                                    {selected.has(note.id) && selectedNotes.length > 1
+                                      ? `選んだ ${String(selectedNotes.length)} 件を削除`
+                                      : '削除'}
                                   </ContextMenu.Item>
                                 </ContextMenu.Content>
                               </ContextMenu.Portal>

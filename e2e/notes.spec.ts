@@ -887,3 +887,54 @@ test('右のパネルのページは、クリックで開き、Ctrl＋クリッ�
   await expect(titleBox).toHaveValue('下準備');
   await expectAccessible(page, 'ページを選べる右のパネル');
 });
+
+test('ページを複数選んで、Delete キーでも右クリックでもまとめて削除できる', async ({ page }) => {
+  await page
+    .getByRole('navigation', { name: 'メインメニュー' })
+    .getByRole('link', { name: 'ノート', exact: true })
+    .click();
+  await page.getByRole('button', { name: '新しいノート' }).first().click();
+  const titleBox = page.getByRole('textbox', { name: 'ノートのタイトル' });
+  await expect(titleBox).toBeFocused();
+  await page.keyboard.type('手順書');
+  await page.keyboard.press('Enter');
+  const pages = page
+    .getByRole('complementary', { name: 'ノートの設定' })
+    .getByRole('region', { name: 'ページ' });
+  const link = (name: string) => pages.getByRole('link', { name: new RegExp(`^${name}`) });
+  for (const name of ['甲', '乙', '丙']) {
+    await pages.getByRole('button', { name: 'ページを追加' }).click();
+    await expect(titleBox).toHaveValue('');
+    await expect(titleBox).toBeFocused();
+    await page.keyboard.type(name);
+    await page.keyboard.press('Enter');
+    await expect(link(name)).toBeVisible();
+  }
+
+  // 開いているページ（甲）から Shift＋クリックで範囲を選び、右クリックでまとめて消す
+  await link('甲').click();
+  await expect(titleBox).toHaveValue('甲');
+  await link('丙').click({ modifiers: ['Shift'] });
+  for (const name of ['甲', '乙', '丙']) await expect(link(name)).toContainText('選択中');
+  await link('乙').click({ button: 'right' });
+  await page.getByRole('menuitem', { name: '選んだ 3 件を削除' }).click();
+  await page
+    .getByRole('alertdialog', { name: '選んだ 3 件のページを削除' })
+    .getByRole('button', { name: '削除する' })
+    .click();
+  await expect(page.getByText('3 件のページをゴミ箱に移しました')).toBeVisible();
+  for (const name of ['甲', '乙', '丙']) await expect(link(name)).toHaveCount(0);
+  await expect(titleBox).toHaveValue('手順書');
+  await page.getByRole('button', { name: '元に戻す' }).click();
+  await expect(link('丙')).toBeVisible();
+
+  // 開いているページ（甲）に Ctrl＋クリックで乙を足し、Delete キーで 2 件とも消す
+  await link('甲').click();
+  await expect(titleBox).toHaveValue('甲');
+  await link('乙').click({ modifiers: ['ControlOrMeta'] });
+  await page.keyboard.press('Delete');
+  await expect(page.getByText('2 件のページをゴミ箱に移しました')).toBeVisible();
+  await expect(link('甲')).toHaveCount(0);
+  await expect(link('乙')).toHaveCount(0);
+  await expect(link('丙')).toBeVisible();
+});
