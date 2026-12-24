@@ -174,7 +174,7 @@ test.describe('パソコンの幅', () => {
   test('月の表示は、ホイールで月を移ったときだけ、移る向きにすべって出る', async ({ page }) => {
     // 短い動きなので、途中を捕まえる代わりに、動かしはじめの位置を控えておく
     await page.addInitScript(() => {
-      const original = Reflect.get(Element.prototype, 'animate') as Element['animate'];
+      const original = Reflect.get(Element.prototype, 'animate');
       Element.prototype.animate = function (this: Element, frames, options) {
         if (typeof options === 'object' && options.id === 'month-slide' && Array.isArray(frames)) {
           const { dataset } = document.documentElement;
