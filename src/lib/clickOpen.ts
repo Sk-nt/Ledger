@@ -1,113 +1,126 @@
 /**
- * 2 回目を見張る長さ。ダブルクリックかどうかは下のとおり OS の判定に任せるので、これは見張りをやめる目安
- * （Windows の設定で選べるいちばん長い間隔は 0.9 秒）
+ * ダブルクリックとみなす間隔（ミリ秒）の、はじめの値。利用者のパソコンの Windows の設定（2026-12-24 に確かめた）。
+ * ブラウザは設定の値を教えてくれないので、違っていたら learnInterval で実際の設定に近づける
  */
-const WATCH_MS = 1000;
-/** 指・ペンで続けて押したとみなす間隔（続けて何回目かが、押した時点では分からないため） */
-const DOUBLE_TAP_MS = 500;
-/** これより離れた所を押したら、2 回目かどうかを調べない（px） */
-const NEAR_PX = 8;
+const INITIAL_INTERVAL_MS = 270;
+/** Windows の「ダブルクリックの速度」で選べる範囲 */
+const MIN_INTERVAL_MS = 200;
+const MAX_INTERVAL_MS = 900;
+/** 2 回目が画面に届くまでの遅れのぶん、少し長めに待つ */
+const MARGIN_MS = 15;
+/** 指・ペンで続けて押したとみなす、場所のずれ（px） */
+const NEAR_TAP_PX = 24;
+/** この端末での値なので localStorage に覚える（同期しない） */
+const STORAGE_KEY = 'ledger:double-click-ms';
 
-let stopWaiting: (() => void) | null = null;
-
-/** 押した回数（キーボードは 0）と場所 */
-export interface ClickPoint {
-  detail: number;
-  clientX: number;
-  clientY: number;
+/** 最後に押したもの。count は続けて何回目か（マウスは OS の設定に従ってブラウザが数えたもの） */
+interface Press {
+  at: number;
+  x: number;
+  y: number;
+  button: number;
+  count: number;
 }
 
-/** いま押しているものの click を、どこにも伝えない */
-function swallowClick(): void {
-  const stop = () => {
-    window.removeEventListener('click', swallow, true);
-    window.removeEventListener('pointerdown', stop, true);
-  };
-  const swallow = (event: MouseEvent) => {
-    stop();
-    // キーボードで押したもの（回数が 0）は、2 回目のクリックではない
-    if (event.detail === 0) return;
-    event.preventDefault();
-    event.stopImmediatePropagation();
-  };
-  window.addEventListener('click', swallow, true);
-  // click が来ないまま次を押したら、そちらは止めない
-  window.addEventListener('pointerdown', stop, true);
+let interval = INITIAL_INTERVAL_MS;
+let lastPress: Press | null = null;
+let pending: number | undefined;
+
+function clampInterval(ms: number): number {
+  return Math.min(MAX_INTERVAL_MS, Math.max(MIN_INTERVAL_MS, ms));
 }
 
 /**
- * マウスの 2 回目かどうかを、OS の判定で決める（2026-12-24 の依頼）。
- * ブラウザは、続けて何回目かを OS の設定（Windows なら「マウスのプロパティ」のダブルクリックの速度と、
- * 許される位置のずれ）で数え、mousedown の detail に入れる。設定の値そのものは読めない。
- * 小窓を閉じる部品は、その直前の pointerdown で動くので、pointerdown を預かって mousedown を待つ。
- * 2 回目でなければ、預かったものを流し直して、ふつうに押したのと同じにする
+ * 続けて押した 2 回の間隔（gap）と、それを OS が何回目と数えたか（count）から、覚えている間隔を直す。
+ * 覚えている間隔より長く空いたのにダブルクリックなら、設定はもっと長い。
+ * 短いのに（同じ場所で）ダブルクリックでなければ、設定はもっと短い
  */
-function decideByMouse(held: PointerEvent, edit: () => void): void {
-  held.stopImmediatePropagation();
-  const decide = (press: MouseEvent) => {
-    if (press.detail >= 2) {
-      press.preventDefault();
-      press.stopImmediatePropagation();
-      swallowClick();
-      edit();
-      return;
-    }
-    const canceled = held.target?.dispatchEvent(new PointerEvent('pointerdown', held)) === false;
-    // pointerdown を取り消すと、ブラウザは mousedown を送らない。それと同じにする
-    if (canceled) {
-      press.preventDefault();
-      press.stopImmediatePropagation();
-    }
-  };
-  window.addEventListener('mousedown', decide, { capture: true, once: true });
+export function learnInterval(
+  current: number,
+  { gap, count, samePlace }: { gap: number; count: number; samePlace: boolean },
+): number {
+  if (count >= 2) return gap > current ? clampInterval(Math.ceil(gap)) : current;
+  return samePlace && gap < current ? clampInterval(Math.floor(gap)) : current;
 }
 
-/**
- * 1 回目のあと、同じ場所をすぐ続けて押したら編集に切り替える。
- * 2 回目は、開いた小窓の背景（押すと閉じる）や、小窓の中のリンクに当たる。
- * そこへ届く前に受け取り、2 回目がほかの操作にならないようにする
- */
-function waitForSecondClick(first: ClickPoint, edit: () => void): void {
-  const startedAt = performance.now();
-  const stop = () => {
-    window.clearTimeout(timer);
-    window.removeEventListener('pointerdown', handlePointerDown, true);
-    window.removeEventListener('keydown', stop, true);
-    stopWaiting = null;
-  };
-  const handlePointerDown = (event: PointerEvent) => {
-    stop();
-    const distance = Math.hypot(event.clientX - first.clientX, event.clientY - first.clientY);
-    if (event.button !== 0 || distance > NEAR_PX) return;
-    if (event.pointerType === 'mouse') {
-      decideByMouse(event, edit);
-      return;
+function loadInterval(): number {
+  try {
+    const saved = Number(localStorage.getItem(STORAGE_KEY));
+    return saved > 0 ? clampInterval(saved) : INITIAL_INTERVAL_MS;
+  } catch {
+    // 保存した値を読めない設定のブラウザでは、はじめの値を使う
+    return INITIAL_INTERVAL_MS;
+  }
+}
+
+function saveInterval(next: number): void {
+  if (next === interval) return;
+  interval = next;
+  try {
+    localStorage.setItem(STORAGE_KEY, String(next));
+  } catch {
+    // 覚えられなくても、開いている間は使える
+  }
+}
+
+/** 押したことを見張り、続けて何回目かを覚えておく（画面全体で 1 つ。AppLayout が動かす） */
+export function watchPresses(): () => void {
+  interval = loadInterval();
+  let byMouse = true;
+
+  function handlePointerDown(event: PointerEvent) {
+    byMouse = event.pointerType === 'mouse';
+    // 待っている間に次を押したら、1 回目のぶんは開かない（ダブルクリックか、ほかの操作）
+    window.clearTimeout(pending);
+  }
+
+  function handleMouseDown(event: MouseEvent) {
+    const previous = lastPress;
+    let count = event.detail;
+    if (previous !== null && previous.button === event.button) {
+      const gap = event.timeStamp - previous.at;
+      const distance = Math.hypot(event.clientX - previous.x, event.clientY - previous.y);
+      if (byMouse) {
+        saveInterval(learnInterval(interval, { gap, count, samePlace: distance === 0 }));
+      } else if (count < 2 && gap <= interval && distance <= NEAR_TAP_PX) {
+        // 指・ペンでは回数を数えないブラウザがあるので、間隔と場所で決める
+        count = 2;
+      }
     }
-    if (performance.now() - startedAt > DOUBLE_TAP_MS) return;
-    event.preventDefault();
-    event.stopImmediatePropagation();
-    swallowClick();
-    edit();
-  };
-  const timer = window.setTimeout(stop, WATCH_MS);
+    lastPress = {
+      at: event.timeStamp,
+      x: event.clientX,
+      y: event.clientY,
+      button: event.button,
+      count,
+    };
+  }
+
   window.addEventListener('pointerdown', handlePointerDown, true);
-  // Esc で閉じたあとなどに押したものは、2 回目とみなさない
-  window.addEventListener('keydown', stop, true);
-  stopWaiting = stop;
+  window.addEventListener('mousedown', handleMouseDown, true);
+  return () => {
+    window.removeEventListener('pointerdown', handlePointerDown, true);
+    window.removeEventListener('mousedown', handleMouseDown, true);
+  };
 }
 
 /**
  * タスク・予定を押したときの開き方（2026-12-21 の依頼。ボード・カレンダー・タイムラインで共通）：
  * 1 回押すと見るだけの表示、ダブルクリックで編集。
- * 前は 2 回目を 0.25 秒待ってから開いていたが、遅く感じるので、すぐ見るだけの表示を開き、
- * 2 回目が来たら同じ小窓を編集に切り替える（2026-12-24 の依頼）
+ * 見るだけの表示を先に出してから編集に切り替えることはしない（2026-12-24 の依頼）。
+ * 押してから、Windows の設定の間隔だけ 2 回目を待ち、来なければ見るだけの表示を開く。
+ * キーボード（detail が 0）では待たない
  */
-export function openByClick(click: ClickPoint, view: () => void, edit: () => void): void {
-  stopWaiting?.();
-  if (click.detail >= 2) {
+export function openByClick(click: { detail: number }, view: () => void, edit: () => void): void {
+  window.clearTimeout(pending);
+  if (click.detail === 0) {
+    view();
+    return;
+  }
+  if ((lastPress?.count ?? click.detail) >= 2) {
     edit();
     return;
   }
-  view();
-  if (click.detail === 1) waitForSecondClick(click, edit);
+  const waited = lastPress === null ? 0 : performance.now() - lastPress.at;
+  pending = window.setTimeout(view, Math.max(0, interval + MARGIN_MS - waited));
 }

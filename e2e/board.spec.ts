@@ -134,7 +134,7 @@ test('カードを押すと見るだけの表示、ダブルクリックで編�
   await expectTaskShown(page, '詳しく見る');
   await page.keyboard.press('Escape');
   await expect(panel).toBeHidden();
-  // ダブルクリックすると編集。1 回目で開いた見るだけの表示を切り替えるので、履歴は 1 つしか増えない
+  // ダブルクリックすると、はじめから編集
   const steps = await page.evaluate(() => window.history.length);
   await card(page, '詳しく見る').dblclick();
   const input = panel.getByRole('textbox', { name: 'タイトル', exact: true });
@@ -150,26 +150,54 @@ test('カードを押すと見るだけの表示、ダブルクリックで編�
   await expectTaskShown(page, '詳しく見る');
 });
 
-test('続けて押してもダブルクリックとみなされなければ、窓の外を押したのと同じで閉じる', async ({
-  page,
-}) => {
-  await addTask(page, '間を空けて押す');
+test('ダブルクリックでは見るだけの表示を挟まず、間隔は OS の設定に合わせていく', async ({ page }) => {
+  await addTask(page, '押し方の確認');
   const panel = page.getByRole('dialog');
-  const box = await card(page, '間を空けて押す').boundingBox();
+  const title = panel.getByRole('textbox', { name: 'タイトル', exact: true });
+  const box = await card(page, '押し方の確認').boundingBox();
   if (!box) throw new Error('カードが見えません');
-  const [x, y] = [box.x + box.width / 2, box.y + box.height / 2];
-  // 続けて何回目かは OS の設定に従ってブラウザが数える。ここでは「1 回目」を 2 回送る
-  await page.mouse.click(x, y);
-  await expect(panel).toBeVisible();
-  expect((await panel.boundingBox())?.x).toBeGreaterThan(x);
-  await page.mouse.click(x, y);
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+  // 見るだけの表示（右上に鉛筆がある）が一度でも出たら、印を付ける
+  await page.evaluate(() => {
+    new MutationObserver(() => {
+      if (document.querySelector('[role="dialog"] button[aria-label="タスクを編集"]')) {
+        document.documentElement.dataset.viewed = 'true';
+      }
+    }).observe(document.body, { childList: true, subtree: true });
+  });
+  const viewed = () => page.evaluate(() => document.documentElement.dataset.viewed === 'true');
+  /** 2 回押す。続けて何回目かは、本物では OS の設定に従ってブラウザが数える */
+  const pressTwice = async (gap: number, count: 1 | 2, hold = 0) => {
+    await page.mouse.down({ clickCount: 1 });
+    await page.mouse.up({ clickCount: 1 });
+    await page.waitForTimeout(gap);
+    await page.mouse.down({ clickCount: count });
+    await page.waitForTimeout(hold);
+    await page.mouse.up({ clickCount: count });
+  };
+
+  // 2 回目を長く押していても、待ち時間が過ぎて見るだけの表示が出たりしない
+  await pressTwice(80, 2, 400);
+  await expect(title).toHaveValue('押し方の確認');
+  expect(await viewed()).toBe(false);
+  await page.keyboard.press('Escape');
   await expect(panel).toBeHidden();
 
-  // 「2 回目」として届けば、編集に切り替わる
-  await page.mouse.dblclick(x, y);
-  await expect(panel.getByRole('textbox', { name: 'タイトル', exact: true })).toHaveValue(
-    '間を空けて押す',
-  );
+  // 続けて押してもダブルクリックでなければ、見るだけの表示
+  await pressTwice(80, 1);
+  await expectTaskShown(page, '押し方の確認');
+  await page.keyboard.press('Escape');
+  await expect(panel).toBeHidden();
+
+  // 覚えている間隔より長く空いてもダブルクリックと数えられたら、次からはその長さまで待つ
+  await pressTwice(600, 2);
+  await expect(panel).toBeHidden();
+  await page.evaluate(() => {
+    delete document.documentElement.dataset.viewed;
+  });
+  await pressTwice(350, 2);
+  await expect(title).toHaveValue('押し方の確認');
+  expect(await viewed()).toBe(false);
 });
 
 test('つかんで動かしたときは詳細パネルを開かない', async ({ page }) => {

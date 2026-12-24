@@ -191,10 +191,7 @@ export function TimeGrid({
     }
     if (drag.kind === 'move' && !drag.moved) {
       // 1 回押すと見るだけの表示、ダブルクリックで編集（2026-12-21 の依頼）
-      openEventOnClick(
-        { detail: 1, clientX: event.clientX, clientY: event.clientY },
-        drag.event.id,
-      );
+      openEventOnClick({ detail: 1 }, drag.event.id);
       return;
     }
     // Ctrl（⌘）を押しながら離したら、動かさずに、置いた日・時刻へ複写する（2026-12-17）

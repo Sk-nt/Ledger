@@ -1,4 +1,4 @@
-import { openByClick, type ClickPoint } from '../../lib/clickOpen';
+import { openByClick } from '../../lib/clickOpen';
 import type { TaskOpenMode } from '../../state/taskPanel';
 
 /**
@@ -6,7 +6,7 @@ import type { TaskOpenMode } from '../../state/taskPanel';
  * 1 回押すと見るだけの表示、ダブルクリックで編集（lib/clickOpen.ts）
  */
 export function openTaskOnClick(
-  event: ClickPoint,
+  event: { detail: number },
   id: string,
   open: (id: string, mode?: TaskOpenMode) => void,
 ): void {

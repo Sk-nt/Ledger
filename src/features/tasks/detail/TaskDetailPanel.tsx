@@ -18,7 +18,7 @@ import {
   clearEditRequest,
   restorePanelFocus,
   useTaskPanel,
-  useEditRequested,
+  wantsEditOnOpen,
 } from '../../../state/taskPanel';
 import { rejectInvalidFormula } from '../../calendar/formulaCheck';
 import { cx } from '../../../lib/cx';
@@ -53,13 +53,13 @@ function TaskDetailBody({
   onDirtyChange: (dirty: boolean) => void;
 }) {
   const repositories = useRepositories();
-  // ダブルクリックで開いたときは編集（2026-12-21 の依頼）。1 回目で見るだけの表示を開いてあれば、切り替える
-  const [mode, setMode] = useState<'view' | 'edit'>('view');
-  const editRequested = useEditRequested(task.id);
-  if (editRequested && mode === 'view') setMode('edit');
+  // ダブルクリックで開いたときは、はじめから編集（2026-12-21 の依頼）
+  const [mode, setMode] = useState<'view' | 'edit'>(() =>
+    wantsEditOnOpen(task.id) ? 'edit' : 'view',
+  );
   useEffect(() => {
-    if (editRequested) clearEditRequest();
-  }, [editRequested]);
+    clearEditRequest();
+  }, []);
   if (mode === 'view') {
     return (
       <TaskView

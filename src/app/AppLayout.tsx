@@ -27,6 +27,7 @@ import { useMediaQuery } from '../state/media';
 import { useTaskPanel } from '../state/taskPanel';
 import { useShortcutsOpen } from '../state/shortcutsStore';
 
+import { watchPresses } from '../lib/clickOpen';
 import { cx } from '../lib/cx';
 import { whenIdle } from '../lib/idle';
 import { preloadable } from '../lib/preloadable';
@@ -129,6 +130,8 @@ export function AppLayout() {
   useApplyTheme();
   // 開いている間、予定・タスクの期限を端末の通知で知らせる（設定の「通知」でオンにしたときだけ）
   useReminderNotifications();
+  // タスク・予定を押したとき、1 回とダブルクリックを見分けるために見張る
+  useEffect(watchPresses, []);
   useEffect(() => {
     whenIdle(() => {
       preloadEventDialog();
