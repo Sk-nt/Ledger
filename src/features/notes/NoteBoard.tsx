@@ -261,11 +261,14 @@ export function NoteBoard({
   const onCardClick = useCallback((event: MouseEvent<HTMLAnchorElement>, note: Note) => {
     cardClickRef.current(event, note);
   }, []);
-  const onCardDoubleClick = useCallback((event: MouseEvent<HTMLAnchorElement>, note: Note) => {
-    if (event.ctrlKey || event.metaKey || event.shiftKey) return;
-    cancelSelect();
-    openRef.current(`/notes/${note.id}`);
-  }, [cancelSelect]);
+  const onCardDoubleClick = useCallback(
+    (event: MouseEvent<HTMLAnchorElement>, note: Note) => {
+      if (event.ctrlKey || event.metaKey || event.shiftKey) return;
+      cancelSelect();
+      openRef.current(`/notes/${note.id}`);
+    },
+    [cancelSelect],
+  );
 
   // 中身の領域（左右の余白も含む）のカードのない所からマウスで四角を描くと、重なったノートを選ぶ
   // （Ctrl・Shift を押していれば足す）

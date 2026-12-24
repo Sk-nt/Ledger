@@ -729,7 +729,9 @@ function ScrollTimeline({
       // 左端の日から、2 週か 1 か月ずつ動かす
       const date = parseDateOnly(from);
       goTo(
-        toDateOnly(range === 'twoWeeks' ? addDays(date, direction * 14) : addMonths(date, direction)),
+        toDateOnly(
+          range === 'twoWeeks' ? addDays(date, direction * 14) : addMonths(date, direction),
+        ),
       );
     },
     goTo,

@@ -230,13 +230,9 @@ test('端のつまみを矢印キーで動かすと、期間が伸びる', async
   await handle.focus();
   const key = 'ArrowRight';
   await page.keyboard.press(key);
-  await expect(bar).toHaveAccessibleName(
-    new RegExp(`${dayLabel(1)}まで`),
-  );
+  await expect(bar).toHaveAccessibleName(new RegExp(`${dayLabel(1)}まで`));
   await page.keyboard.press(key);
-  await expect(bar).toHaveAccessibleName(
-    new RegExp(`${dayLabel(2)}まで`),
-  );
+  await expect(bar).toHaveAccessibleName(new RegExp(`${dayLabel(2)}まで`));
 
   const dates = await datesOf(page, '見積もり');
   expect(dates).toEqual({ start: iso(0), due: iso(delta) });

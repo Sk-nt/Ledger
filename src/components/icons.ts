@@ -194,10 +194,7 @@ export const NotebookIcon = /*#__PURE__*/ icon(LuBookOpen, 'NotebookIcon');
 export const RotateCwClockIcon = /*#__PURE__*/ icon(LuRotateCwClock, 'RotateCwClockIcon');
 /** 三点リーダー（カードのメニュー） */
 export const EllipsisIcon = /*#__PURE__*/ icon(LuEllipsis, 'EllipsisIcon');
-export const EllipsisVerticalIcon = /*#__PURE__*/ icon(
-  LuEllipsisVertical,
-  'EllipsisVerticalIcon',
-);
+export const EllipsisVerticalIcon = /*#__PURE__*/ icon(LuEllipsisVertical, 'EllipsisVerticalIcon');
 export const EyeIcon = /*#__PURE__*/ icon(LuEye, 'EyeIcon');
 export const EyeOffIcon = /*#__PURE__*/ icon(LuEyeOff, 'EyeOffIcon');
 export const FunctionIcon = /*#__PURE__*/ icon(LuSquareFunction, 'FunctionIcon');

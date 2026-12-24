@@ -163,7 +163,8 @@ export function ActivityRail({
                     to="/settings"
                     // スマホのメニューは開いたままにして、設定の区分を選べるようにする（2026-12-24 の依頼）
                     onClick={drawer ? undefined : onNavigate}
-                    className={MENU_ITEM_CLASS}>
+                    className={MENU_ITEM_CLASS}
+                  >
                     <Gear aria-hidden="true" />
                     <span className="flex-1">設定</span>
                     <kbd aria-hidden="true" className="font-sans text-xs text-ink-muted">

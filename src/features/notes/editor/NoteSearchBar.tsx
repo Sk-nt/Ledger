@@ -82,29 +82,29 @@ export function NoteSearchBar({
         className="min-h-9 w-full rounded-md border border-line bg-paper-raised px-2 text-sm text-ink"
       />
       <div className="flex items-center gap-1">
-      <span role="status" className="flex-1 text-xs text-ink-muted tabular-nums">
-        {result}
-      </span>
-      <ActionButton
-        label="前の結果"
-        title="前へ（Shift+Enter）"
-        disabled={count === 0}
-        onPress={() => {
-          moveNoteSearch(editor, -1);
-        }}
-      >
-        <ChevronUp aria-hidden="true" className="size-4" />
-      </ActionButton>
-      <ActionButton
-        label="次の結果"
-        title="次へ（Enter）"
-        disabled={count === 0}
-        onPress={() => {
-          moveNoteSearch(editor, 1);
-        }}
-      >
-        <ChevronDown aria-hidden="true" className="size-4" />
-      </ActionButton>
+        <span role="status" className="flex-1 text-xs text-ink-muted tabular-nums">
+          {result}
+        </span>
+        <ActionButton
+          label="前の結果"
+          title="前へ（Shift+Enter）"
+          disabled={count === 0}
+          onPress={() => {
+            moveNoteSearch(editor, -1);
+          }}
+        >
+          <ChevronUp aria-hidden="true" className="size-4" />
+        </ActionButton>
+        <ActionButton
+          label="次の結果"
+          title="次へ（Enter）"
+          disabled={count === 0}
+          onPress={() => {
+            moveNoteSearch(editor, 1);
+          }}
+        >
+          <ChevronDown aria-hidden="true" className="size-4" />
+        </ActionButton>
       </div>
     </div>
   );
