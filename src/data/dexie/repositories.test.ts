@@ -763,6 +763,33 @@ describe('ノートのページと写真・PDF', () => {
     expect(await repos.noteFiles.get(file.id)).toBeUndefined();
   });
 
+  it('複製したノートでも使っている写真・PDF は、元を完全に削除しても残り、最後の 1 つを消すと消える', async () => {
+    const original = await repos.notes.create({ title: '元' });
+    const file = await repos.noteFiles.add(original.id, photo, false);
+    const local = await repos.noteFiles.add(original.id, photo, true);
+    const unused = await repos.noteFiles.add(original.id, photo, false);
+    const body = [file, local]
+      .map(({ id }) => `<figure data-note-file="${id}" data-kind="image"></figure>`)
+      .join('');
+    await repos.notes.update(original.id, { body });
+    const [copy] = await repos.notes.createMany([{ title: '元（コピー）', body }]);
+    if (!copy) throw new Error('複製できませんでした');
+
+    await repos.notes.remove(original.id);
+    await repos.notes.purge([original.id]);
+    expect((await repos.noteFiles.get(file.id))?.file.noteId).toBe(copy.id);
+    expect(await repos.noteFiles.get(local.id)).toMatchObject({
+      local: true,
+      file: { noteId: copy.id },
+    });
+    expect(await repos.noteFiles.get(unused.id)).toBeUndefined();
+
+    await repos.notes.remove(copy.id);
+    await repos.notes.purge([copy.id]);
+    expect(await repos.noteFiles.get(file.id)).toBeUndefined();
+    expect(await repos.noteFiles.get(local.id)).toBeUndefined();
+  });
+
   it('ページだけを戻すと、ゴミ箱にある親のノートも戻る', async () => {
     const root = await repos.notes.create({ title: '旅行' });
     const page = await repos.notes.create({ title: '持ち物', parentId: root.id });

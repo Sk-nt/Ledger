@@ -30,7 +30,10 @@ export function createNoteRepository(db: KinariDB, deps: RepositoryDeps): NoteRe
       .sort((a, b) => (b.deletedAt ?? '').localeCompare(a.deletedAt ?? ''));
   }
 
-  /** ノートを、ページ・写真・PDF ごと消す（トランザクションの中で呼ぶ） */
+  /**
+   * ノートを、ページ・写真・PDF ごと消す（トランザクションの中で呼ぶ）。
+   * 複製したノートなど、残るノートの本文でも使っている写真・PDF は、消さずにそのノートのものにする
+   */
   async function hardDelete(ids: readonly string[]): Promise<number> {
     const all = await db.notes.toArray();
     const targets = new Set<string>();
@@ -40,10 +43,15 @@ export function createNoteRepository(db: KinariDB, deps: RepositoryDeps): NoteRe
       for (const page of all) if (page.parentId === id) targets.add(page.id);
     }
     const list = [...targets];
-    const files = await db.noteFiles.where('noteId').anyOf(list).primaryKeys();
-    const localFiles = await db.localNoteFiles.where('noteId').anyOf(list).primaryKeys();
-    await db.noteFiles.bulkDelete(files);
-    await db.localNoteFiles.bulkDelete(localFiles);
+    const remaining = all.filter((note) => !targets.has(note.id));
+    const now = timestamp(deps);
+    for (const table of [db.noteFiles, db.localNoteFiles]) {
+      for (const file of await table.where('noteId').anyOf(list).toArray()) {
+        const user = remaining.find((note) => note.body.includes(`data-note-file="${file.id}"`));
+        if (user) await table.put({ ...file, noteId: user.id, updatedAt: now });
+        else await table.delete(file.id);
+      }
+    }
     await db.notes.bulkDelete(list);
     return list.length;
   }
