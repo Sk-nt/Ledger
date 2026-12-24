@@ -299,9 +299,11 @@ test('リンクをカードで入れ、タイトルが自動で付き、直す�
   await expectAccessible(page, 'リンクのカード');
 
   // 押すと、別のタブで 1 つだけ開く
-  await page.context().route('https://meet.google.com/**', (route) =>
-    route.fulfill({ contentType: 'text/html', body: '<title>Meet</title>' }),
-  );
+  await page
+    .context()
+    .route('https://meet.google.com/**', (route) =>
+      route.fulfill({ contentType: 'text/html', body: '<title>Meet</title>' }),
+    );
   const popup = page.waitForEvent('popup');
   await link.click();
   await popup;
@@ -315,10 +317,7 @@ test('リンクをカードで入れ、タイトルが自動で付き、直す�
 
   // 開き直しても残る
   await openAllNotes(page);
-  await page
-    .getByRole('main')
-    .getByRole('link', { name: /^会議/ })
-    .dblclick();
+  await page.getByRole('main').getByRole('link', { name: /^会議/ }).dblclick();
   await expect(body.getByRole('link', { name: /^IFM の会議/ })).toBeVisible();
   await body.getByRole('button', { name: 'リンク「IFM の会議」を編集' }).click();
   await edit.getByRole('button', { name: '削除' }).click();

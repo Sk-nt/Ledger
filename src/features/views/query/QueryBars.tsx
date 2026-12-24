@@ -323,7 +323,13 @@ const COMPACT_CHIP_CLASS: Record<QuickFilterField, string> = {
 };
 
 /** 狭い幅の 1 行：入るだけのフィルターのボタンと、すべてを操作できるフィルター・並び替えのアイコン */
-export function CompactBar({ filter, sort }: { filter: FilterBarProps; sort: SortBarProps | null }) {
+export function CompactBar({
+  filter,
+  sort,
+}: {
+  filter: FilterBarProps;
+  sort: SortBarProps | null;
+}) {
   const { filters, statuses, tags, projects, onChange } = filter;
   const sources = { statuses, tags, projects };
   const quick = filters.filter(isQuickFilter);
