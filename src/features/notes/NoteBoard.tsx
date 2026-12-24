@@ -59,6 +59,7 @@ import { FolderNameDialog } from './FolderNameDialog';
 import { FolderPicker } from './FolderPicker';
 import { excerpt, formatUpdatedAt } from './format';
 import { moveNotesWithUndo, removeNotesWithUndo } from './noteBulkActions';
+import { OVERLAY_SELECTOR, TYPING_SELECTOR } from './shortcutScope';
 import { createNoteAndOpen, toggleNotePinned } from './noteActions';
 import { preventDoubleClickSelection } from '../../lib/preventDoubleClickSelection';
 
@@ -68,11 +69,6 @@ const BAND_THRESHOLD = 4;
 /** 四角で囲む選択を始めない所（カード・ボタン・入力欄・選んだノートの操作の帯） */
 const NO_BAND_SELECTOR =
   'a, button, input, select, textarea, label, [contenteditable="true"], [role="option"], [data-selection-bar]';
-/** ショートカットを受けない所（文字を入力する欄） */
-const TYPING_SELECTOR = 'input, textarea, select, [contenteditable="true"]';
-/** メニュー・小窓・確認が開いているか（開いているときは一覧のショートカットを使わない） */
-const OVERLAY_SELECTOR =
-  '[data-radix-popper-content-wrapper], [role="dialog"], [role="alertdialog"], [role="menu"]';
 
 /**
  * コピー・切り取りしたノート（画面を移っても残るよう、この画面の外に持つ）。

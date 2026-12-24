@@ -888,6 +888,62 @@ test('右のパネルのページは、クリックで開き、Ctrl＋クリッ�
   await expectAccessible(page, 'ページを選べる右のパネル');
 });
 
+test('ページをクリックで開いてすぐ Ctrl＋C・Ctrl＋V で複製でき、ほかのノートにも貼り付けられる', async ({
+  page,
+}) => {
+  await page
+    .getByRole('navigation', { name: 'メインメニュー' })
+    .getByRole('link', { name: 'ノート', exact: true })
+    .click();
+  const titleBox = page.getByRole('textbox', { name: 'ノートのタイトル' });
+  const pages = page
+    .getByRole('complementary', { name: 'ノートの設定' })
+    .getByRole('region', { name: 'ページ' });
+  const link = (name: string) => pages.getByRole('link', { name: new RegExp(`^${name}`) });
+  await page.getByRole('button', { name: '新しいノート' }).first().click();
+  await expect(titleBox).toBeFocused();
+  await page.keyboard.type('手順書');
+  await page.keyboard.press('Enter');
+  for (const name of ['準備', '作業']) {
+    await pages.getByRole('button', { name: 'ページを追加' }).click();
+    await expect(titleBox).toHaveValue('');
+    await expect(titleBox).toBeFocused();
+    await page.keyboard.type(name);
+    await page.keyboard.press('Enter');
+    await expect(link(name)).toBeVisible();
+  }
+
+  // 別のページをクリックで開くと一覧が作り直される。そのあとすぐのキー操作でも効く
+  await link('準備').click();
+  await expect(titleBox).toHaveValue('準備');
+  await page.keyboard.press('ControlOrMeta+c');
+  await expect(page.getByText('1 件のページをコピーしました', { exact: false })).toBeVisible();
+  await page.keyboard.press('ControlOrMeta+v');
+  await expect(page.getByText('1 件のページを「手順書」に複製しました')).toBeVisible();
+  await expect(link('準備（コピー）')).toHaveCount(1);
+
+  // 名前の変更の小窓で文字を消しても、選んだページは消えない
+  await link('準備（コピー）').focus();
+  await page.keyboard.press('F2');
+  const rename = page.getByRole('dialog', { name: 'ページの名前を変更' });
+  await rename.getByLabel('ページ名').press('Backspace');
+  await expect(rename).toBeVisible();
+  await rename.getByRole('button', { name: 'キャンセル' }).click();
+  await expect(link('準備（コピー）')).toHaveCount(1);
+
+  // ほかのノートを開いて、そのまま貼り付ける
+  await (await menu(page, 'notes')).getByRole('link', { name: /^すべてのノート/ }).click();
+  await page.getByRole('main').getByRole('button', { name: '新しいノート' }).first().click();
+  await expect(titleBox).toHaveValue('');
+  await expect(titleBox).toBeFocused();
+  await page.keyboard.type('控え');
+  await page.keyboard.press('Enter');
+  await expect(page.getByRole('heading', { level: 1, name: '控え' })).toBeAttached();
+  await page.keyboard.press('ControlOrMeta+v');
+  await expect(page.getByText('1 件のページを「控え」に複製しました')).toBeVisible();
+  await expect(link('準備（コピー）')).toHaveCount(1);
+});
+
 test('ページを複数選んで、Delete キーでも右クリックでもまとめて削除できる', async ({ page }) => {
   await page
     .getByRole('navigation', { name: 'メインメニュー' })

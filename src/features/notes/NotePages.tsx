@@ -1,5 +1,12 @@
 import * as ContextMenu from '@radix-ui/react-context-menu';
-import { useRef, useState, type KeyboardEvent, type MouseEvent } from 'react';
+import {
+  useEffect,
+  useEffectEvent,
+  useRef,
+  useState,
+  type KeyboardEvent,
+  type MouseEvent,
+} from 'react';
 import { Link, useNavigate } from 'react-router';
 import {
   ArrowSquareOutIcon as Open,
@@ -20,6 +27,7 @@ import { useMediaQuery } from '../../state/media';
 import { showToast } from '../../state/toastStore';
 import { reportActionError } from '../tasks/taskActions';
 import { removeNotesWithUndo } from './noteBulkActions';
+import { OVERLAY_SELECTOR, TYPING_SELECTOR } from './shortcutScope';
 
 /**
  * ページのコピー・切り取り（アプリの中だけ。2026-12-18）。貼り付けると、開いているノートのページとして
@@ -50,7 +58,8 @@ function pageTitle(note: Note, isRoot: boolean): string {
  * 押すとそのページを開く（タイトルと本文の始めを小さく見せる）。ページの中ではページを作らず、親に足す。
  * 右クリックで、開く・名前を変更・削除（2026-12-18 の依頼）。
  * ページ（サブノート）は、マウスのクリックで開き、Ctrl・⌘＋クリックで足し外し、Shift＋クリックで範囲を選ぶ
- * （何も選んでいなければ、開いているページから選び始める）。選んでいるときは、Ctrl＋A・C・X・V、Delete、F2、Esc が使える
+ * （何も選んでいなければ、開いているページから選び始める）。選んでいるときは、Ctrl＋A・C・X・V、Delete、F2、Esc が使える。
+ * クリックで開いた直後は一覧からフォーカスが外れるので、Ctrl＋C・X・V だけは入力欄の外ならどこでも受ける
  */
 export function NotePages({
   root,
@@ -73,6 +82,7 @@ export function NotePages({
   const deletingRoot = deleting !== null && deleting.id === root.id;
   const [selected, setSelected] = useState<ReadonlySet<string>>(new Set());
   const anchorRef = useRef<string | null>(null);
+  const sectionRef = useRef<HTMLElement>(null);
   const pageIds = pages.map((page) => page.id);
   // 消えたページは選択から外す
   const selectedPages = pages.filter((page) => selected.has(page.id));
@@ -82,6 +92,8 @@ export function NotePages({
     const native = event.nativeEvent as globalThis.MouseEvent & { pointerType?: string };
     const byMouse = event.detail > 0 && (native.pointerType ?? 'mouse') === 'mouse';
     if (!byMouse) return;
+    // 本文で選んだ文字が残っていると、続く Ctrl＋C・X がふつうのコピーになるので外す
+    window.getSelection()?.removeAllRanges();
     // 何も押さずにクリックすると、そのまま開く（2026-12-21 の依頼）。Ctrl・Shift を押しながらだと選ぶ
     if (!event.ctrlKey && !event.metaKey && !event.shiftKey) {
       anchorRef.current = id;
@@ -168,9 +180,67 @@ export function NotePages({
       });
   }
 
+  /**
+   * Ctrl＋C・X・V（コピー・切り取り・貼り付け）。扱ったら true。
+   * 対象は、選んだページ → フォーカスのあるページ → 開いているページの順に決める
+   */
+  function handleClipboardKey(
+    event: Pick<globalThis.KeyboardEvent, 'key' | 'ctrlKey' | 'metaKey' | 'preventDefault'>,
+    focusedPage: Note | undefined,
+  ): boolean {
+    if (!event.ctrlKey && !event.metaKey) return false;
+    const key = event.key.toLowerCase();
+    if (key === 'v') {
+      if (pageClipboard === null) return false;
+      event.preventDefault();
+      pastePages();
+      return true;
+    }
+    if (key !== 'c' && key !== 'x') return false;
+    const single = focusedPage ?? pages.find((page) => page.id === current.id);
+    const targets = selectedPages.length > 0 ? selectedPages : single ? [single] : [];
+    // 文字を選んでいるときは、ふつうのコピーにする
+    if (targets.length === 0 || (window.getSelection()?.toString() ?? '') !== '') return false;
+    event.preventDefault();
+    setPageClipboard({
+      mode: key === 'c' ? 'copy' : 'cut',
+      ids: targets.map((page) => page.id),
+    });
+    const count = `${String(targets.length)} 件のページ`;
+    showToast({
+      message:
+        key === 'c'
+          ? `${count}をコピーしました。貼り付けたいノートを開いて Ctrl＋V を押してください`
+          : `${count}を切り取りました。移したいノートを開いて Ctrl＋V を押してください`,
+    });
+    return true;
+  }
+
+  // 一覧の外にフォーカスがあるとき（ページやノートを開いた直後など）のコピー・貼り付け。
+  // 一覧の中で扱ったキーは defaultPrevented なので、二重には動かない
+  const handleWindowKeyDown = useEffectEvent((event: globalThis.KeyboardEvent) => {
+    if (event.defaultPrevented || event.altKey || event.shiftKey || event.isComposing) return;
+    if (event.target instanceof Element && event.target.closest(TYPING_SELECTOR)) return;
+    if (document.querySelector(OVERLAY_SELECTOR)) return;
+    // 右のパネルを閉じているときは使わない
+    if (sectionRef.current === null || sectionRef.current.closest('[inert]')) return;
+    handleClipboardKey(event, undefined);
+  });
+  useEffect(() => {
+    const listener = (event: globalThis.KeyboardEvent) => {
+      handleWindowKeyDown(event);
+    };
+    window.addEventListener('keydown', listener);
+    return () => {
+      window.removeEventListener('keydown', listener);
+    };
+  }, []);
+
   /** ページの一覧の中でのショートカット（ノートの一覧と同じキー） */
   function handleKeyDown(event: KeyboardEvent<HTMLElement>) {
     if (event.defaultPrevented || event.altKey || event.nativeEvent.isComposing) return;
+    // 名前の変更の小窓で打ったキーもここへ届くので、文字の入力はそのまま通す
+    if (event.target instanceof Element && event.target.closest(TYPING_SELECTOR)) return;
     const mod = event.ctrlKey || event.metaKey;
     const key = event.key.toLowerCase();
     const focusedId =
@@ -180,28 +250,11 @@ export function NotePages({
     const focusedPage = pages.find((page) => page.id === focusedId);
     // 選んでいなければ、フォーカスのあるページを対象にする
     const targets = selectedPages.length > 0 ? selectedPages : focusedPage ? [focusedPage] : [];
+    if (handleClipboardKey(event, focusedPage)) return;
     if (mod && key === 'a') {
       if (pages.length === 0) return;
       event.preventDefault();
       setSelected(new Set(pageIds));
-    } else if (mod && (key === 'c' || key === 'x')) {
-      if (targets.length === 0 || (window.getSelection()?.toString() ?? '') !== '') return;
-      event.preventDefault();
-      setPageClipboard({
-        mode: key === 'c' ? 'copy' : 'cut',
-        ids: targets.map((page) => page.id),
-      });
-      const count = `${String(targets.length)} 件のページ`;
-      showToast({
-        message:
-          key === 'c'
-            ? `${count}をコピーしました。貼り付けたいノートのページの一覧で Ctrl＋V を押してください`
-            : `${count}を切り取りました。移したいノートのページの一覧で Ctrl＋V を押してください`,
-      });
-    } else if (mod && key === 'v') {
-      if (pageClipboard === null) return;
-      event.preventDefault();
-      pastePages();
     } else if (!mod && (event.key === 'Delete' || event.key === 'Backspace')) {
       if (targets.length === 0) return;
       event.preventDefault();
@@ -223,6 +276,7 @@ export function NotePages({
   return (
     // 右パネルの中で残りの高さを使い、一覧だけをスクロールする
     <section
+      ref={sectionRef}
       aria-labelledby="note-pages-heading"
       onKeyDown={handleKeyDown}
       className="flex min-h-0 flex-1 flex-col gap-2"
