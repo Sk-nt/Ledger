@@ -9,18 +9,20 @@ import StarterKit from '@tiptap/starter-kit';
 import { useCallback, useEffect, useEffectEvent, useRef, useState } from 'react';
 import {
   ArrowUpIcon as ArrowUp,
-  CheckSquareIcon as CheckSquare,
+  CheckSquareIcon as CheckCircle,
   CopyIcon as Copy,
   LinkIcon,
   LayoutTemplateIcon as LayoutTemplate,
   ListBulletsIcon as ListBullets,
-  ListDashesIcon as ListDashes,
   PencilSimpleIcon as Pencil,
   TrashIcon as Trash,
+  UndoIcon as Undo,
   ListCollapseIcon as ListCollapse,
   MagnifyingGlassIcon as Search,
   PaperclipIcon as Paperclip,
+  RedoIcon as Redo,
   ScissorsIcon as Scissors,
+  SquareIcon as Square,
   ListNumbersIcon as ListNumbers,
   QuotesIcon as Quotes,
   TextAlignCenterIcon as TextAlignCenter,
@@ -50,6 +52,7 @@ import { NoteRange, selectCardByMouse, selectedLinkHref } from './editor/noteRan
 import { NoteSearch } from './editor/noteSearch';
 import { NoteSearchBar } from './editor/NoteSearchBar';
 import { OverflowToolbar, type ToolbarItem } from './editor/OverflowToolbar';
+import { listenRangeDrag } from './editor/rangeDrag';
 import { selectedHtml, selectedText } from './editor/selection';
 import { TableButton } from './editor/TableButton';
 import { TemplateButton } from './editor/TemplateButton';
@@ -291,6 +294,14 @@ function EditorBody({
     editorRef.current = editor;
   }, [editor]);
 
+  // 本文の外や余白からも、ドラッグでまとめて選べるようにする
+  useEffect(() => {
+    const scroller = scrollRef.current;
+    const area = scroller?.closest('main');
+    if (!scroller || !area) return;
+    return listenRangeDrag(editor, scroller, area);
+  }, [editor]);
+
   // 文字・写真・リンクのカードのどれかを選んでいるか
   const canUseSelection = useEditorState({
     editor,
@@ -409,7 +420,11 @@ function EditorBody({
               }}
               className="min-h-0 flex-1 overflow-y-auto"
             >
-              <EditorContent editor={editor} className="h-full" />
+              {/* ドラッグで選ぶ間は、PDF の枠にマウスの動きを取られないようにする */}
+              <EditorContent
+                editor={editor}
+                className="h-full [&[data-range-drag]_iframe]:pointer-events-none"
+              />
             </div>
           </ContextMenu.Trigger>
           <ContextMenu.Portal>
@@ -470,7 +485,7 @@ function EditorBody({
                 }}
                 className={MENU_ITEM_CLASS}
               >
-                <ListDashes aria-hidden="true" className="size-4" />
+                <CheckCircle aria-hidden="true" className="size-4" />
                 タスクにする
               </ContextMenu.Item>
               <ContextMenu.Item
@@ -592,6 +607,8 @@ function Toolbar({
       highlight: (e.getAttributes('highlight') as { color?: string | null }).color ?? null,
       size: ([3, 4, 5] as const).find((level) => e.isActive('heading', { level })),
       color: (e.getAttributes('textStyle') as { color?: string | null }).color ?? null,
+      canUndo: e.can().undo(),
+      canRedo: e.can().redo(),
       align: e.isActive({ textAlign: 'center' })
         ? 'center'
         : e.isActive({ textAlign: 'right' })
@@ -723,7 +740,7 @@ function Toolbar({
           pressed={state.taskList}
           onPress={() => editor.chain().focus().toggleTaskList().run()}
         >
-          <CheckSquare aria-hidden="true" className="size-4" />
+          <Square aria-hidden="true" className="size-4" />
         </MarkButton>
       ),
     },
@@ -832,7 +849,7 @@ function Toolbar({
           disabled={!canUseSelection}
           onPress={onCreateTask}
         >
-          <ListDashes aria-hidden="true" className="size-4" />
+          <CheckCircle aria-hidden="true" className="size-4" />
         </ActionButton>
       ),
     },
@@ -855,6 +872,26 @@ function Toolbar({
       <OverflowToolbar
         label="書式"
         items={items}
+        pinned={
+          <>
+            <ActionButton
+              label="1つ戻す"
+              title="1つ戻す（Ctrl+Z）"
+              disabled={!state.canUndo}
+              onPress={() => editor.chain().focus().undo().run()}
+            >
+              <Undo aria-hidden="true" className="size-4" />
+            </ActionButton>
+            <ActionButton
+              label="1つ進む"
+              title="1つ進む（Ctrl+Y）"
+              disabled={!state.canRedo}
+              onPress={() => editor.chain().focus().redo().run()}
+            >
+              <Redo aria-hidden="true" className="size-4" />
+            </ActionButton>
+          </>
+        }
         onReturnFocus={() => {
           editor.commands.focus();
         }}

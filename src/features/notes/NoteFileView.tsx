@@ -95,6 +95,7 @@ export function NoteFileView(props: ReactNodeViewProps) {
     <NodeViewWrapper data-drag-handle contentEditable={false} className="my-3 space-y-1.5">
       {selected && single && editor.isEditable && (
         <div
+          data-card-face=""
           role="group"
           aria-label={`「${name}」の大きさ`}
           className="inline-flex gap-0.5 rounded-md border border-line bg-paper-raised p-0.5 shadow-sm"
@@ -129,13 +130,16 @@ export function NoteFileView(props: ReactNodeViewProps) {
         )}
       >
         {state.status === 'loading' ? (
-          <div aria-busy="true" className="h-24 rounded-md bg-paper-sunken" />
+          <div aria-busy="true" data-card-face="" className="h-24 rounded-md bg-paper-sunken" />
         ) : !stored ? (
-          <p className="rounded-md border border-dashed border-line px-3 py-2 text-sm text-ink-muted">
+          <p
+            data-card-face=""
+            className="rounded-md border border-dashed border-line px-3 py-2 text-sm text-ink-muted"
+          >
             {`「${name}」はこの端末にありません（大きな PDF は、入れた端末だけに保存されます）`}
           </p>
         ) : isPdf ? (
-          <div className="overflow-hidden rounded-md border border-line">
+          <div data-card-face="" className="overflow-hidden rounded-md border border-line">
             <div className="flex items-center gap-2 border-b border-line bg-paper-sunken px-3 py-2 text-sm">
               <FileText aria-hidden="true" className="size-4 shrink-0 text-ink-muted" />
               <span className="min-w-0 flex-1 truncate text-ink">{stored.file.name}</span>
@@ -164,6 +168,7 @@ export function NoteFileView(props: ReactNodeViewProps) {
           </div>
         ) : (
           <img
+            data-card-face=""
             src={stored.file.dataUrl}
             alt={stored.file.name}
             width={stored.file.width ?? undefined}

@@ -73,6 +73,8 @@ import {
   Search as LuSearch,
   SearchX as LuSearchX,
   Settings as LuSettings,
+  Redo2 as LuRedo2,
+  Square as LuSquare,
   SquareArrowUpRightExit as LuSquareArrowUpRightExit,
   SquareFunction as LuSquareFunction,
   Strikethrough as LuStrikethrough,
@@ -86,6 +88,7 @@ import {
   Trash as LuTrash,
   Type as LuType,
   Underline as LuUnderline,
+  Undo2 as LuUndo2,
   Upload as LuUpload,
   UserRound as LuUserRound,
   X as LuX,
@@ -158,6 +161,10 @@ export const ClipboardPasteIcon = /*#__PURE__*/ icon(LuClipboardPaste, 'Clipboar
 export const CopyIcon = /*#__PURE__*/ icon(LuCopy, 'CopyIcon');
 /** タスク（左のアイコンの列） */
 export const CheckSquareIcon = /*#__PURE__*/ icon(LuCircleCheckBig, 'CheckSquareIcon');
+/** 書式のチェックボックス */
+export const SquareIcon = /*#__PURE__*/ icon(LuSquare, 'SquareIcon');
+export const UndoIcon = /*#__PURE__*/ icon(LuUndo2, 'UndoIcon');
+export const RedoIcon = /*#__PURE__*/ icon(LuRedo2, 'RedoIcon');
 export const CircleIcon = /*#__PURE__*/ icon(LuCircle, 'CircleIcon');
 export const CircleNotchIcon = /*#__PURE__*/ icon(LuLoaderCircle, 'CircleNotchIcon');
 export const ClockIcon = /*#__PURE__*/ icon(LuClock, 'ClockIcon');

@@ -160,13 +160,13 @@ export const SHORTCUT_GROUPS: ShortcutGroup[] = [
       { keys: [['Shift', 'Enter']], description: '段落を分けずに改行する' },
       { keys: [[MOD_KEY, 'F']], description: 'ノートの中を検索する' },
       { keys: [['Tab'], ['Shift', 'Tab']], description: '表の中で、次／前のマスへ移る' },
-      { keys: [[MOD_KEY, 'Z']], description: '元に戻す' },
+      { keys: [[MOD_KEY, 'Z']], description: '1つ戻す' },
       {
         keys: [
           [MOD_KEY, 'Shift', 'Z'],
           [MOD_KEY, 'Y'],
         ],
-        description: 'やり直す',
+        description: '1つ進む',
       },
     ],
   },

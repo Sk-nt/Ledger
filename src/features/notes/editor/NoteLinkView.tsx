@@ -19,6 +19,7 @@ export function NoteLinkView(props: ReactNodeViewProps) {
   return (
     <NodeViewWrapper data-drag-handle contentEditable={false} className="my-3">
       <div
+        data-card-face=""
         className={cx(
           'flex w-full max-w-sm items-center rounded-lg border border-line bg-paper-raised hover:bg-paper-sunken',
           selected && 'ring-2 ring-ai ring-offset-2 ring-offset-paper-raised',

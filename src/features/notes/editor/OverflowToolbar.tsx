@@ -23,11 +23,10 @@ export interface ToolbarItem {
   width?: number;
 }
 
-/** ボタン 1 つ（size-8）・すき間（gap-1）・区切りの線・左右の余白（px-2）の幅 */
+/** ボタン 1 つ（size-8）・すき間（gap-1）・区切りの線の幅 */
 const BUTTON_PX = 32;
 const GAP_PX = 4;
 const SEPARATOR_PX = 9;
-const PADDING_PX = 16;
 
 /** 1 行に入る数。入りきらなければ、縦の三点リーダーの分を空ける */
 function countFitting(items: readonly ToolbarItem[], width: number): number {
@@ -37,7 +36,7 @@ function countFitting(items: readonly ToolbarItem[], width: number): number {
       GAP_PX +
       (item.separated && index > 0 ? SEPARATOR_PX + GAP_PX : 0),
   );
-  const room = width - PADDING_PX + GAP_PX;
+  const room = width + GAP_PX;
   if (sizes.reduce((sum, size) => sum + size, 0) <= room) return items.length;
   let used = BUTTON_PX + GAP_PX;
   let count = 0;
@@ -56,10 +55,13 @@ function countFitting(items: readonly ToolbarItem[], width: number): number {
 export function OverflowToolbar({
   label,
   items,
+  pinned,
   onReturnFocus,
 }: {
   label: string;
   items: readonly ToolbarItem[];
+  /** いつも右端に出しておくボタン（狭くても三点リーダーに入れない） */
+  pinned: ReactNode;
   /** 三点リーダーの欄を閉じて、行き場がなくなったフォーカスを戻す */
   onReturnFocus: () => void;
 }) {
@@ -89,14 +91,14 @@ export function OverflowToolbar({
   const hidden = items.slice(count);
   return (
     <div
-      ref={ref}
       role="toolbar"
       aria-label={label}
-      className={cx(
-        'flex shrink-0 items-center gap-1 border-b border-line px-2 py-1.5',
-        !narrow && 'flex-wrap',
-      )}
+      className="flex shrink-0 items-start gap-1 border-b border-line px-2 py-1.5"
     >
+      <div
+        ref={ref}
+        className={cx('flex min-w-0 flex-1 items-center gap-1', !narrow && 'flex-wrap')}
+      >
       {items.slice(0, count).map((item, index) => (
         <Fragment key={item.key}>
           {item.separated && index > 0 && <Separator />}
@@ -138,6 +140,8 @@ export function OverflowToolbar({
           </Popover.Portal>
         </Popover.Root>
       )}
+      </div>
+      <div className="flex shrink-0 items-center gap-1">{pinned}</div>
     </div>
   );
 }

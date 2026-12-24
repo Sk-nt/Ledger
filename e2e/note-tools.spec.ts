@@ -420,6 +420,80 @@ test('文字・写真・リンクをまとめて選び、テンプレートと�
   await expect(body.getByRole('link', { name: /example\.com/ })).toBeVisible();
 });
 
+/** 本文の並び（種類・文字・チェックの有無）。最後の空の段落は除く */
+const outlineOf = (page: Page) =>
+  bodyOf(page).evaluate((element) => {
+    const rows = [...element.children].map((child) => ({
+      tag: child.tagName,
+      text: child.textContent,
+      checks: [...child.querySelectorAll('input')].map((input) => input.checked),
+      images: child.querySelectorAll('img').length,
+    }));
+    while (rows.at(-1)?.tag === 'P' && rows.at(-1)?.text === '') rows.pop();
+    return rows;
+  });
+
+test('本文の外からのドラッグでまとめて選び、そのままの形でテンプレートにできる', async ({
+  page,
+}) => {
+  await newNote(page, '外から選ぶ');
+  const body = bodyOf(page);
+  await toolbarOf(page).getByRole('button', { name: 'チェックボックス' }).click();
+  await page.keyboard.type('済んだこと');
+  await body.getByRole('checkbox').click();
+  await body.getByText('済んだこと').click();
+  await page.keyboard.press('End');
+  await page.keyboard.press('Enter');
+  await page.keyboard.press('Enter');
+  await writeMixedNote(page);
+  await expect(body.getByRole('checkbox', { name: '済んだこと' })).toBeChecked();
+
+  // 本文の枠の左の外から、枠の下の外まで
+  const first = await body.getByText('済んだこと').boundingBox();
+  const frame = await page.getByRole('main').boundingBox();
+  if (!first || !frame) throw new Error('位置がわかりません');
+  await page.mouse.move(frame.x + 6, first.y + first.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(frame.x + 300, frame.y + frame.height - 5, { steps: 10 });
+  await page.mouse.up();
+  await expect(body.locator('.ring-2')).toHaveCount(2);
+
+  await toolbarOf(page).getByRole('button', { name: 'テンプレート', exact: true }).click();
+  await page.getByRole('button', { name: '選んだ部分を保存' }).click();
+  const save = page.getByRole('dialog', { name: 'テンプレートとして保存' });
+  await save.getByLabel('テンプレート名').fill('ひとまとめ');
+  await save.getByRole('button', { name: '保存する' }).click();
+  await expect(save).toBeHidden();
+  const original = await outlineOf(page);
+  expect(original.length).toBeGreaterThanOrEqual(4);
+
+  // 動かさずに外を押すと、選択が外れる
+  await page.mouse.click(frame.x + 6, first.y + first.height / 2);
+  await expect(body.locator('.ring-2')).toHaveCount(0);
+
+  await openAllNotes(page);
+  await newNote(page, '入れる先');
+  await toolbarOf(page).getByRole('button', { name: 'テンプレート', exact: true }).click();
+  await page.getByRole('button', { name: 'ひとまとめ', exact: true }).click();
+  await expect(body.getByRole('img', { name: 'photo.png' })).toBeVisible();
+  await expect.poll(() => outlineOf(page)).toEqual(original);
+});
+
+test('1つ戻す・1つ進むのボタンで、書いたことを戻したり進めたりできる', async ({ page }) => {
+  await newNote(page, '戻す');
+  const body = bodyOf(page);
+  const undo = toolbarOf(page).getByRole('button', { name: '1つ戻す' });
+  const redo = toolbarOf(page).getByRole('button', { name: '1つ進む' });
+  await expect(undo).toBeDisabled();
+  await expect(redo).toBeDisabled();
+  await page.keyboard.type('あいう');
+  await undo.click();
+  await expect(body).not.toContainText('あいう');
+  await redo.click();
+  await expect(body).toContainText('あいう');
+  await expect(redo).toBeDisabled();
+});
+
 test.describe('狭い画面', () => {
   test.use({ viewport: { width: 480, height: 800 } });
 
@@ -429,6 +503,9 @@ test.describe('狭い画面', () => {
     const toolbar = toolbarOf(page);
     expect((await toolbar.boundingBox())?.height ?? 0).toBeLessThanOrEqual(48);
     await expect(toolbar.getByRole('button', { name: '太字' })).toBeVisible();
+    // 戻す・進むは、狭くても三点リーダーに入れず、いちばん右に出しておく
+    await expect(toolbar.getByRole('button', { name: '1つ戻す' })).toBeInViewport();
+    await expect(toolbar.getByRole('button').last()).toHaveAccessibleName('1つ進む');
     await expect(toolbar.getByRole('button', { name: '折りたたみ' })).toHaveCount(0);
     await toolbar.getByRole('button', { name: 'ほかの書式' }).click();
     const more = page.getByRole('dialog', { name: 'ほかの書式' });

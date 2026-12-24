@@ -11,7 +11,7 @@ import type { EditorView } from '@tiptap/pm/view';
 import { Extension, type Editor } from '@tiptap/react';
 
 /** 1 つの塊として扱うもの（写真・PDF とリンクのカード） */
-const CARD_TYPES = new Set(['noteFile', 'noteLink']);
+export const CARD_TYPES = new Set(['noteFile', 'noteLink']);
 
 /**
  * 文字と、写真・リンクのカードをまとめた選択（2026-12-24 の依頼）。
@@ -80,6 +80,14 @@ function rangeWithCards($anchor: ResolvedPos, $head: ResolvedPos): Selection | n
   return result;
 }
 
+/** 本文の外や余白から始めたドラッグ（rangeDrag.ts）で、いま選んでいる範囲 */
+export const ownDrags = new WeakMap<EditorView, Selection>();
+
+/** ドラッグで選んでいる間の印（PDF の枠の上でもマウスの動きを受けるため、本文の外側の枠に付ける） */
+export function markRangeDrag(view: EditorView, active: boolean): void {
+  view.dom.parentElement?.toggleAttribute('data-range-drag', active);
+}
+
 /** 選択した範囲の端にカードがあっても、選択から外さない */
 export const NoteRange = Extension.create({
   name: 'noteRange',
@@ -118,13 +126,15 @@ function dragPlugin(): Plugin {
       if ($anchor.node(depth).type.name === 'table') return;
     }
     drag = { anchor, head: null };
+    markRangeDrag(view, true);
   };
 
   const move = (view: EditorView, event: MouseEvent) => {
-    if (drag === null) return;
+    if (drag === null || ownDrags.has(view)) return;
     const { doc, tr } = view.state;
     if ((event.buttons & 1) === 0 || drag.anchor > doc.content.size) {
       drag = null;
+      markRangeDrag(view, false);
       return;
     }
     const pos = dragHead(view, event, drag.anchor);
@@ -144,10 +154,13 @@ function dragPlugin(): Plugin {
 
   return new Plugin({
     props: {
-      createSelectionBetween: (_view, $anchor, $head) =>
-        drag !== null && drag.head !== null && drag.anchor === $anchor.pos
+      createSelectionBetween: (view, $anchor, $head) => {
+        const own = ownDrags.get(view);
+        if (own !== undefined && own.$head.doc === $head.doc) return own;
+        return drag !== null && drag.head !== null && drag.anchor === $anchor.pos
           ? NoteRangeSelection.between($anchor.doc, drag.anchor, drag.head)
-          : rangeWithCards($anchor, $head),
+          : rangeWithCards($anchor, $head);
+      },
       handleDOMEvents: {
         mousedown: (view, event) => {
           start(view, event);
@@ -162,6 +175,7 @@ function dragPlugin(): Plugin {
       // 離した直後に選択が読み直されるので、それが済んでから終える
       const onUp = () => {
         const ended = drag;
+        if (ended !== null) markRangeDrag(view, false);
         window.setTimeout(() => {
           if (drag === ended) drag = null;
         }, 50);
