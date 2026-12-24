@@ -7,6 +7,7 @@ import {
   type SelectionBookmark,
 } from '@tiptap/pm/state';
 import type { Mappable } from '@tiptap/pm/transform';
+import type { EditorView } from '@tiptap/pm/view';
 import { Extension, type Editor } from '@tiptap/react';
 
 /** 1 つの塊として扱うもの（写真・PDF とリンクのカード） */
@@ -79,26 +80,110 @@ function rangeWithCards($anchor: ResolvedPos, $head: ResolvedPos): Selection | n
   return result;
 }
 
-/** ドラッグなどで選んだ範囲の端にカードがあっても、選択から外さない */
+/** 選択した範囲の端にカードがあっても、選択から外さない */
 export const NoteRange = Extension.create({
   name: 'noteRange',
   addProseMirrorPlugins() {
-    return [
-      new Plugin({
-        props: {
-          createSelectionBetween: (_view, $anchor, $head) => rangeWithCards($anchor, $head),
-        },
-      }),
-    ];
+    return [dragPlugin()];
   },
 });
 
+/** マウスの位置に当たる、本文の中の位置。カードの上なら、そのカードまで含む側の端 */
+function dragHead(view: EditorView, event: MouseEvent, anchor: number): number | null {
+  const card = event.target instanceof Element ? cardPosition(view, event.target) : null;
+  if (card !== null) return card < anchor ? card : card + 1;
+  return view.posAtCoords({ left: event.clientX, top: event.clientY })?.pos ?? null;
+}
+
+/**
+ * 文字からカードの上までドラッグしたときに、カードごと選ぶ。
+ * ブラウザは編集できない部分（カード）の上で選択を伸ばさず、手前の文字で止めるので、マウスの位置から選ぶ
+ */
+function dragPlugin(): Plugin {
+  // head は、カードなど文字のない所まで伸ばしている間だけ入る（文字の上ではブラウザに任せる）
+  let drag: { anchor: number; head: number | null } | null = null;
+
+  const start = (view: EditorView, event: MouseEvent) => {
+    drag = null;
+    if (event.button !== 0 || event.shiftKey || !(event.target instanceof Element)) return;
+    if (cardPosition(view, event.target) !== null) return;
+    const anchor = view.posAtCoords({ left: event.clientX, top: event.clientY })?.pos;
+    if (anchor === undefined) return;
+    const { doc, selection } = view.state;
+    // 選んだ部分をつかんで動かすとき
+    if (!selection.empty && anchor >= selection.from && anchor <= selection.to) return;
+    // 表のマスのドラッグは、表の選び方に任せる
+    const $anchor = doc.resolve(anchor);
+    for (let depth = $anchor.depth; depth > 0; depth -= 1) {
+      if ($anchor.node(depth).type.name === 'table') return;
+    }
+    drag = { anchor, head: null };
+  };
+
+  const move = (view: EditorView, event: MouseEvent) => {
+    if (drag === null) return;
+    const { doc, tr } = view.state;
+    if ((event.buttons & 1) === 0 || drag.anchor > doc.content.size) {
+      drag = null;
+      return;
+    }
+    const pos = dragHead(view, event, drag.anchor);
+    if (pos === null) return;
+    const previous = drag.head;
+    const $head = doc.resolve(pos);
+    drag.head = $head.parent.inlineContent ? null : pos;
+    if (drag.head === previous) return;
+    view.dispatch(
+      tr.setSelection(
+        drag.head === null
+          ? TextSelection.between(doc.resolve(drag.anchor), $head)
+          : NoteRangeSelection.between(doc, drag.anchor, pos),
+      ),
+    );
+  };
+
+  return new Plugin({
+    props: {
+      createSelectionBetween: (_view, $anchor, $head) =>
+        drag !== null && drag.head !== null && drag.anchor === $anchor.pos
+          ? NoteRangeSelection.between($anchor.doc, drag.anchor, drag.head)
+          : rangeWithCards($anchor, $head),
+      handleDOMEvents: {
+        mousedown: (view, event) => {
+          start(view, event);
+          return false;
+        },
+      },
+    },
+    view: (view) => {
+      const onMove = (event: MouseEvent) => {
+        move(view, event);
+      };
+      // 離した直後に選択が読み直されるので、それが済んでから終える
+      const onUp = () => {
+        const ended = drag;
+        window.setTimeout(() => {
+          if (drag === ended) drag = null;
+        }, 50);
+      };
+      window.addEventListener('mousemove', onMove);
+      window.addEventListener('mouseup', onUp);
+      return {
+        destroy: () => {
+          window.removeEventListener('mousemove', onMove);
+          window.removeEventListener('mouseup', onUp);
+        },
+      };
+    },
+  });
+}
+
 /** target を含むカードの位置（カードの外なら null） */
-function cardPosition(editor: Editor, target: Element): number | null {
+function cardPosition(view: EditorView, target: Element): number | null {
   const dom = target.closest('[data-node-view-wrapper]')?.closest('.react-renderer');
-  if (!dom || !editor.view.dom.contains(dom)) return null;
-  const pos = editor.view.posAtDOM(dom, 0);
-  const node = editor.state.doc.nodeAt(pos);
+  if (!dom || !view.dom.contains(dom)) return null;
+  const pos = view.posAtDOM(dom, 0);
+  const node = view.state.doc.nodeAt(pos);
   return node !== null && CARD_TYPES.has(node.type.name) ? pos : null;
 }
 
@@ -110,7 +195,7 @@ export function selectCardByMouse(editor: Editor, event: MouseEvent): boolean {
   if (!(event.target instanceof Element)) return false;
   const extending = event.button === 0 && event.shiftKey;
   if (event.button !== 2 && !extending) return false;
-  const pos = cardPosition(editor, event.target);
+  const pos = cardPosition(editor.view, event.target);
   if (pos === null) return false;
   const { doc, selection, tr } = editor.state;
   const end = pos + 1;
