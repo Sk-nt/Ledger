@@ -306,7 +306,10 @@ function EditorBody({
       showToast({ message: '文字が入っていません。文字を選んでください' });
       return;
     }
-    setTemplate({ name: suggestTemplateName(text), body: templateBody(selectedHtml(editor.state)) });
+    setTemplate({
+      name: suggestTemplateName(text),
+      body: templateBody(selectedHtml(editor.state)),
+    });
   }
 
   function copy(cut: boolean) {
