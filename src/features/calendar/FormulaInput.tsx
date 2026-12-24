@@ -1,5 +1,6 @@
 import * as Popover from '@radix-ui/react-popover';
 import { Fragment, useId, useLayoutEffect, useRef, useState, type KeyboardEvent } from 'react';
+import { INVALID_FORMULA } from '../../domain/dateRule';
 import {
   applyCandidate,
   callAt,
@@ -31,14 +32,18 @@ const SYMBOLS: readonly { text: string; label: string }[] = [
  * - 関数を途中まで書くと候補を出す。↑↓ で選び、Tab（Enter でも）で決める。Esc で候補だけを閉じる
  * - 関数のかっこの中では、その関数の書き方を出し、いま書いている引数を太字にする
  * - 上の記号のボタンは、カーソルの位置に入れる
+ * - 無効な式のまま確定（Enter・保存）したときだけ、欄をシェイクして知らせる（2026-12-24 の依頼）
  */
 export function FormulaInput({
   id,
   value,
+  invalid,
   onChange,
 }: {
   id: string;
   value: string;
+  /** 式が無効か（空は含めない） */
+  invalid: boolean;
   onChange: (value: string) => void;
 }) {
   const listId = useId();
@@ -54,6 +59,7 @@ export function FormulaInput({
   const [suggesting, setSuggesting] = useState(false);
   const [active, setActive] = useState(0);
   const [focusedSymbol, setFocusedSymbol] = useState(0);
+  const [shaking, setShaking] = useState(false);
 
   const suggestion = caret !== null && suggesting ? suggestFormula(value, caret) : null;
   const items = suggestion?.items ?? [];
@@ -68,6 +74,11 @@ export function FormulaInput({
     pendingCaret.current = null;
     inputRef.current?.setSelectionRange(position, position);
   }, [value]);
+
+  // 無効な間は、フォームの保存が通らないようにする（確定したときに、下の onInvalid が呼ばれる）
+  useLayoutEffect(() => {
+    inputRef.current?.setCustomValidity(invalid ? INVALID_FORMULA : '');
+  }, [invalid]);
 
   function replace(text: string, position: number) {
     selection.current = { start: position, end: position };
@@ -100,13 +111,13 @@ export function FormulaInput({
 
   function handleKeyDown(event: KeyboardEvent<HTMLInputElement>) {
     // 変換中のキーと、Ctrl＋Enter（保存）・Shift＋Tab（前の欄へ）などは、そのまま通す
-    if (!open || event.nativeEvent.isComposing) return;
+    if (event.nativeEvent.isComposing) return;
     if (event.ctrlKey || event.metaKey || event.altKey || event.shiftKey) return;
     const item = items[active];
-    if (event.key === 'ArrowDown') {
+    if (open && event.key === 'ArrowDown') {
       event.preventDefault();
       move((active + 1) % items.length);
-    } else if (event.key === 'ArrowUp') {
+    } else if (open && event.key === 'ArrowUp') {
       event.preventDefault();
       move((active - 1 + items.length) % items.length);
     } else if (item && event.key === 'Tab') {
@@ -116,6 +127,9 @@ export function FormulaInput({
       // もう書き終わっている D などのときは、Enter をふつうの保存として通す
       event.preventDefault();
       choose(item);
+    } else if (event.key === 'Enter' && !event.currentTarget.checkValidity()) {
+      // フォームの外（タスクの編集）や、タイトルが空で保存を押せないときも知らせる
+      event.preventDefault();
     }
   }
 
@@ -208,10 +222,23 @@ export function FormulaInput({
               selection.current = { start, end };
             }}
             onKeyDown={handleKeyDown}
+            data-formula=""
+            onInvalid={(event) => {
+              // ブラウザの吹き出しは出さず、欄に戻してシェイクする
+              event.preventDefault();
+              event.currentTarget.focus();
+              setShaking(true);
+            }}
+            onAnimationEnd={() => {
+              setShaking(false);
+            }}
             onBlur={() => {
               setCaret(null);
             }}
-            className="min-h-9 w-full rounded-md border border-line bg-paper-raised px-3 font-mono text-sm text-ink"
+            className={cx(
+              'min-h-9 w-full rounded-md border border-line bg-paper-raised px-3 font-mono text-sm text-ink',
+              shaking && 'animate-shake',
+            )}
           />
         </Popover.Anchor>
         <Popover.Portal>

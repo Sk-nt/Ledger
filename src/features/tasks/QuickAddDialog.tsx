@@ -18,6 +18,7 @@ import {
   useQuickAddProjectId,
 } from '../../state/quickAddStore';
 import { showToast } from '../../state/toastStore';
+import { rejectInvalidFormula } from '../calendar/formulaCheck';
 import { TaskProperties } from './detail/TaskProperties';
 import { MemoField } from './detail/MemoField';
 import { RelatedNotesField } from './detail/RelatedNotes';
@@ -218,7 +219,8 @@ function QuickAddForm() {
 
   function handleSubmit(event: SubmitEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (canSubmit) void save();
+    // 無効な式のまま追加すると、繰り返しなしのタスクになってしまうので止める（2026-12-24）
+    if (canSubmit && !rejectInvalidFormula(event.currentTarget)) void save();
   }
 
   return (

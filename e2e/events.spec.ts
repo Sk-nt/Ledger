@@ -1,5 +1,6 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
+import { countShakes, expectShakes } from './shakes';
 
 test.use({ viewport: { width: 1280, height: 800 }, reducedMotion: 'reduce' });
 
@@ -306,6 +307,41 @@ test('式は、関数の候補と記号のボタンで組み立てられる', as
   await page.keyboard.press('Escape');
   await expect(bold).toHaveCount(0);
   await expect(dialog(page)).toBeVisible();
+});
+
+test('無効な式は、確定したときだけシェイクして知らせ、保存しない', async ({ page }) => {
+  await openCalendar(page);
+  await page.getByRole('main').getByRole('button', { name: '予定を作成' }).click();
+  await dialog(page).getByRole('textbox', { name: 'タイトル' }).fill('集金');
+  await dialog(page).getByLabel('繰り返し', { exact: true }).selectOption('rule:formula');
+  const formula = dialog(page).getByRole('combobox', { name: '式', exact: true });
+  await countShakes(page);
+
+  // 入力の途中と、欄から離れただけでは、文字で知らせるだけ
+  await formula.pressSequentially('=DAY(D)=');
+  await expect(dialog(page).getByText('無効な式です', { exact: true })).toBeVisible();
+  await dialog(page).getByRole('textbox', { name: 'タイトル' }).focus();
+  await expectShakes(page, 0);
+
+  // Enter でも保存ボタンでもシェイクし、小窓は開いたまま式の欄に戻る
+  await formula.press('Enter');
+  await expectShakes(page, 1);
+  await dialog(page).getByRole('button', { name: '保存' }).click();
+  await expectShakes(page, 2);
+  await expect(formula).toBeFocused();
+  await expect(dialog(page)).toBeVisible();
+
+  // 読めても計算できない式（0 で割る）も同じ
+  await formula.fill('=MOD(DAY(D),0)=5');
+  await formula.press('Enter');
+  await expectShakes(page, 3);
+  await expect(dialog(page)).toBeVisible();
+
+  // 直せばシェイクせずに保存できる
+  await formula.fill('=MOD(DAY(D),10)=5');
+  await formula.press('Enter');
+  await expect(dialog(page)).toBeHidden();
+  await expectShakes(page, 3);
 });
 
 test('会社の休みを設定すると、カレンダーに名前が出る', async ({ page }) => {

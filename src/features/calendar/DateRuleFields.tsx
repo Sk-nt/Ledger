@@ -164,6 +164,7 @@ export function DateRuleFields({
           <FormulaInput
             id={`${ids}-formula`}
             value={draft.expression}
+            invalid={showProblem}
             onChange={(expression) => {
               onChange({ expression });
             }}

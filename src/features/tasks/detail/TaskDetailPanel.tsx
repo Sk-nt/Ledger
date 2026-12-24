@@ -19,6 +19,7 @@ import {
   useTaskPanel,
   wantsEditOnOpen,
 } from '../../../state/taskPanel';
+import { rejectInvalidFormula } from '../../calendar/formulaCheck';
 import { deleteTaskWithUndo, saveTaskPatchOrThrow } from '../taskActions';
 import { isDomainError } from '../../../domain/errors';
 import { MemoField } from './MemoField';
@@ -119,6 +120,7 @@ function TaskDetail({
   const [title, setTitle] = useState(task.title);
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
+  const rootRef = useRef<HTMLDivElement>(null);
   const view: Task = { ...task, ...patch };
   const titleChanged = title.trim() !== task.title;
   const dirty = titleChanged || Object.keys(patch).length > 0;
@@ -142,6 +144,8 @@ function TaskDetail({
       setError('タイトルを入力してください');
       return;
     }
+    // 無効な式のまま保存すると、繰り返しが黙って消えてしまうので止める（2026-12-24）
+    if (rejectInvalidFormula(rootRef.current)) return;
     const full: TaskPatch = titleChanged ? { ...patch, title: nextTitle } : patch;
     if (Object.keys(full).length === 0) {
       onDone();
@@ -163,6 +167,7 @@ function TaskDetail({
   return (
     // サブタスクの追加欄が form なので、ここは form にしない（入れ子にしない）
     <div
+      ref={rootRef}
       // Ctrl＋Enter（Mac は ⌘＋Enter）でどこからでも保存する
       onKeyDown={(event) => {
         if (event.key === 'Enter' && (event.ctrlKey || event.metaKey)) {

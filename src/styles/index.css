@@ -412,6 +412,8 @@ html.dark {
   --animate-panel-right-out: panel-right-out 300ms var(--ease-panel), panel-linger 300ms;
   --animate-page-in: page-in 300ms var(--ease-panel);
   --animate-page-out: page-out 300ms var(--ease-panel);
+  /* 無効な式で確定したときの知らせ（2026-12-24 の依頼）。左右に振って、だんだん小さくする */
+  --animate-shake: shake 400ms ease-in-out;
 
   @keyframes panel-in {
     from {
@@ -441,6 +443,27 @@ html.dark {
     from,
     to {
       visibility: visible;
+    }
+  }
+
+  @keyframes shake {
+    15% {
+      transform: translateX(-6px);
+    }
+    30% {
+      transform: translateX(5px);
+    }
+    45% {
+      transform: translateX(-4px);
+    }
+    60% {
+      transform: translateX(3px);
+    }
+    75% {
+      transform: translateX(-2px);
+    }
+    90% {
+      transform: translateX(1px);
     }
   }
 

@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import { menu } from './menu';
+import { countShakes, expectShakes } from './shakes';
 import { card, cardMenu, closeTask, openTask } from './taskBoard';
 
 test.use({ viewport: { width: 1280, height: 800 } });
@@ -90,4 +91,38 @@ test('タスクでも日付のルール（関数の式）で繰り返せ、完�
   await cardMenu(page, '月次の締め', '完了にする');
   await expect(page.getByText(/^次回分を作りました（.+）$/)).toBeVisible();
   await expect(list(page).getByText('繰り返し：式「=MOD(DAY(D),10)=5」')).toHaveCount(1);
+});
+
+test('タスクも、無効な式で確定するとシェイクして知らせ、保存しない', async ({ page }) => {
+  await countShakes(page);
+  const invalid = '=MOD(DAY(D),0)=5';
+
+  // 追加の画面：繰り返しなしのタスクを作らずに止まる
+  await page.getByRole('heading', { level: 1 }).click();
+  await page.keyboard.press('q');
+  const add = page.getByRole('dialog', { name: 'タスクを追加' });
+  await add.getByRole('textbox', { name: 'タイトル', exact: true }).fill('月次の締め');
+  await add.getByLabel('期日', { exact: true }).fill(dateOnly(new Date()));
+  await add.getByLabel('繰り返し', { exact: true }).selectOption('rule:formula');
+  const addFormula = add.getByRole('combobox', { name: '式', exact: true });
+  await addFormula.fill(invalid);
+  await expectShakes(page, 0);
+  await add.getByRole('button', { name: '追加する' }).click();
+  await expectShakes(page, 1);
+  await expect(addFormula).toBeFocused();
+  await addFormula.fill('=MOD(DAY(D),10)=5');
+  await add.getByRole('button', { name: '追加する' }).click();
+  await expect(add).toBeHidden();
+
+  // 編集の画面：Enter でも保存ボタンでも同じで、前の繰り返しは消えない
+  await openTask(page, '月次の締め');
+  const formula = panel(page).getByRole('combobox', { name: '式', exact: true });
+  await formula.fill(invalid);
+  await formula.press('Enter');
+  await expectShakes(page, 2);
+  await panel(page).getByRole('button', { name: '保存', exact: true }).click();
+  await expectShakes(page, 3);
+  await expect(formula).toBeFocused();
+  await panel(page).getByRole('button', { name: 'キャンセル' }).click();
+  await expect(list(page).getByText('繰り返し：式「=MOD(DAY(D),10)=5」')).toBeVisible();
 });
