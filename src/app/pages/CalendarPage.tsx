@@ -238,7 +238,7 @@ export function CalendarPage() {
               startDate: anchor,
               startTime: '09:00',
               endDate: anchor,
-              endTime: '10:00',
+              endTime: '09:30',
             });
           }}
           // ノートの「新しいノート」と同じ、＋だけの丸いボタン（2026-12-17 の依頼）

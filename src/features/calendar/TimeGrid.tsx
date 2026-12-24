@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type PointerEvent } from 'react';
 import {
   DAY_MINUTES,
+  DEFAULT_EVENT_MINUTES,
   fromMinutes,
   layoutTimed,
   snapMinutes,
@@ -178,8 +179,8 @@ export function TimeGrid({
     if (drag.kind === 'create') {
       const start = Math.min(drag.anchor, drag.current);
       let end = Math.max(drag.anchor, drag.current);
-      // ほとんど動かさずに離したら、1 時間の予定にする
-      if (end - start < 15) end = Math.min(DAY_MINUTES - 1, start + 60);
+      // ほとんど動かさずに離したら、30 分の予定にする（2026-12-24 の依頼）
+      if (end - start < 15) end = Math.min(DAY_MINUTES - 1, start + DEFAULT_EVENT_MINUTES);
       openNewEvent({
         allDay: false,
         startDate: date,

@@ -51,7 +51,7 @@ export function DayListDialog({
           startDate: date,
           startTime: '09:00',
           endDate: date,
-          endTime: '10:00',
+          endTime: '09:30',
         });
       }}
       className={ACCENT_ROUND_BUTTON_CLASS}

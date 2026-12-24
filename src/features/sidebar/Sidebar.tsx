@@ -302,7 +302,7 @@ function CalendarLinks({ onNavigate }: SidebarProps) {
               startDate: today,
               startTime: '09:00',
               endDate: today,
-              endTime: '10:00',
+              endTime: '09:30',
             });
           }}
           className="inline-flex size-7 items-center justify-center rounded-md text-ink-muted hover:bg-paper hover:text-ink"

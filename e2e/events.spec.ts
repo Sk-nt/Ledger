@@ -62,8 +62,16 @@ test('予定を作って週・月で見て、変えて、消して元に戻せ�
   // 新しい予定ははじめ終日（2026-12-21）。時刻を入れるときは外す
   await expect(dialog(page).getByRole('checkbox', { name: '終日' })).toBeChecked();
   await dialog(page).getByRole('checkbox', { name: '終日' }).uncheck();
+  // 終了時刻は、自分で決めるまで開始時刻の 30 分後になる（2026-12-24）
+  await dialog(page).getByLabel('開始時刻').fill('14:00');
+  await expect(dialog(page).getByLabel('終了時刻')).toHaveValue('14:30');
   await dialog(page).getByLabel('開始時刻').fill('10:00');
+  await expect(dialog(page).getByLabel('終了時刻')).toHaveValue('10:30');
   await dialog(page).getByLabel('終了時刻').fill('11:30');
+  // 自分で決めたあとは、開始時刻を変えてもそのまま
+  await dialog(page).getByLabel('開始時刻').fill('09:45');
+  await expect(dialog(page).getByLabel('終了時刻')).toHaveValue('11:30');
+  await dialog(page).getByLabel('開始時刻').fill('10:00');
   await dialog(page).getByLabel('繰り返し').selectOption({ index: 3 });
   await dialog(page).getByRole('button', { name: '保存' }).click();
   await expect(dialog(page)).toBeHidden();
@@ -947,4 +955,29 @@ test('予定にリマインドをいくつでも付けられ、場所の下の U
     'href',
     'https://example.com/meet',
   );
+});
+
+test('月の表示は、マスに入るだけ予定を出し、入りきらないときだけ「ほか N 件」にする', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1280, height: 1200 });
+  await openCalendar(page);
+  await setView(page, '月');
+  const grid = page.getByRole('grid', { name: '月のカレンダー' });
+  for (const title of ['用事1', '用事2', '用事3', '用事4']) {
+    await page.getByRole('main').getByRole('button', { name: '予定を作成' }).click();
+    await dialog(page).getByRole('textbox', { name: 'タイトル' }).fill(title);
+    await dialog(page).getByLabel('開始日').fill(iso(0));
+    await dialog(page).getByRole('button', { name: '保存' }).click();
+    await expect(dialog(page)).toBeHidden();
+    await expect(grid.getByRole('button', { name: new RegExp(title) })).toBeVisible();
+  }
+  const more = grid.getByRole('button', { name: /^ほか \d+ 件$/ });
+  await expect(more).toHaveCount(0);
+  // 出した分は表からはみ出していない
+  expect(await grid.evaluate((el) => el.scrollHeight - el.clientHeight)).toBeLessThanOrEqual(1);
+
+  // 窓を低くすると、入りきらない分が「ほか N 件」になる
+  await page.setViewportSize({ width: 1280, height: 600 });
+  await expect(more).toHaveText('ほか 1 件');
 });

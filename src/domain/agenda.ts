@@ -18,6 +18,14 @@ export function fromMinutes(minutes: number): TimeOfDay {
   return `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}`;
 }
 
+/** 予定の長さの既定（分） */
+export const DEFAULT_EVENT_MINUTES = 30;
+
+/** 開始時刻から、既定の長さだけあとの終了時刻（日はまたがず 23:59 まで） */
+export function defaultEndTime(startTime: TimeOfDay): TimeOfDay {
+  return fromMinutes(toMinutes(startTime) + DEFAULT_EVENT_MINUTES);
+}
+
 /** 分を step 分きざみに丸める */
 export function snapMinutes(minutes: number, step = 15): number {
   return Math.round(minutes / step) * step;

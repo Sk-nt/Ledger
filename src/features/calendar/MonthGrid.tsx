@@ -4,7 +4,8 @@ import { WEEKDAY_LABELS } from '../../domain/recurrence';
 import type { CalendarEvent, DateOnly, Task } from '../../domain/types';
 import { parseDateOnly } from '../../lib/date';
 import { cx } from '../../lib/cx';
-import { useRef, useState } from 'react';
+import { visibleLanes } from '../../domain/monthLanes';
+import { useLayoutEffect, useRef, useState } from 'react';
 import { useCalendarSettings } from '../../state/liveData';
 import { DEFAULT_CALENDAR_SETTINGS, holidayName } from '../../domain/workdays';
 import { EventChip, TaskChip } from './CalendarChip';
@@ -53,12 +54,10 @@ const WHEEL_THRESHOLD = 40;
  */
 const WHEEL_COOLDOWN_MS = 50;
 
-/** 1 マスに出す数（それより多ければ「ほか N 件」） */
-const MAX_ITEMS = 3;
-
 /**
  * 月の表示。日付のマスに、その日の予定とタスクを並べる。何日かにまたがる予定・タスクは、
  * 週ごとに段をそろえて 1 本の帯にする（2026-12-17。前は日ごとに別のものとして並べていた）。
+ * マスの高さに入るだけ出し、入りきらない分だけ「ほか N 件」にする（2026-12-24 の依頼。前は 3 件まで）。
  * マスの空いた所（か「ほか N 件」）を押すと、その日の予定とタスクの一覧を小窓で出す（2026-12-17 の依頼。
  * 前は終日の予定を作っていた。予定は一覧の「この日に予定を作成」で作る）
  */
@@ -88,6 +87,39 @@ export function MonthGrid({
   const settings = live.status === 'ready' ? live.data : DEFAULT_CALENDAR_SETTINGS;
   const occurrences = occurrencesBetween(events, first, last, settings);
   const month = parseDateOnly(anchor).getMonth();
+  // 表の高さ。はじめは描く前に測り、窓の大きさが変わったら測り直す
+  const gridRef = useRef<HTMLDivElement>(null);
+  const [gridHeight, setGridHeight] = useState(0);
+  useLayoutEffect(() => {
+    const element = gridRef.current;
+    if (!element) return;
+    const measure = () => {
+      setGridHeight(element.clientHeight);
+    };
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(element);
+    return () => {
+      observer.disconnect();
+    };
+  }, []);
+  const layouts = weeks.map((week) => {
+    // 何日かにまたがる帯と、その日だけのもの（1 日ぶんの帯）を一緒に段へ割り当てる。
+    // その日だけのものも空いた上の段に入るので、その日に帯がなければ上から詰まる
+    const spans = layoutSpans(week, [
+      ...multiDaySpans(occurrences, tasks),
+      ...singleDaySpans(week, occurrences, tasks, true),
+    ]);
+    return {
+      week,
+      spans,
+      lanes: spans.reduce((max, span) => Math.max(max, span.lane + 1), 0),
+      // 祝日の名前の行は、その週に祝日があれば全部のマスに同じ高さで取る。
+      // 取らないと、祝日のマスだけ帯の段が下にずれ、隣のマスから伸びた帯が祝日の名前に重なって隠れる
+      holiday: week.some((date) => holidayName(date, settings) !== null),
+    };
+  });
+  const shownByWeek = visibleLanes(layouts, gridHeight);
 
   return (
     <div className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-lg ring-1 ring-line">
@@ -99,6 +131,7 @@ export function MonthGrid({
         ))}
       </div>
       <div
+        ref={gridRef}
         role="grid"
         aria-label="月のカレンダー"
         onWheel={(event) => {
@@ -125,19 +158,9 @@ export function MonthGrid({
         }}
         className="grid min-h-0 flex-1 auto-rows-fr overflow-y-auto"
       >
-        {weeks.map((week) => {
-          // 何日かにまたがる帯と、その日だけのもの（1 日ぶんの帯）を一緒に段へ割り当てる。
-          // その日だけのものも空いた上の段に入るので、その日に帯がなければ上から詰まる
-          const spans = layoutSpans(week, [
-            ...multiDaySpans(occurrences, tasks),
-            ...singleDaySpans(week, occurrences, tasks, true),
-          ]);
-          const lanes = spans.reduce((max, span) => Math.max(max, span.lane + 1), 0);
+        {layouts.map(({ week, spans, lanes, holiday: weekHasHoliday }, index) => {
           // マスに出す段の数（それより下の段のものは「ほか N 件」）
-          const shownLanes = Math.min(lanes, MAX_ITEMS);
-          // 祝日の名前の行は、その週に祝日があれば全部のマスに同じ高さで取る。
-          // 取らないと、祝日のマスだけ帯の段が下にずれ、隣のマスから伸びた帯が祝日の名前に重なって隠れる
-          const weekHasHoliday = week.some((d) => holidayName(d, settings) !== null);
+          const shownLanes = shownByWeek[index] ?? lanes;
           return (
             // 右クリックで、コピーした予定を貼り付け。予定をドラッグして落とすと移動（Ctrl・⌘ で複写）
             <DayContextMenu key={week[0]} dateAt={(event) => dayAtPointer(event, week)}>
@@ -210,7 +233,7 @@ export function MonthGrid({
                             e.stopPropagation();
                             setListDay(date);
                           }}
-                          className="rounded px-1.5 text-left text-xs text-ink-muted hover:bg-paper-sunken hover:text-ink"
+                          className="shrink-0 rounded px-1.5 text-left text-xs text-ink-muted hover:bg-paper-sunken hover:text-ink"
                         >
                           {`ほか ${String(hidden)} 件`}
                         </button>

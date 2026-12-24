@@ -18,6 +18,7 @@ import {
 } from '../../domain/recurrence';
 import type { CalendarEvent, ColorValue, DateOnly } from '../../domain/types';
 import { cx } from '../../lib/cx';
+import { defaultEndTime } from '../../domain/agenda';
 import { eventDialogStore, useEventDialog, type EventDraft } from '../../state/eventDialog';
 import { useCalendarLists, useEvents } from '../../state/liveData';
 import { MAIN_LIST, MAIN_LIST_ID, eventListId } from '../../domain/calendarLists';
@@ -227,6 +228,12 @@ function EventForm({
   const repositories = useRepositories();
   const events = useEvents();
   const [values, setValues] = useState(initial);
+  // 終了時刻を自分で決めたか。決めるまでは、開始時刻の 30 分後に合わせる（2026-12-24 の依頼）。
+  // 既にある予定と、時間の表をドラッグして長さを決めた予定は、決めたものとして扱う
+  const [endPicked, setEndPicked] = useState(
+    editing !== null ||
+      (!initial.allDay && initial.endTime !== defaultEndTime(initial.startTime)),
+  );
   const [pickerOpen, setPickerOpen] = useState(false);
   const listsLive = useCalendarLists();
   const lists = listsLive.status === 'ready' ? listsLive.data : [MAIN_LIST];
@@ -399,7 +406,11 @@ function EventForm({
                 required
                 value={values.startTime}
                 onChange={(startTime) => {
-                  set({ startTime });
+                  // 決めた終了時刻は変えない。ただし開始より前（か同じ）になるときは、30 分後に直す
+                  const invalid =
+                    values.endDate === values.startDate && values.endTime <= startTime;
+                  const follow = startTime !== '' && (!endPicked || invalid);
+                  set(follow ? { startTime, endTime: defaultEndTime(startTime) } : { startTime });
                 }}
               />
             )}
@@ -420,6 +431,7 @@ function EventForm({
                 required
                 value={values.endTime}
                 onChange={(endTime) => {
+                  setEndPicked(true);
                   set({ endTime });
                 }}
               />

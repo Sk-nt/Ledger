@@ -84,7 +84,7 @@ export function DayContextMenu({
                 startDate: date,
                 startTime: '09:00',
                 endDate: date,
-                endTime: '10:00',
+                endTime: '09:30',
               });
             }}
             className={ITEM_CLASS}
