@@ -21,13 +21,7 @@ export function selectedText(state: EditorState): string {
     .join('\n');
 }
 
-const LIST_TYPES = new Set([
-  'bulletList',
-  'orderedList',
-  'taskList',
-  'listItem',
-  'taskItem',
-]);
+const LIST_TYPES = new Set(['bulletList', 'orderedList', 'taskList', 'listItem', 'taskItem']);
 
 /** 箇条書きやチェックボックスの 1 項目の文字をすべて選んでいれば、その項目だけの箇条書き */
 function wholeItem({ $from, $to }: Selection): ProseMirrorNode | null {

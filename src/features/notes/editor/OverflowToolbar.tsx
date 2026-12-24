@@ -99,47 +99,47 @@ export function OverflowToolbar({
         ref={ref}
         className={cx('flex min-w-0 flex-1 items-center gap-1', !narrow && 'flex-wrap')}
       >
-      {items.slice(0, count).map((item, index) => (
-        <Fragment key={item.key}>
-          {item.separated && index > 0 && <Separator />}
-          {item.node}
-        </Fragment>
-      ))}
-      {hidden.length > 0 && (
-        <Popover.Root>
-          <Popover.Trigger asChild>
-            <button
-              type="button"
-              aria-label="ほかの書式"
-              title="ほかの書式"
-              onMouseDown={(event) => {
-                event.preventDefault();
-              }}
-              className={cx(TOOL_BUTTON_CLASS, 'ml-auto shrink-0')}
-            >
-              <EllipsisVertical aria-hidden="true" className="size-4" />
-            </button>
-          </Popover.Trigger>
-          <Popover.Portal>
-            <Popover.Content
-              align="end"
-              sideOffset={6}
-              collisionPadding={8}
-              aria-label="ほかの書式"
-              onCloseAutoFocus={(event) => {
-                event.preventDefault();
-                // 小窓や検索の欄へ移ったときは、フォーカスを奪わない
-                if (document.activeElement === document.body) onReturnFocus();
-              }}
-              className={cx(TOOL_POPOVER_CLASS, 'flex max-w-60 flex-wrap items-center gap-1 p-2')}
-            >
-              {hidden.map((item) => (
-                <Fragment key={item.key}>{item.node}</Fragment>
-              ))}
-            </Popover.Content>
-          </Popover.Portal>
-        </Popover.Root>
-      )}
+        {items.slice(0, count).map((item, index) => (
+          <Fragment key={item.key}>
+            {item.separated && index > 0 && <Separator />}
+            {item.node}
+          </Fragment>
+        ))}
+        {hidden.length > 0 && (
+          <Popover.Root>
+            <Popover.Trigger asChild>
+              <button
+                type="button"
+                aria-label="ほかの書式"
+                title="ほかの書式"
+                onMouseDown={(event) => {
+                  event.preventDefault();
+                }}
+                className={cx(TOOL_BUTTON_CLASS, 'ml-auto shrink-0')}
+              >
+                <EllipsisVertical aria-hidden="true" className="size-4" />
+              </button>
+            </Popover.Trigger>
+            <Popover.Portal>
+              <Popover.Content
+                align="end"
+                sideOffset={6}
+                collisionPadding={8}
+                aria-label="ほかの書式"
+                onCloseAutoFocus={(event) => {
+                  event.preventDefault();
+                  // 小窓や検索の欄へ移ったときは、フォーカスを奪わない
+                  if (document.activeElement === document.body) onReturnFocus();
+                }}
+                className={cx(TOOL_POPOVER_CLASS, 'flex max-w-60 flex-wrap items-center gap-1 p-2')}
+              >
+                {hidden.map((item) => (
+                  <Fragment key={item.key}>{item.node}</Fragment>
+                ))}
+              </Popover.Content>
+            </Popover.Portal>
+          </Popover.Root>
+        )}
       </div>
       <div className="flex shrink-0 items-center gap-1">{pinned}</div>
     </div>
