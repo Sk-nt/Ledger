@@ -413,10 +413,11 @@ html.dark {
   --animate-page-in: page-in 300ms var(--ease-panel);
   --animate-page-out: page-out 300ms var(--ease-panel);
   /*
-   * 検索・タスク・予定の小窓（2026-12-24 の依頼）。画面の下の外から、パネルより速く入れる。
-   * 終わったあとに transform を残さない（中に置いた通知などの position: fixed がずれるため、fill は付けない）
+   * 検索・タスク・予定の小窓（2026-12-24 の依頼。モックで選んだ形）。少し上がりながらフェードで出す。
+   * 後ろの暗さも同じ長さでフェードする。終わったあとに transform を残さない（中に置いた通知などの position: fixed がずれるため、fill は付けない）
    */
-  --animate-dialog-in: dialog-in 200ms var(--ease-panel);
+  --animate-dialog-in: dialog-in 450ms var(--ease-panel);
+  --animate-scrim-in: scrim-in 450ms ease-out;
   /* 無効な式で確定したときの知らせ（2026-12-24 の依頼）。左右に振って、だんだん小さくする */
   --animate-shake: shake 400ms ease-in-out;
 
@@ -453,7 +454,14 @@ html.dark {
 
   @keyframes dialog-in {
     from {
-      transform: translateY(100vh);
+      opacity: 0;
+      transform: translateY(16px);
+    }
+  }
+
+  @keyframes scrim-in {
+    from {
+      opacity: 0;
     }
   }
 

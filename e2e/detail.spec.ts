@@ -2,7 +2,8 @@ import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
 import { card, closeTask, column, expectTaskShown, openTask } from './taskBoard';
 
-test.use({ viewport: { width: 1280, height: 800 } });
+// 小窓がフェードで出る途中の位置や色の濃さを測らないよう、動きを止める
+test.use({ viewport: { width: 1280, height: 800 }, reducedMotion: 'reduce' });
 
 const WCAG_TAGS = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'];
 
@@ -232,8 +233,6 @@ test('詳細は見るだけの表示で開き、入っている項目だけを�
 test('編集は追加と同じ並び（タグ → サブタスク → 関連ノート → メモ）で、見る画面では作成・更新の日時を下の欄に出す', async ({
   page,
 }) => {
-  // 小窓が滑り込む途中で位置を測らないように
-  await page.emulateMedia({ reducedMotion: 'reduce' });
   await addTask(page, '並びのタスク');
   const p = await openTask(page, '並びのタスク');
   const settings = p.getByRole('region', { name: 'タスクの設定' });

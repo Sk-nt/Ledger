@@ -34,40 +34,40 @@ function measure(page: Page) {
   });
 }
 
-/** 小窓が画面の下の外から、フェードなしで滑り込むことを確かめ、着いた所まで進める */
-async function expectSlideIn(page: Page) {
+/** 小窓が少し上がりながらフェードで出て、後ろの暗さも一緒に変わることを確かめ、着いた所まで進める */
+async function expectFadeIn(page: Page) {
   const face = page.locator('.animate-dialog-in');
   await expect(face).toHaveCount(1);
+  await expect(page.locator('.animate-scrim-in')).toHaveCount(1);
   const motion = await face.evaluate((element) => {
-    const animation = element
-      .getAnimations()
-      .find((item) => item instanceof CSSAnimation && item.animationName === 'dialog-in');
-    if (!(animation?.effect instanceof KeyframeEffect)) throw new Error('動いていません');
-    animation.pause();
-    animation.currentTime = 0;
-    const startTop = element.getBoundingClientRect().top;
-    const properties = animation.effect
-      .getKeyframes()
-      .flatMap((frame) => Object.keys(frame))
-      .filter((key) => ['transform', 'opacity', 'translate', 'top'].includes(key));
-    const opacity = getComputedStyle(element).opacity;
-    animation.finish();
-    const end = element.getBoundingClientRect();
-    return {
-      startTop,
-      opacity,
-      properties: [...new Set(properties)],
-      endTop: end.top,
-      endBottom: end.bottom,
-      height: window.innerHeight,
-      scrolled: window.scrollY,
+    const scrim = document.querySelector('.animate-scrim-in');
+    if (scrim === null) throw new Error('後ろの暗さがありません');
+    const animationOf = (target: Element, name: string) => {
+      const animation = target
+        .getAnimations()
+        .find((item) => item instanceof CSSAnimation && item.animationName === name);
+      if (!animation) throw new Error(`${name} が動いていません`);
+      return animation;
     };
+    const look = () => ({
+      top: element.getBoundingClientRect().top,
+      face: getComputedStyle(element).opacity,
+      scrim: getComputedStyle(scrim).opacity,
+    });
+    const animations = [animationOf(element, 'dialog-in'), animationOf(scrim, 'scrim-in')];
+    for (const animation of animations) {
+      animation.pause();
+      animation.currentTime = 0;
+    }
+    const start = look();
+    for (const animation of animations) animation.finish();
+    return { start, end: look(), scrolled: window.scrollY };
   });
-  expect(motion.startTop).toBeGreaterThanOrEqual(motion.height);
-  expect(motion.properties).toEqual(['transform']);
-  expect(motion.opacity).toBe('1');
-  expect(motion.endTop).toBeGreaterThanOrEqual(0);
-  expect(motion.endBottom).toBeLessThanOrEqual(motion.height);
+  expect(motion.start.face).toBe('0');
+  expect(motion.start.scrim).toBe('0');
+  expect(motion.end.face).toBe('1');
+  expect(motion.end.scrim).toBe('1');
+  expect(motion.start.top - motion.end.top).toBeCloseTo(16, 0);
   expect(motion.scrolled).toBe(0);
 }
 
@@ -98,7 +98,7 @@ test.describe('パソコンの幅', () => {
     }
   });
 
-  test('検索・タスク・予定の小窓は、下の外から transform だけで滑り込む', async ({ page }) => {
+  test('検索・タスク・予定の小窓は、少し上がりながらフェードで出る', async ({ page }) => {
     await page.goto('./');
     const heading = page.getByRole('heading', { level: 1 });
     await expect(heading).toHaveText('すべてのタスク');
@@ -109,7 +109,7 @@ test.describe('パソコンの幅', () => {
       .getByRole('navigation', { name: 'メインメニュー' })
       .getByRole('button', { name: '検索', exact: true })
       .click();
-    await expectSlideIn(page);
+    await expectFadeIn(page);
     const palette = page.getByRole('dialog', { name: 'コマンドパレット' });
     await expect(palette.getByRole('combobox')).toBeFocused();
     await page.keyboard.press('Escape');
@@ -118,7 +118,7 @@ test.describe('パソコンの幅', () => {
     // タスクの追加・見る・編集
     await heading.click();
     await page.keyboard.press('q');
-    await expectSlideIn(page);
+    await expectFadeIn(page);
     await page.keyboard.type('動きの確認');
     await page.keyboard.press('Enter');
     const dialog = page.getByRole('dialog');
@@ -131,19 +131,19 @@ test.describe('パソコンの幅', () => {
     const toastBox = await toast.boundingBox();
     expect((toastBox?.x ?? 0) + (toastBox?.width ?? 0)).toBeGreaterThan(1200);
     expect((toastBox?.y ?? 0) + (toastBox?.height ?? 0)).toBeGreaterThan(740);
-    await expectSlideIn(page);
+    await expectFadeIn(page);
     await expectTaskShown(page, '動きの確認');
     await page.keyboard.press('Escape');
     await expect(dialog).toBeHidden();
     await openTask(page, '動きの確認');
-    await expectSlideIn(page);
+    await expectFadeIn(page);
     await page.keyboard.press('Escape');
     await expect(dialog).toBeHidden();
 
     // 予定の作成・見る・編集
     await page.goto('./#/calendar');
     await page.getByRole('main').getByRole('button', { name: '予定を作成' }).click();
-    await expectSlideIn(page);
+    await expectFadeIn(page);
     await dialog.getByRole('textbox', { name: 'タイトル' }).fill('動きの予定');
     await dialog.getByRole('button', { name: '保存' }).click();
     await expect(dialog).toBeHidden();
@@ -152,12 +152,12 @@ test.describe('パソコンの幅', () => {
       .getByRole('button', { name: /^動きの予定/ })
       .first();
     await event.click();
-    await expectSlideIn(page);
+    await expectFadeIn(page);
     await expect(dialog.getByRole('button', { name: '予定を編集' })).toBeVisible();
     await page.keyboard.press('Escape');
     await expect(dialog).toBeHidden();
     await event.dblclick();
-    await expectSlideIn(page);
+    await expectFadeIn(page);
     await expect(dialog).toHaveAccessibleName('予定を編集');
   });
 });

@@ -310,7 +310,7 @@ export function QuickAddDialog() {
   return (
     <Dialog.Root open={open} onOpenChange={setQuickAddOpen}>
       <Dialog.Portal>
-        <Dialog.Overlay className="fixed inset-0 z-40 bg-scrim" />
+        <Dialog.Overlay className="animate-scrim-in fixed inset-0 z-40 bg-scrim" />
         <Dialog.Content
           ref={contentRef}
           aria-describedby={undefined}
@@ -323,7 +323,7 @@ export function QuickAddDialog() {
               titleInput.focus();
             }
           }}
-          // タスク・予定のほかの小窓と同じく、下の外からすばやく滑り込む（2026-12-24 の依頼）
+          // タスク・予定のほかの小窓と同じく、少し上がりながらフェードで出す（2026-12-24 の依頼）
           className="animate-dialog-in fixed top-[4vh] left-1/2 z-50 max-h-[92dvh] w-[calc(100%-2rem)] max-w-xl -translate-x-1/2 overflow-y-auto rounded-xl bg-paper-sunken p-5 pb-4 shadow-2xl ring-1 ring-line focus:outline-none sm:p-6 sm:pb-4"
         >
           <div className="mb-4 flex items-center justify-between">

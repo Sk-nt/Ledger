@@ -6,7 +6,7 @@
  * 中は「見出し → スクロールする入力欄 → 下に固定したボタン」の縦の並び。
  *
  * 置き場所（PLACE）と見た目の面（FACE）は、2 つの要素に分けても使える。中に通知を置く小窓は分けて、
- * 滑り込む動き（transform）を面だけに付ける（2026-12-24）
+ * 出すときの動き（transform）を面だけに付ける（2026-12-24）
  */
 export const EDIT_DIALOG_PLACE_CLASS =
   'fixed inset-0 z-50 m-auto flex h-fit max-h-[90dvh] w-[calc(100%-2rem)] max-w-xl flex-col focus:outline-none';

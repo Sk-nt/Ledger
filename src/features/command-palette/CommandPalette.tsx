@@ -425,7 +425,7 @@ export function CommandPalette() {
   return (
     <Dialog.Root open={open} onOpenChange={setPaletteOpen}>
       <Dialog.Portal>
-        <Dialog.Overlay className="fixed inset-0 z-40 bg-scrim" />
+        <Dialog.Overlay className="animate-scrim-in fixed inset-0 z-40 bg-scrim" />
         <Dialog.Content
           aria-describedby={undefined}
           onCloseAutoFocus={(event) => {
@@ -434,7 +434,7 @@ export function CommandPalette() {
               ranRef.current = false;
             }
           }}
-          // 下の外からすばやく滑り込む（2026-12-24 の依頼）。閉じるときは待たせず、すぐに消す
+          // 少し上がりながらフェードで出す（2026-12-24 の依頼）。閉じるときは待たせず、すぐに消す
           className="animate-dialog-in fixed top-[18vh] left-1/2 z-50 w-[calc(100%-2rem)] max-w-xl -translate-x-1/2 overflow-hidden rounded-2xl bg-paper shadow-2xl ring-1 ring-line focus:outline-none"
         >
           <Dialog.Title className="sr-only">コマンドパレット</Dialog.Title>

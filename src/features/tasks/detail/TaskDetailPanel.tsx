@@ -353,7 +353,7 @@ export function TaskDetailPanel() {
       }}
     >
       <Dialog.Portal>
-        <Dialog.Overlay className="fixed inset-0 z-40 bg-scrim" />
+        <Dialog.Overlay className="animate-scrim-in fixed inset-0 z-40 bg-scrim" />
         <Dialog.Content
           ref={contentRef}
           aria-describedby={undefined}
@@ -385,7 +385,7 @@ export function TaskDetailPanel() {
           }}
           className={EDIT_DIALOG_PLACE_CLASS}
         >
-          {/* 下の外からすばやく滑り込む（2026-12-24 の依頼）。動かすのは面だけにして、下の通知は動かさない */}
+          {/* 少し上がりながらフェードで出す（2026-12-24 の依頼）。動かすのは面だけにして、下の通知は動かさない */}
           {openTaskId !== null && (
             <div className={cx(EDIT_DIALOG_FACE_CLASS, 'animate-dialog-in')}>
               <TaskDetailContent taskId={openTaskId} onClose={closeTask} onDirtyChange={setDirty} />

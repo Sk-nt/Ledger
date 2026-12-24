@@ -146,10 +146,10 @@ export function EventDialog() {
       }}
     >
       <Dialog.Portal>
-        <Dialog.Overlay className="fixed inset-0 z-40 bg-scrim" />
+        <Dialog.Overlay className="animate-scrim-in fixed inset-0 z-40 bg-scrim" />
         <Dialog.Content
           aria-describedby={undefined}
-          // 下の外からすばやく滑り込む（2026-12-24 の依頼）。見る・編集・作成とも同じ
+          // 少し上がりながらフェードで出す（2026-12-24 の依頼）。見る・編集・作成とも同じ
           className={cx(EDIT_DIALOG_CLASS, 'animate-dialog-in')}
         >
           {initial !== null && (
