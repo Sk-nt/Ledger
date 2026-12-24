@@ -1,11 +1,9 @@
-import * as Dialog from '@radix-ui/react-dialog';
 import {
   GearSixIcon as Gear,
   ListIcon as Menu,
   MagnifyingGlassIcon as MagnifyingGlass,
-  XIcon as X,
 } from '../components/icons';
-import { lazy, Suspense, useRef, useState } from 'react';
+import { lazy, Suspense, useRef, useState, type RefObject } from 'react';
 import { Link, Outlet, useLocation } from 'react-router';
 import { Button } from '../components/ui/Button';
 import { ErrorState } from '../components/ui/States';
@@ -17,6 +15,9 @@ import { TaskRenameDialog } from '../features/tasks/TaskRenameDialog';
 import { CaptureLink } from '../features/capture/CaptureLink';
 import { useCaptureShortcut } from '../features/capture/useCaptureShortcut';
 import { Sidebar } from '../features/sidebar/Sidebar';
+import { useSidePanelVisible } from '../features/sidebar/useSidePanelVisible';
+import { usePanelMotion } from '../components/ui/usePanelMotion';
+import { MenuDrawer } from './MenuDrawer';
 import { areaOf } from '../features/sidebar/area';
 import { WelcomeRedirect } from './WelcomeRedirect';
 import { QuickCalendar } from '../features/quick-calendar/QuickCalendar';
@@ -57,21 +58,25 @@ const ShortcutsDialog = lazy(() =>
 /** クイックカレンダーを出す横幅（一覧の幅を確保するため、広い画面だけ） */
 const QUICK_CALENDAR_QUERY = '(min-width: 1440px)';
 
+/** サイドバーを左に出す横幅（これより狭ければメニューに収める） */
+const DESKTOP_QUERY = '(min-width: 768px)';
+
 /**
  * 画面上部のバー。左に画面ごとの差し込み口（スマホではその前にメニューとロゴ）、右に検索・設定（スマホだけ。
  * PC では左のサイドバーにある）。表示形式の切り替えは、2026-12-18 の依頼で各タスクの画面の見出しの右（＋の左）へ移した
  */
-function AppHeader({ onSlot }: { onSlot: (element: HTMLDivElement | null) => void }) {
+function AppHeader({
+  onSlot,
+  menuOpen,
+  onOpenMenu,
+  menuToggleRef,
+}: {
+  onSlot: (element: HTMLDivElement | null) => void;
+  menuOpen: boolean;
+  onOpenMenu: () => void;
+  menuToggleRef: RefObject<HTMLButtonElement | null>;
+}) {
   const location = useLocation();
-  // メニューは、中のリンクやボタンで別の画面へ移るときに閉じる（Sidebar の onNavigate）。
-  // 画面が移っただけで閉じると、メニューの中で開いた確認の小窓と同時に消えて、画面が操作できなくなることがある
-  const [open, setOpenState] = useState(false);
-  // メニューを開いたときの画面（閉じたときに画面が移っていれば、フォーカスを戻さないため）
-  const openedFromRef = useRef<string | null>(null);
-  const setOpen = (next: boolean) => {
-    if (next) openedFromRef.current = location.pathname;
-    setOpenState(next);
-  };
   const onNotes = location.pathname.startsWith('/notes');
   // パソコンの幅では、上のバーに出すものがないので、バーごと隠す（中身のない帯が見出しの上の空白に見えるため。
   // 2026-12-17 の依頼。2026-12-18 から表示形式の切り替えも見出しへ移したので、タスクの画面も同じ）。
@@ -86,51 +91,17 @@ function AppHeader({ onSlot }: { onSlot: (element: HTMLDivElement | null) => voi
     >
       <div className="flex flex-wrap items-center gap-x-3 gap-y-2 px-3 py-2 sm:px-5">
         <div className="flex min-w-0 flex-1 basis-0 items-center gap-2">
-          {/* メニューはモーダルにしない（中で開く確認の小窓と重なっても、閉じたあと画面が操作できなくならないように）。
-              外を押す・Esc・フォーカスが外へ出ると閉じる */}
-          <Dialog.Root open={open} onOpenChange={setOpen} modal={false}>
-            <Dialog.Trigger asChild>
-              <Button
-                variant="ghost"
-                aria-label="メニューを開く"
-                className="shrink-0 px-2 md:hidden"
-              >
-                <Menu aria-hidden="true" className="size-5" />
-              </Button>
-            </Dialog.Trigger>
-            <Dialog.Portal>
-              {open && <div aria-hidden="true" className="fixed inset-0 z-40 bg-scrim" />}
-              <Dialog.Content
-                aria-describedby={undefined}
-                // 画面が移って閉じたときは、メニューのボタンへフォーカスを戻さない
-                // （開いた画面の入力欄、たとえば新しいノートのタイトルからフォーカスを奪わないように）
-                onCloseAutoFocus={(event) => {
-                  // HashRouter なので、いまの画面は # のあと
-                  const hashPath = window.location.hash.slice(1).split('?')[0] ?? '';
-                  const current = hashPath === '' ? '/' : hashPath;
-                  if (current !== openedFromRef.current) event.preventDefault();
-                }}
-                className="fixed inset-y-0 left-0 z-50 w-80 max-w-[90vw] bg-paper-sunken shadow-xl focus:outline-none"
-              >
-                <Dialog.Title className="sr-only">メニュー</Dialog.Title>
-                <Dialog.Close asChild>
-                  <Button
-                    variant="ghost"
-                    aria-label="メニューを閉じる"
-                    className="absolute top-3 right-3 px-2"
-                  >
-                    <X aria-hidden="true" className="size-4" />
-                  </Button>
-                </Dialog.Close>
-                <Sidebar
-                  drawer
-                  onNavigate={() => {
-                    setOpen(false);
-                  }}
-                />
-              </Dialog.Content>
-            </Dialog.Portal>
-          </Dialog.Root>
+          <Button
+            ref={menuToggleRef}
+            variant="ghost"
+            aria-label="メニューを開く"
+            aria-haspopup="dialog"
+            aria-expanded={menuOpen}
+            onClick={onOpenMenu}
+            className="shrink-0 px-2 md:hidden"
+          >
+            <Menu aria-hidden="true" className="size-5" />
+          </Button>
           <span className="flex shrink-0 items-center gap-2 font-semibold text-ink md:hidden">
             <CaptureLink current={location.pathname === '/inbox'} />
             <span className={cx(onNotes ? 'hidden' : 'hidden sm:inline')}>Ledger</span>
@@ -192,6 +163,13 @@ export function AppLayout() {
   const quickCalendar =
     wide && !editingNote && !location.pathname.startsWith('/settings') && !onInbox;
   const [slot, setSlot] = useState<HTMLDivElement | null>(null);
+  const desktop = useMediaQuery(DESKTOP_QUERY);
+  // メニューは、中のリンクやボタンで別の画面へ移るときに閉じる（Sidebar の onNavigate）
+  const [menuOpen, setMenuOpen] = useState(false);
+  const menuShown = menuOpen && !desktop;
+  const menuToggleRef = useRef<HTMLButtonElement>(null);
+  // 左のパネルを開け閉めしたら、ページも同じ動きで一緒にすべらせる（2026-12-24 の依頼）
+  const pageMotion = usePanelMotion(useSidePanelVisible());
   return (
     // 画面全体はスクロールさせず、中身の領域だけをスクロールする（タスクの画面は、さらに一覧の中だけ）
     <div className="flex h-dvh overflow-hidden">
@@ -207,13 +185,33 @@ export function AppLayout() {
         メインコンテンツへ移動
       </a>
 
-      <aside className="hidden h-full shrink-0 border-r border-line bg-paper-sunken md:block">
-        <Sidebar />
-      </aside>
+      {/* パネルとページがすべる間、アイコンの列の下をくぐるよう、サイドバーを手前に置く（背景は中の部品が持つ） */}
+      {desktop && (
+        <aside className="relative z-10 h-full shrink-0">
+          <Sidebar />
+        </aside>
+      )}
 
-      <div className="flex min-w-0 flex-1 flex-col">
+      <div
+        data-page=""
+        data-pushed={menuShown || undefined}
+        inert={menuShown}
+        aria-hidden={menuShown || undefined}
+        className={cx(
+          'menu-page flex min-w-0 flex-1 flex-col',
+          desktop && pageMotion === 'in' && 'animate-page-in',
+          desktop && pageMotion === 'out' && 'animate-page-out',
+        )}
+      >
         {openNoteId !== undefined && <NoteTabs noteId={openNoteId} />}
-        <AppHeader onSlot={setSlot} />
+        <AppHeader
+          onSlot={setSlot}
+          menuOpen={menuShown}
+          onOpenMenu={() => {
+            setMenuOpen(true);
+          }}
+          menuToggleRef={menuToggleRef}
+        />
         {/* Inbox は、白い入力欄とカードが浮かんで見えるよう、画面全体を少し暗いグレーにする */}
         <main
           id="main"
@@ -244,9 +242,19 @@ export function AppLayout() {
       {/* 右のクイックカレンダー。一覧の幅を確保するため、横幅 1440px 以上のときだけ出す。
           ノートを編集しているとき（右にノートの設定を出す）と設定の画面では出さない */}
       {quickCalendar && (
-        <div className="h-full w-80 shrink-0 overflow-y-auto border-l border-line bg-paper px-5 py-6">
+        <div className="relative z-10 h-full w-80 shrink-0 overflow-y-auto border-l border-line bg-paper px-5 py-6">
           <QuickCalendar />
         </div>
+      )}
+
+      {!desktop && (
+        <MenuDrawer
+          open={menuOpen}
+          onClose={() => {
+            setMenuOpen(false);
+          }}
+          toggleRef={menuToggleRef}
+        />
       )}
 
       {/* 閉じたら外す。閉じたときのフォーカスの戻し先は、小窓が外れるときに Radix が戻す */}

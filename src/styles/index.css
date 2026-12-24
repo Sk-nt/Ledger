@@ -265,58 +265,97 @@ html.dark {
 }
 
 /*
- * 動き（2026-12-21 の依頼）。いちばん軽い CSS だけで付ける（JavaScript で測ったり、描き直したりしない）。
- * サイドパネルは開くときに左から少しすべり込み、閉じるときは同じ速さで左へ少しすべって消える（右のパネルは左右が逆）
+ * 動き（2026-12-21 の依頼。2026-12-24 に、フェードをやめてページと一体で動く形へ変更）。
+ * パネルとページの配置は押した瞬間に終わらせ、元の位置から新しい位置まで transform だけで動かす（GPU だけで動く）。
+ * 動く距離・時間・曲線はパネルとページで同じにする（ページの 15rem は、左のパネルの幅 w-60）
  */
 @theme {
-  --animate-panel-in: panel-in 180ms cubic-bezier(0.2, 0, 0, 1);
-  --animate-panel-out: panel-out 180ms cubic-bezier(0.2, 0, 0, 1) forwards;
-  --animate-panel-right-in: panel-right-in 180ms cubic-bezier(0.2, 0, 0, 1);
-  --animate-panel-right-out: panel-right-out 180ms cubic-bezier(0.2, 0, 0, 1) forwards;
+  /* はじめ速く、最後にふわっと止まる（行き過ぎて戻る動きは、パネルとの間にすき間が出るので付けない） */
+  --ease-panel: cubic-bezier(0.32, 0.72, 0, 1);
+
+  /* 隠すのを待つ panel-linger は、transform の動きを GPU に任せるため別のアニメーションに分ける */
+  --animate-panel-in: panel-in 300ms var(--ease-panel);
+  --animate-panel-out: panel-out 300ms var(--ease-panel), panel-linger 300ms;
+  --animate-panel-right-in: panel-right-in 300ms var(--ease-panel);
+  --animate-panel-right-out: panel-right-out 300ms var(--ease-panel), panel-linger 300ms;
+  --animate-page-in: page-in 300ms var(--ease-panel);
+  --animate-page-out: page-out 300ms var(--ease-panel);
 
   @keyframes panel-in {
     from {
-      opacity: 0;
-      transform: translateX(-0.5rem);
-    }
-    to {
-      opacity: 1;
-      transform: none;
+      transform: translateX(-100%);
     }
   }
 
   @keyframes panel-out {
-    from {
-      opacity: 1;
-      transform: none;
-    }
     to {
-      opacity: 0;
-      transform: translateX(-0.5rem);
+      transform: translateX(-100%);
     }
   }
 
   @keyframes panel-right-in {
     from {
-      opacity: 0;
-      transform: translateX(0.5rem);
-    }
-    to {
-      opacity: 1;
-      transform: none;
+      transform: translateX(100%);
     }
   }
 
   @keyframes panel-right-out {
-    from {
-      opacity: 1;
-      transform: none;
-    }
     to {
-      opacity: 0;
-      transform: translateX(0.5rem);
+      transform: translateX(100%);
     }
   }
+
+  @keyframes panel-linger {
+    from,
+    to {
+      visibility: visible;
+    }
+  }
+
+  @keyframes page-in {
+    from {
+      transform: translateX(-15rem);
+    }
+  }
+
+  @keyframes page-out {
+    from {
+      transform: translateX(15rem);
+    }
+  }
+}
+
+/* スマホの幅のメニュー。描いたまま左の外に隠しておき、開くとページを同じ幅だけ右へ押し出す */
+.menu-drawer {
+  visibility: hidden;
+  transform: translateX(-100%);
+  transition:
+    transform 300ms var(--ease-panel),
+    visibility 0s 300ms;
+}
+.menu-scrim {
+  visibility: hidden;
+  opacity: 0;
+  transition:
+    opacity 300ms var(--ease-panel),
+    visibility 0s 300ms;
+}
+.menu-page {
+  transition: transform 300ms var(--ease-panel);
+}
+.menu-drawer[data-open] {
+  visibility: visible;
+  transform: none;
+  transition: transform 300ms var(--ease-panel);
+}
+.menu-scrim[data-open] {
+  visibility: visible;
+  opacity: 1;
+  transition: opacity 300ms var(--ease-panel);
+}
+.menu-page[data-pushed] {
+  /* メニューの幅（w-80・max-w-[90vw]）と同じ */
+  transform: translateX(min(20rem, 90vw));
 }
 
 /* 「視差効果を減らす」を選んでいる人には、動き（アニメーション・色の移り変わり）を止める */
@@ -327,6 +366,7 @@ html.dark {
     animation-duration: 0.01ms !important;
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
+    transition-delay: 0s !important;
     scroll-behavior: auto !important;
   }
 }

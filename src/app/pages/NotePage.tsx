@@ -11,7 +11,7 @@ import {
   XIcon as X,
 } from '../../components/icons';
 import { Button } from '../../components/ui/Button';
-import { useClosingPanel } from '../../components/ui/useClosingPanel';
+import { usePanelMotion } from '../../components/ui/usePanelMotion';
 import { ConfirmDialog } from '../../components/ui/ConfirmDialog';
 import { EmptyState, ErrorState, LoadingState } from '../../components/ui/States';
 import { folderPath, noteTitle, pagesOf } from '../../domain/notes';
@@ -164,11 +164,9 @@ function NoteEditor({
   const wideOpen = useNotePanelOpen();
   const [narrowOpen, setNarrowOpen] = useState(false);
   const showPanel = wideScreen ? wideOpen : narrowOpen;
-  const panel = useClosingPanel(showPanel);
   // 開け閉めしたときだけ動かす（タブで切り替えるたびに動くと、ちらついて見える）
-  const [toggled, setToggled] = useState(false);
+  const panelMotion = usePanelMotion(showPanel);
   function setShowPanel(open: boolean) {
-    setToggled(true);
     if (wideScreen) setNotePanelOpen(open);
     else setNarrowOpen(open);
   }
@@ -220,7 +218,7 @@ function NoteEditor({
           aria-label="ノートの設定"
           title="ノートの設定"
           aria-expanded={showPanel}
-          aria-controls={showPanel ? panelId : undefined}
+          aria-controls={panelId}
           className={cx('shrink-0 px-2', showPanel && 'bg-paper-sunken text-ink')}
           onClick={() => {
             setShowPanel(!showPanel);
@@ -313,7 +311,7 @@ function NoteEditor({
         )}
       </div>
 
-      {panel.shown && (
+      {/* 閉じていても描いて隠しておく（開くときは見せて動かすだけ。2026-12-24 の依頼） */}
         <aside
           id={panelId}
           aria-label="ノートの設定"
@@ -322,16 +320,17 @@ function NoteEditor({
               setShowPanel(false);
             }
           }}
-          // 閉じている途中は読み上げ・操作の対象から外す
-          inert={panel.closing}
-          onAnimationEnd={panel.onAnimationEnd}
+          inert={!showPanel}
+          aria-hidden={!showPanel || undefined}
           className={cx(
             // 上の設定・ページの一覧・下の削除ボタンを縦に並べ、ページの一覧だけをスクロールする（2026-12-18 の依頼）
             'flex w-80 shrink-0 flex-col gap-6 overflow-hidden border-l border-line bg-paper px-4 py-4',
             !wideScreen && 'fixed inset-y-0 right-0 z-30 max-w-[85vw] shadow-xl',
-            // 消える動きを待たずに本文を広げるため、場所を取らずに重ねる
-            wideScreen && panel.closing && 'absolute inset-y-0 right-0 z-30',
-            panel.closing ? 'animate-panel-right-out' : toggled && 'animate-panel-right-in',
+            // 閉じたら場所を取らずに重ねる（本文の幅は押した瞬間に 1 回だけ変わる）
+            wideScreen && !showPanel && 'absolute inset-y-0 right-0 z-30',
+            !showPanel && 'invisible will-change-transform',
+            panelMotion === 'in' && 'animate-panel-right-in',
+            panelMotion === 'out' && 'animate-panel-right-out',
           )}
         >
           {/* 上の設定。ふだんはスクロールしないが、画面が低くて入りきらないときだけこの中でスクロールする */}
@@ -424,7 +423,6 @@ function NoteEditor({
             </Button>
           </div>
         </aside>
-      )}
 
       <ConfirmDialog
         open={deleting}

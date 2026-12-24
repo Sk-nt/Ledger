@@ -62,7 +62,7 @@ export function ActivityRail({
     calendar: useLastPage('calendar'),
   };
   return (
-    <div className="flex w-16 shrink-0 flex-col items-center gap-1 py-4">
+    <div className="relative z-10 flex h-full w-16 shrink-0 flex-col items-center gap-1 border-r border-line bg-paper-sunken py-4">
       <div className="mb-4">
         <CaptureLink current={area === 'capture'} onNavigate={onNavigate} />
       </div>

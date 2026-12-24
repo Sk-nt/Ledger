@@ -11,7 +11,7 @@ import {
 import { useMemo, useState, type ReactNode } from 'react';
 import { useLocation, useNavigate } from 'react-router';
 import { ConfirmDialog } from '../../components/ui/ConfirmDialog';
-import { useClosingPanel } from '../../components/ui/useClosingPanel';
+import { usePanelMotion } from '../../components/ui/usePanelMotion';
 import { activeProjects, countOpenTasksByProject, nextProjectColor } from '../../domain/projects';
 import type { Project } from '../../domain/types';
 import { cx } from '../../lib/cx';
@@ -27,7 +27,7 @@ import { NoteLinks } from '../notes/NoteSidebar';
 import { ActivityRail } from './ActivityRail';
 import { CalendarListPanel } from './CalendarListPanel';
 import { areaOf } from './area';
-import { useSidePanelOpen } from '../../state/sidePanel';
+import { useSidePanelVisible } from './useSidePanelVisible';
 import { SettingsLinks } from './SettingsLinks';
 import { SidebarLink, type SidebarProps } from './SidebarLink';
 import { ProjectIcon } from '../projects/ProjectIcon';
@@ -332,30 +332,27 @@ function CalendarLinks({ onNavigate }: SidebarProps) {
  */
 export function Sidebar({ onNavigate, drawer = false }: SidebarProps & { drawer?: boolean }) {
   const area = areaOf(useLocation().pathname);
-  const open = useSidePanelOpen();
-  // Inbox の画面では、書くことに集中できるよう一覧を閉じておく（スマホのメニューの中では出す）
-  const panelOpen = drawer || area === 'settings' || (open && area !== 'capture');
-  // 閉じるときも動かすため、消えるアニメーションが終わるまでパネルを残す（2026-12-21 の依頼）
-  const { shown, closing, onAnimationEnd } = useClosingPanel(panelOpen);
+  const visible = useSidePanelVisible();
+  const open = drawer || visible;
+  const motion = usePanelMotion(open);
   return (
     <nav aria-label="メインメニュー" className="relative flex h-full">
       <ActivityRail area={area} drawer={drawer} onNavigate={onNavigate} />
-      {shown && (
-        <div
-          // 閉じている途中は読み上げ・操作の対象から外す
-          inert={closing}
-          onAnimationEnd={onAnimationEnd}
-          className={cx(
-            'flex min-w-0 flex-col gap-6 overflow-y-auto border-l border-line px-3 py-5',
-            // 開くときに左から少しすべり込む（スマホのドロワーは、ドロワー自体が動くので付けない）
-            drawer
-              ? 'flex-1'
-              : closing
-                ? // 消える動きを待たずに中身を広げるため、場所を取らずに重ねる（2026-12-23 の依頼）
-                  'absolute inset-y-0 left-full z-30 w-60 animate-panel-out border-r bg-paper-sunken'
-                : 'w-60 animate-panel-in',
-          )}
-        >
+      {/* 閉じていても描いて隠しておく（開くときは見せて動かすだけ。2026-12-24 の依頼） */}
+      <div
+        inert={!open}
+        aria-hidden={!open || undefined}
+        data-side-panel={drawer ? undefined : ''}
+        className={cx(
+          'flex min-w-0 flex-col gap-6 overflow-y-auto bg-paper-sunken px-3 py-5',
+          // スマホのメニューは、メニュー全体が動く
+          drawer ? 'flex-1' : 'w-60 border-r border-line',
+          // 閉じたら場所を取らずに重ねる（ページの幅は押した瞬間に 1 回だけ変わる）
+          !open && 'invisible absolute inset-y-0 left-full will-change-transform',
+          !drawer && motion === 'in' && 'animate-panel-in',
+          !drawer && motion === 'out' && 'animate-panel-out',
+        )}
+      >
           {area === 'settings' ? (
             <SettingsLinks onNavigate={onNavigate} headingClassName={AREA_HEADING_CLASS} />
           ) : area === 'notes' ? (
@@ -365,8 +362,7 @@ export function Sidebar({ onNavigate, drawer = false }: SidebarProps & { drawer?
           ) : (
             <TaskLinks onNavigate={onNavigate} />
           )}
-        </div>
-      )}
+      </div>
     </nav>
   );
 }
