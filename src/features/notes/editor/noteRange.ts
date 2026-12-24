@@ -156,7 +156,7 @@ function dragPlugin(): Plugin {
     props: {
       createSelectionBetween: (view, $anchor, $head) => {
         const own = ownDrags.get(view);
-        if (own !== undefined && own.$head.doc === $head.doc) return own;
+        if (own?.$head.doc === $head.doc) return own;
         return drag !== null && drag.head !== null && drag.anchor === $anchor.pos
           ? NoteRangeSelection.between($anchor.doc, drag.anchor, drag.head)
           : rangeWithCards($anchor, $head);
