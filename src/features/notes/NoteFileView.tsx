@@ -5,6 +5,7 @@ import { FileTextIcon as FileText } from '../../components/icons';
 import type { StoredNoteFile } from '../../data/repositories';
 import { cx } from '../../lib/cx';
 import { useRepositories } from '../../state/repositoriesContext';
+import { useCardSelected } from './editor/useCardSelected';
 import { NOTE_FILE_SIZES, noteFileSizeOf, type NoteFileSize } from './noteFileSize';
 
 type FileState = { status: 'loading' } | { status: 'ready'; stored: StoredNoteFile | undefined };
@@ -73,7 +74,9 @@ const PDF_HEIGHT_CLASS: Record<NoteFileSize, string> = {
 };
 
 /** 本文の中の写真・PDF の見た目。選んだときは、大きさを変えるボタンを上に出す */
-export function NoteFileView({ node, selected, editor, updateAttributes }: ReactNodeViewProps) {
+export function NoteFileView(props: ReactNodeViewProps) {
+  const { node, editor, updateAttributes } = props;
+  const selected = useCardSelected(props);
   const attrs: Record<string, unknown> = node.attrs;
   const size = noteFileSizeOf(attrs.size);
   const fileId = typeof attrs.fileId === 'string' ? attrs.fileId : '';

@@ -6,15 +6,12 @@ import { shortUrl } from '../../../domain/linkCard';
 import { cx } from '../../../lib/cx';
 import { LinkForm } from './LinkForm';
 import { LINK_POPOVER_CLASS } from './toolbarClass';
+import { useCardSelected } from './useCardSelected';
 
 /** 横長のカード（本文の幅いっぱいには広げない）：上にタイトル、下に短い URL。押すと別のタブで開く。右の鉛筆で直す・消す */
-export function NoteLinkView({
-  node,
-  selected,
-  editor,
-  updateAttributes,
-  deleteNode,
-}: ReactNodeViewProps) {
+export function NoteLinkView(props: ReactNodeViewProps) {
+  const { node, editor, updateAttributes, deleteNode } = props;
+  const selected = useCardSelected(props);
   const { href, title } = node.attrs as { href: string; title: string };
   const [open, setOpen] = useState(false);
   const name = title === '' ? shortUrl(href) : title;

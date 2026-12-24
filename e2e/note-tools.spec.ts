@@ -389,6 +389,7 @@ test('文字・写真・リンクをまとめて選び、テンプレートと�
   await page.mouse.down();
   await page.mouse.move(card.x + card.width / 2, card.y + card.height - 4, { steps: 12 });
   await page.mouse.up();
+  // 写真とリンクの両方に、選んだ印（枠）が付く
   await expect(body.locator('.ring-2')).toHaveCount(2);
 
   await toolbarOf(page).getByRole('button', { name: 'テンプレート', exact: true }).click();
