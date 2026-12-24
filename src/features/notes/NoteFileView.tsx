@@ -1,4 +1,5 @@
-import { NodeViewWrapper, type ReactNodeViewProps } from '@tiptap/react';
+import { NodeSelection } from '@tiptap/pm/state';
+import { NodeViewWrapper, useEditorState, type ReactNodeViewProps } from '@tiptap/react';
 import { useEffect, useState } from 'react';
 import { FileTextIcon as FileText } from '../../components/icons';
 import type { StoredNoteFile } from '../../data/repositories';
@@ -78,13 +79,18 @@ export function NoteFileView({ node, selected, editor, updateAttributes }: React
   const fileId = typeof attrs.fileId === 'string' ? attrs.fileId : '';
   const name = typeof attrs.name === 'string' && attrs.name !== '' ? attrs.name : 'ファイル';
   const state = useNoteFile(fileId);
+  // 文字とまとめて選んでいる間は、大きさのボタンを出さない（選ぶ途中で本文がずれないように）
+  const single = useEditorState({
+    editor,
+    selector: ({ editor: e }) => e.state.selection instanceof NodeSelection,
+  });
   const stored = state.status === 'ready' ? state.stored : undefined;
   const isPdf = stored ? stored.file.mime === 'application/pdf' : attrs.kind === 'pdf';
   const pdfUrl = useBlobUrl(isPdf && stored ? stored.file.dataUrl : null);
 
   return (
     <NodeViewWrapper data-drag-handle contentEditable={false} className="my-3 space-y-1.5">
-      {selected && editor.isEditable && (
+      {selected && single && editor.isEditable && (
         <div
           role="group"
           aria-label={`「${name}」の大きさ`}

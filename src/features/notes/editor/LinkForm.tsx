@@ -12,7 +12,10 @@ export interface LinkValue {
   title: string;
 }
 
-/** リンクのカードの URL とタイトルの欄。タイトルは URL から自動で入り、書き換えもできる */
+/**
+ * リンクのカードの URL の欄。タイトルは URL から自動で付ける。
+ * タイトルの欄は、入れたあとに直すときだけ出す（2026-12-24 の依頼）
+ */
 export function LinkForm({
   initialUrl,
   initialTitle = null,
@@ -21,7 +24,7 @@ export function LinkForm({
   onRemove,
 }: {
   initialUrl: string;
-  /** null なら自動で付ける */
+  /** 直すときの今のタイトル。null なら新しく入れるので、欄を出さずに自動で付ける */
   initialTitle?: string | null;
   submitLabel: string;
   onSubmit: (link: LinkValue) => void;
@@ -29,7 +32,6 @@ export function LinkForm({
 }) {
   const events = useEvents();
   const [url, setUrl] = useState(initialUrl);
-  // 自分で書いたタイトル（まだなら null で、自動のタイトルを出す）
   const [typed, setTyped] = useState(initialTitle);
   const [copied, setCopied] = useState<LinkValue | null>(null);
   const [invalid, setInvalid] = useState(false);
@@ -79,17 +81,20 @@ export function LinkForm({
           URL を確かめてください
         </p>
       )}
-      <label className="block">
-        <span className="mb-1 block text-xs font-medium text-ink-muted">タイトル</span>
-        <input
-          autoComplete="off"
-          value={typed ?? suggested}
-          onChange={(event) => {
-            setTyped(event.target.value);
-          }}
-          className={INPUT_CLASS}
-        />
-      </label>
+      {typed !== null && (
+        <label className="block">
+          <span className="mb-1 block text-xs font-medium text-ink-muted">タイトル</span>
+          <input
+            autoComplete="off"
+            placeholder={suggested}
+            value={typed}
+            onChange={(event) => {
+              setTyped(event.target.value);
+            }}
+            className={INPUT_CLASS}
+          />
+        </label>
+      )}
       <div className="flex items-center gap-2">
         {onRemove && (
           <Button variant="ghost" className="hover:text-red-700" onClick={onRemove}>

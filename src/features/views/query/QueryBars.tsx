@@ -19,7 +19,7 @@ import type {
 import { Button } from '../../../components/ui/Button';
 import { cx } from '../../../lib/cx';
 import { FilterMenu } from './FilterMenu';
-import { CLEAR_ROW_BUTTON_CLASS, CLOSE_BUTTON_CLASS } from './queryButtonClasses';
+import { CLEAR_ROW_BUTTON_CLASS } from './queryButtonClasses';
 import {
   QUICK_FILTERS,
   choicesFor,
@@ -148,14 +148,9 @@ function QuickFilterButton({
           aria-labelledby={headingId}
           className="z-30 max-h-80 w-64 overflow-y-auto rounded-lg bg-paper-raised p-2 shadow-xl ring-1 ring-line focus:outline-none"
         >
-          <div className="mb-1 flex items-center justify-between gap-2 pl-1">
-            <p id={headingId} className="text-xs font-medium text-ink-muted">
-              {label}で絞り込む
-            </p>
-            <Popover.Close aria-label={`${label}の選択を閉じる`} className={CLOSE_BUTTON_CLASS}>
-              <X aria-hidden="true" className="size-4" />
-            </Popover.Close>
-          </div>
+          <p id={headingId} className="mb-1 pl-1 text-xs font-medium text-ink-muted">
+            {label}で絞り込む
+          </p>
           <QuickChoices
             field={field}
             legend={label}

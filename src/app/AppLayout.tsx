@@ -140,6 +140,13 @@ export function AppLayout() {
   const desktop = useMediaQuery(DESKTOP_QUERY);
   // メニューは、中のリンクやボタンで別の画面へ移るときに閉じる（Sidebar の onNavigate）
   const [menuOpen, setMenuOpen] = useState(false);
+  // 狭い画面で設定に入ったら、区分を選ぶメニューを開いておく（2026-12-24 の依頼）
+  const area = areaOf(location.pathname);
+  const [previousArea, setPreviousArea] = useState(area);
+  if (area !== previousArea) {
+    setPreviousArea(area);
+    if (area === 'settings' && !desktop) setMenuOpen(true);
+  }
   const menuShown = menuOpen && !desktop;
   const menuToggleRef = useRef<HTMLButtonElement>(null);
   // 左のパネルを開け閉めしたら、ページも同じ動きで一緒にすべらせる（2026-12-24 の依頼）

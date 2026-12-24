@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { fillTemplate, suggestTemplateName, templateBody } from './noteTemplates';
+import { fillTemplate, suggestTemplateName } from './noteTemplates';
 
 describe('fillTemplate', () => {
   it('{今日} を入れた日の日付に変える（全角のかっこも）', () => {
@@ -10,14 +10,6 @@ describe('fillTemplate', () => {
 
   it('ほかのかっこはそのまま', () => {
     expect(fillTemplate('<p>{明日}</p>', '2026-01-05')).toBe('<p>{明日}</p>');
-  });
-});
-
-describe('templateBody', () => {
-  it('写真・PDF を外し、文字は残す', () => {
-    expect(
-      templateBody('<p>前</p><figure data-note-file="a" data-kind="image"></figure><p>後</p>'),
-    ).toBe('<p>前</p><p>後</p>');
   });
 });
 

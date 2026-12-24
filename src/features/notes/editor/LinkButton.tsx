@@ -1,5 +1,4 @@
 import * as Popover from '@radix-ui/react-popover';
-import { NodeSelection } from '@tiptap/pm/state';
 import type { Editor } from '@tiptap/react';
 import { useState } from 'react';
 import { LinkIcon } from '../../../components/icons';
@@ -18,8 +17,8 @@ function insertLink(editor: Editor, attrs: LinkValue): void {
   const content = { type: 'noteLink', attrs: { ...attrs } };
   const { selection } = editor.state;
   const chain = editor.chain().focus();
-  if (selection instanceof NodeSelection) {
-    // 写真やカードを選んでいるときは置き換えず、そのすぐ後ろに入れる
+  if (!selection.$to.parent.inlineContent) {
+    // 写真やカードまで選んでいるときは置き換えず、そのすぐ後ろに入れる
     chain.insertContentAt(selection.to, content).run();
   } else if (selectedUrl(editor) !== '') {
     // 選んだ URL をカードに変える

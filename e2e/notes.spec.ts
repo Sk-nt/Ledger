@@ -320,7 +320,7 @@ test('ノートを複数選んで、まとめてフォルダへ移したり消�
   const card = (title: string) => list.getByRole('link', { name: new RegExp(`^${title}`) });
   const bar = main.getByRole('region', { name: '選んだノートの操作' });
 
-  // ふつうのクリックは 1 枚だけ選ぶ（開かない）。ダブルクリックで開く
+  // ふつうのクリックは 1 枚だけ選ぶ（開かない）。ダブルクリックで開く（選ぶのは 2 回目を待ってから）
   await card('二つ目').click();
   await expect(bar).toContainText('1 件選択中');
   await expect(card('二つ目')).toHaveClass(/bg-ai-soft/);

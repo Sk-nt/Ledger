@@ -114,6 +114,9 @@ test.describe('スマホの画面幅', () => {
       .getByRole('dialog', { name: 'その他のメニュー' })
       .getByRole('link', { name: '設定' })
       .click();
+    // 設定に入ったときは、区分を選ぶメニューが開いたままになる
+    await expect(drawer.getByRole('heading', { name: 'Settings' })).toBeVisible();
+    await page.keyboard.press('Escape');
     await expect(drawer).toBeHidden();
     await expect(page.getByRole('heading', { level: 1, name: '設定' })).toBeVisible();
   });

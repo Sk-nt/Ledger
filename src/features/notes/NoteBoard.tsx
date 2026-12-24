@@ -60,6 +60,7 @@ import { FolderPicker } from './FolderPicker';
 import { excerpt, formatUpdatedAt } from './format';
 import { moveNotesWithUndo, removeNotesWithUndo } from './noteBulkActions';
 import { OVERLAY_SELECTOR, TYPING_SELECTOR } from './shortcutScope';
+import { useDelayedSelect } from './useDelayedSelect';
 import { createNoteAndOpen, toggleNotePinned } from './noteActions';
 import { preventDoubleClickSelection } from '../../lib/preventDoubleClickSelection';
 
@@ -192,13 +193,17 @@ export function NoteBoard({
     folderSelection?.scope === scope
       ? shownFolders.find((folder) => folder.id === folderSelection.id)
       : undefined;
+  const { schedule: selectLater, cancel: cancelSelect } = useDelayedSelect();
   function handleFolderClick(event: MouseEvent<HTMLAnchorElement>, folder: NoteFolder) {
     const native = event.nativeEvent as globalThis.MouseEvent & { pointerType?: string };
     const byMouse = event.detail > 0 && (native.pointerType ?? 'mouse') === 'mouse';
     if (!byMouse) return;
     event.preventDefault();
-    setSelection({ scope, ids: new Set() });
-    setFolderSelection({ scope, id: folder.id });
+    if (event.detail > 1) return;
+    selectLater(folder.id, () => {
+      setSelection({ scope, ids: new Set() });
+      setFolderSelection({ scope, id: folder.id });
+    });
   }
   // Shift＋クリックで範囲を選ぶときの起点（最後にクリックしたノート）
   const anchorRef = useRef<ID | null>(null);
@@ -237,8 +242,11 @@ export function NoteBoard({
       selectIds([...selected, ...range]);
     } else {
       event.preventDefault();
-      anchorRef.current = note.id;
-      selectIds([note.id]);
+      if (event.detail > 1) return;
+      selectLater(note.id, () => {
+        anchorRef.current = note.id;
+        selectIds([note.id]);
+      });
     }
   }
 
@@ -255,8 +263,9 @@ export function NoteBoard({
   }, []);
   const onCardDoubleClick = useCallback((event: MouseEvent<HTMLAnchorElement>, note: Note) => {
     if (event.ctrlKey || event.metaKey || event.shiftKey) return;
+    cancelSelect();
     openRef.current(`/notes/${note.id}`);
-  }, []);
+  }, [cancelSelect]);
 
   // 中身の領域（左右の余白も含む）のカードのない所からマウスで四角を描くと、重なったノートを選ぶ
   // （Ctrl・Shift を押していれば足す）
@@ -652,6 +661,7 @@ export function NoteBoard({
                                     handleFolderClick(event, folder);
                                   }}
                                   onDoubleClick={() => {
+                                    cancelSelect();
                                     open(`/notes/folders/${folder.id}`);
                                   }}
                                 />

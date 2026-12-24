@@ -790,6 +790,17 @@ describe('ノートのページと写真・PDF', () => {
     expect(await repos.noteFiles.get(local.id)).toBeUndefined();
   });
 
+  it('テンプレートで使っている写真は、元のノートを完全に削除しても残る', async () => {
+    const note = await repos.notes.create({ title: '元' });
+    const file = await repos.noteFiles.add(note.id, photo, false);
+    const body = `<figure data-note-file="${file.id}" data-kind="image"></figure>`;
+    await repos.notes.update(note.id, { body });
+    await repos.noteTemplates.create({ name: '写真つき', body });
+    await repos.notes.remove(note.id);
+    await repos.notes.purge([note.id]);
+    expect((await repos.noteFiles.get(file.id))?.file.id).toBe(file.id);
+  });
+
   it('ページだけを戻すと、ゴミ箱にある親のノートも戻る', async () => {
     const root = await repos.notes.create({ title: '旅行' });
     const page = await repos.notes.create({ title: '持ち物', parentId: root.id });

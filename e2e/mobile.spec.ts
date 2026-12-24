@@ -63,10 +63,8 @@ test('設定画面ははみ出さず、操作できる', async ({ page }) => {
     .getByRole('dialog', { name: 'その他のメニュー' })
     .getByRole('link', { name: '設定' })
     .click();
-  await expect(page.getByRole('heading', { level: 1, name: '設定' })).toBeVisible();
 
-  // 設定の区分は、メニューの中のサイドパネルから選ぶ
-  await page.getByRole('button', { name: 'メニューを開く' }).click();
+  // 設定に入ると、区分を選ぶメニューが開いたままになる。選ぶと閉じる
   await page
     .getByRole('dialog', { name: 'メニュー' })
     .getByRole('link', { name: 'タグ', exact: true })
@@ -116,7 +114,8 @@ test('メニューの × と「＋」は重ならず、右上に検索と設定�
   const add = await drawer.getByRole('button', { name: '新しいタスク' }).boundingBox();
   const close = await drawer.getByRole('button', { name: 'メニューを閉じる' }).boundingBox();
   if (!add || !close) throw new Error('ボタンが見つかりません');
-  expect(add.x + add.width).toBeLessThanOrEqual(close.x);
+  // 「＋」は × の下の行に置く
+  expect(add.y).toBeGreaterThanOrEqual(close.y + close.height);
 });
 
 test('ノートの一覧は、狭い画面でも 2 列で並ぶ', async ({ page }) => {

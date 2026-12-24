@@ -42,12 +42,12 @@ test.beforeEach(async ({ page }) => {
   await expect(page.getByRole('heading', { level: 1, name: 'すべてのノート' })).toBeVisible();
 });
 
-test('チェックリスト・折りたたみ・表を書けて、開き直しても残る', async ({ page }) => {
+test('チェックボックス・折りたたみ・表を書けて、開き直しても残る', async ({ page }) => {
   await newNote(page, '月次の締め');
   const body = bodyOf(page);
   const toolbar = toolbarOf(page);
 
-  await toolbar.getByRole('button', { name: 'チェックリスト' }).click();
+  await toolbar.getByRole('button', { name: 'チェックボックス' }).click();
   await expect(body.getByRole('checkbox')).toHaveCount(1);
   await page.keyboard.type('請求書を送る');
   await page.keyboard.press('Enter');
@@ -80,7 +80,7 @@ test('チェックリスト・折りたたみ・表を書けて、開き直し�
   await toolbar.getByRole('button', { name: '表の操作' }).click();
   await page.getByRole('button', { name: '下に行を追加' }).click();
   await expect(body.getByRole('row')).toHaveCount(4);
-  await expectAccessible(page, 'チェックリスト・折りたたみ・表のあるノート');
+  await expectAccessible(page, 'チェックボックス・折りたたみ・表のあるノート');
 
   await openAllNotes(page);
   await page
@@ -237,6 +237,13 @@ test('Ctrl＋F で本文の中を探し、閉じた折りたたみの中も開�
   const bar = page.getByRole('search', { name: '本文の中' });
   const input = bar.getByRole('searchbox');
   await expect(input).toBeFocused();
+  // 書式のボタンをもう一度押すと閉じる
+  const toggle = toolbarOf(page).getByRole('button', { name: '本文の中を検索' });
+  await expect(toggle).toHaveAttribute('aria-pressed', 'true');
+  await toggle.click();
+  await expect(bar).toBeHidden();
+  await toggle.click();
+  await expect(input).toBeFocused();
   await input.fill('abc');
   await expect(bar.getByRole('status')).toHaveText('1 / 2');
   await expect(body.locator('.note-search-current')).toHaveText('ABC');
@@ -290,11 +297,12 @@ test('リンクをカードで入れ、タイトルが自動で付き、直す�
     );
   });
   await url.fill('https://meet.google.com/abc-defg-hij');
-  await expect(form.getByRole('textbox', { name: 'タイトル' })).toHaveValue('Meet - 定例会議');
+  await expect(form.getByRole('textbox', { name: 'タイトル' })).toHaveCount(0);
   await url.press('Enter');
   await expect(form).toBeHidden();
   const link = body.getByRole('link', { name: /^Meet - 定例会議/ });
   await expect(link).toContainText('meet.google.com');
+  expect((await link.boundingBox())?.width ?? 0).toBeLessThan(400);
   await expect(link).toHaveAttribute('href', 'https://meet.google.com/abc-defg-hij');
   await expectAccessible(page, 'リンクのカード');
 
@@ -322,4 +330,110 @@ test('リンクをカードで入れ、タイトルが自動で付き、直す�
   await body.getByRole('button', { name: 'リンク「IFM の会議」を編集' }).click();
   await edit.getByRole('button', { name: '削除' }).click();
   await expect(body.getByRole('link')).toHaveCount(0);
+});
+
+const PNG = Buffer.from(
+  'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==',
+  'base64',
+);
+
+/** 文字 → 写真 → リンクのカードの順に入れる */
+async function writeMixedNote(page: Page) {
+  const body = bodyOf(page);
+  await page.keyboard.type('資料はこちら');
+  await page
+    .getByLabel('写真・PDF を選ぶ')
+    .setInputFiles({ name: 'photo.png', mimeType: 'image/png', buffer: PNG });
+  await expect(body.getByRole('img', { name: 'photo.png' })).toBeVisible();
+  await toolbarOf(page).getByRole('button', { name: 'リンクを入れる' }).click();
+  const url = page.getByRole('dialog', { name: 'リンクを入れる' }).getByRole('textbox');
+  await url.fill('https://example.com/a');
+  await url.press('Enter');
+  await expect(body.getByRole('link', { name: /example\.com/ })).toBeVisible();
+}
+
+test('写真とリンクを右クリックで操作できる', async ({ page }) => {
+  await newNote(page, '右クリック');
+  await writeMixedNote(page);
+  const body = bodyOf(page);
+  const link = body.getByRole('link', { name: /example\.com/ });
+
+  await link.click({ button: 'right' });
+  await expect(page.getByRole('menuitem', { name: 'リンクを開く' })).toBeVisible();
+  await page.getByRole('menuitem', { name: 'リンクを編集' }).click();
+  const edit = page.getByRole('dialog', { name: 'リンクを編集' });
+  await edit.getByRole('textbox', { name: 'タイトル' }).fill('見本のページ');
+  await edit.getByRole('button', { name: '保存する' }).click();
+  await body.getByRole('link', { name: /^見本のページ/ }).click({ button: 'right' });
+  await page.getByRole('menuitem', { name: '削除' }).click();
+  await expect(body.getByRole('link')).toHaveCount(0);
+
+  await body.getByRole('img', { name: 'photo.png' }).click({ button: 'right' });
+  await expect(page.getByRole('menuitem', { name: 'リンクを開く' })).toHaveCount(0);
+  await page.getByRole('menuitem', { name: '削除' }).click();
+  await expect(body.getByRole('img')).toHaveCount(0);
+  await expect(body).toContainText('資料はこちら');
+});
+
+test('文字・写真・リンクをまとめて選び、テンプレートと折りたたみに入れられる', async ({ page }) => {
+  await newNote(page, 'まとめて選ぶ');
+  await writeMixedNote(page);
+  const body = bodyOf(page);
+  const link = body.getByRole('link', { name: /example\.com/ });
+
+  // 文字の先頭から、最後のリンクのカードまでドラッグする
+  const text = await body.getByText('資料はこちら').boundingBox();
+  const card = await link.boundingBox();
+  if (!text || !card) throw new Error('位置がわかりません');
+  await page.mouse.move(text.x + 1, text.y + text.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(card.x + card.width / 2, card.y + card.height - 4, { steps: 12 });
+  await page.mouse.up();
+  await expect(body.locator('.ring-2')).toHaveCount(2);
+
+  await toolbarOf(page).getByRole('button', { name: 'テンプレート', exact: true }).click();
+  await page.getByRole('button', { name: '選んだ部分を保存' }).click();
+  const save = page.getByRole('dialog', { name: 'テンプレートとして保存' });
+  await save.getByLabel('テンプレート名').fill('資料一式');
+  await save.getByRole('button', { name: '保存する' }).click();
+  await expect(save).toBeHidden();
+
+  // Shift＋クリックでも、リンクのカードまで選べる
+  await body.getByText('資料はこちら').click();
+  await page.keyboard.press('Home');
+  await link.click({ modifiers: ['Shift'], position: { x: 40, y: 20 } });
+  await expect(body.locator('.ring-2')).toHaveCount(2);
+  expect(page.context().pages()).toHaveLength(1);
+  await link.click({ button: 'right' });
+  await page.getByRole('menuitem', { name: '折りたたみに入れる' }).click();
+  const content = body.locator('[data-type="detailsContent"]');
+  await expect(content).toContainText('資料はこちら');
+  await expect(content.getByRole('img', { name: 'photo.png' })).toBeVisible();
+  await expect(content.getByRole('link', { name: /example\.com/ })).toBeVisible();
+
+  await openAllNotes(page);
+  await newNote(page, '次のノート');
+  await toolbarOf(page).getByRole('button', { name: 'テンプレート', exact: true }).click();
+  await page.getByRole('button', { name: '資料一式', exact: true }).click();
+  await expect(body.getByRole('img', { name: 'photo.png' })).toBeVisible();
+  await expect(body.getByRole('link', { name: /example\.com/ })).toBeVisible();
+});
+
+test.describe('狭い画面', () => {
+  test.use({ viewport: { width: 480, height: 800 } });
+
+  test('書式のボタンは 1 行に収まり、残りは縦の三点リーダーから使える', async ({ page }) => {
+    await newNote(page, '狭い画面');
+    const body = bodyOf(page);
+    const toolbar = toolbarOf(page);
+    expect((await toolbar.boundingBox())?.height ?? 0).toBeLessThanOrEqual(48);
+    await expect(toolbar.getByRole('button', { name: '太字' })).toBeVisible();
+    await expect(toolbar.getByRole('button', { name: '折りたたみ' })).toHaveCount(0);
+    await toolbar.getByRole('button', { name: 'ほかの書式' }).click();
+    const more = page.getByRole('dialog', { name: 'ほかの書式' });
+    await expectAccessible(page, '狭い画面の書式');
+    await more.getByRole('button', { name: 'チェックボックス' }).click();
+    await expect(more).toBeHidden();
+    await expect(body.getByRole('checkbox')).toHaveCount(1);
+  });
 });

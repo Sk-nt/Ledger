@@ -50,7 +50,6 @@ import {
   NO_PROJECT,
   TIMELINE_RANGES,
   daysBetween,
-  periodStart,
   resizeTaskDates,
   scrollSpan,
   shiftTimeline,
@@ -469,8 +468,11 @@ export function TaskTimelineView({
   }
 
   function changeRange(next: TimelineRange) {
-    // 横にスクロールしていたら、いま見ている日を引き継ぐ（今日が見えていれば今日）
-    if (scrolling && scrollRef.current) {
+    if (next !== 'day') {
+      // 2 週・1 か月は、いつも今日を先頭にして開く（2026-12-24 の依頼）
+      setAnchor(today);
+    } else if (scrolling && scrollRef.current) {
+      // 1 日の表示には、いま見ている日を引き継ぐ（今日が見えていれば今日）
       const { first, last } = scrollRef.current.visibleDates();
       setAnchor(first <= today && today <= last ? today : first);
     }
@@ -498,7 +500,7 @@ export function TaskTimelineView({
           <Button
             variant="secondary"
             onClick={() => {
-              if (scrolling) scrollRef.current?.goTo(periodStart(today, range));
+              if (scrolling) scrollRef.current?.goTo(today);
               else setAnchor(today);
             }}
           >
@@ -570,14 +572,9 @@ export function TaskTimelineView({
   );
 }
 
-function scrollTitleOf(range: ScrollRange, first: DateOnly, last: DateOnly): string {
+/** 見えている範囲（2026年12月24日〜2027年1月23日） */
+function scrollTitleOf(first: DateOnly, last: DateOnly): string {
   const firstDate = parseDateOnly(first);
-  if (range === 'month') {
-    // 見えている範囲の真ん中の日の月
-    const lastDate = parseDateOnly(last);
-    const middle = new Date((firstDate.getTime() + lastDate.getTime()) / 2);
-    return format(middle, 'yyyy年M月', { locale: ja });
-  }
   return `${format(firstDate, 'yyyy年M月d日', { locale: ja })}〜${format(
     parseDateOnly(last),
     first.slice(0, 4) === last.slice(0, 4) ? 'M月d日' : 'yyyy年M月d日',
@@ -636,7 +633,7 @@ function ScrollTimeline({
       : MIN_DAY_PX[range];
   // 次に描いたあとに合わせるスクロールの位置（その日を左端へ、または今の位置からずらす）
   const pendingRef = useRef<{ date: DateOnly } | { shift: number } | null>({
-    date: periodStart(initialAnchor, range),
+    date: initialAnchor,
   });
 
   const indexOf = (date: DateOnly) =>
@@ -654,7 +651,7 @@ function ScrollTimeline({
     const { first, count } = visibleRange();
     const from = days[first] ?? span.start;
     const to = days[Math.min(first + count - 1, days.length - 1)] ?? span.end;
-    onTitle(scrollTitleOf(range, from, to));
+    onTitle(scrollTitleOf(from, to));
   }
 
   // 幅を測る。幅が変わったら、いま見ている日を左端のまま保つ
@@ -728,15 +725,12 @@ function ScrollTimeline({
 
   useImperativeHandle(ref, () => ({
     step(direction) {
-      const { first, count } = visibleRange();
-      const from = days[first] ?? span.start;
-      if (range === 'twoWeeks') {
-        goTo(toDateOnly(addDays(parseDateOnly(periodStart(from, range)), direction * 14)));
-        return;
-      }
-      // 1 か月：見えている真ん中の日の月の、前・次の月の 1 日へ
-      const middle = days[Math.min(first + Math.floor(count / 2), days.length - 1)] ?? from;
-      goTo(shiftTimeline(middle, range, direction));
+      const from = days[visibleRange().first] ?? span.start;
+      // 左端の日から、2 週か 1 か月ずつ動かす
+      const date = parseDateOnly(from);
+      goTo(
+        toDateOnly(range === 'twoWeeks' ? addDays(date, direction * 14) : addMonths(date, direction)),
+      );
     },
     goTo,
     visibleDates: () => {

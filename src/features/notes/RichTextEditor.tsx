@@ -3,7 +3,6 @@ import * as Popover from '@radix-ui/react-popover';
 import { TaskItem, TaskList } from '@tiptap/extension-list';
 import { TableKit } from '@tiptap/extension-table';
 import TextAlign from '@tiptap/extension-text-align';
-import { NodeSelection } from '@tiptap/pm/state';
 import { Color, TextStyle } from '@tiptap/extension-text-style';
 import { EditorContent, useEditor, useEditorState, type Editor } from '@tiptap/react';
 import StarterKit from '@tiptap/starter-kit';
@@ -12,9 +11,12 @@ import {
   ArrowUpIcon as ArrowUp,
   CheckSquareIcon as CheckSquare,
   CopyIcon as Copy,
+  LinkIcon,
   LayoutTemplateIcon as LayoutTemplate,
   ListBulletsIcon as ListBullets,
-  ListChecksIcon as ListChecks,
+  ListDashesIcon as ListDashes,
+  PencilSimpleIcon as Pencil,
+  TrashIcon as Trash,
   ListCollapseIcon as ListCollapse,
   MagnifyingGlassIcon as Search,
   PaperclipIcon as Paperclip,
@@ -31,7 +33,7 @@ import {
   TextUnderlineIcon as TextUnderline,
 } from '../../components/icons';
 import { isHtmlBody } from '../../domain/notes';
-import { suggestTemplateName, templateBody } from '../../domain/noteTemplates';
+import { suggestTemplateName } from '../../domain/noteTemplates';
 import { ACCENT_ROUND_BUTTON_CLASS } from '../../components/ui/accentButton';
 import { cx } from '../../lib/cx';
 import { useMediaQuery } from '../../state/media';
@@ -44,13 +46,19 @@ import { HighlightButton } from './editor/HighlightButton';
 import { LinkButton } from './editor/LinkButton';
 import { NOTE_DETAILS_EXTENSIONS, toggleNoteDetails } from './editor/noteDetails';
 import { NoteLinkNode } from './editor/noteLink';
+import {
+  NoteRange,
+  selectCardByMouse,
+  selectedLinkHref,
+} from './editor/noteRange';
 import { NoteSearch } from './editor/noteSearch';
 import { NoteSearchBar } from './editor/NoteSearchBar';
-import { hasTextSelection, selectedHtml, selectedText } from './editor/selection';
+import { OverflowToolbar, type ToolbarItem } from './editor/OverflowToolbar';
+import { selectedHtml, selectedText } from './editor/selection';
 import { TableButton } from './editor/TableButton';
 import { TemplateButton } from './editor/TemplateButton';
 import { TOOL_BUTTON_CLASS } from './editor/toolbarClass';
-import { ActionButton, MarkButton, Separator } from './editor/ToolbarParts';
+import { ActionButton, MarkButton } from './editor/ToolbarParts';
 import { MENU_CONTENT_CLASS, MENU_ITEM_CLASS } from './folderActions';
 import { FolderNameDialog } from './FolderNameDialog';
 import { markdownToEditorHtml } from './markdownToHtml';
@@ -191,8 +199,8 @@ function EditorBody({
         if (added === null || !current) continue;
         const content = { type: 'noteFile', attrs: { ...added } };
         const { selection } = current.state;
-        // 写真・PDF を選んでいるとき（入れた直後もそう）は置き換えず、そのすぐ後ろに入れる
-        if (selection instanceof NodeSelection) {
+        // 写真・PDF まで選んでいるとき（入れた直後もそう）は置き換えず、そのすぐ後ろに入れる
+        if (!selection.$to.parent.inlineContent) {
           current.chain().focus().insertContentAt(selection.to, content).run();
         } else {
           current.chain().focus().insertContent(content).run();
@@ -229,7 +237,7 @@ function EditorBody({
       }),
       NoteFileNode,
       NoteLinkNode,
-      // 2026-12-24 の依頼：蛍光ペン・チェックリスト・表・▶ で開く欄・本文の中の検索
+      // 2026-12-24 の依頼：蛍光ペン・チェックボックス・表・▶ で開く欄・本文の中の検索
       NoteHighlight,
       TaskList,
       TaskItem.configure({
@@ -241,6 +249,7 @@ function EditorBody({
       TableKit.configure({ table: { resizable: false } }),
       ...NOTE_DETAILS_EXTENSIONS,
       NoteSearch,
+      NoteRange,
     ],
     content,
     immediatelyRender: true,
@@ -286,9 +295,15 @@ function EditorBody({
     editorRef.current = editor;
   }, [editor]);
 
+  // 文字・写真・リンクのカードのどれかを選んでいるか
   const canUseSelection = useEditorState({
     editor,
-    selector: ({ editor: e }) => hasTextSelection(e.state),
+    selector: ({ editor: e }) => !e.state.selection.empty,
+  });
+  // リンクのカード 1 つだけを選んでいれば、その URL
+  const linkHref = useEditorState({
+    editor,
+    selector: ({ editor: e }) => selectedLinkHref(e),
   });
   // テンプレートとして保存する中身（名前の小窓を開いている間だけ）
   const [template, setTemplate] = useState<{ name: string; body: string } | null>(null);
@@ -296,6 +311,7 @@ function EditorBody({
   const searchInputRef = useRef<HTMLInputElement>(null);
   // 右クリックのメニューから小窓を開くときは、閉じたあと本文にフォーカスを戻さない
   const toDialogRef = useRef(false);
+  const editLinkRef = useRef(false);
 
   function createTask() {
     const text = selectedText(editor.state);
@@ -304,14 +320,9 @@ function EditorBody({
   }
 
   function startTemplate() {
-    const text = selectedText(editor.state);
-    if (text === '') {
-      showToast({ message: '文字が入っていません。文字を選んでください' });
-      return;
-    }
     setTemplate({
-      name: suggestTemplateName(text),
-      body: templateBody(selectedHtml(editor.state)),
+      name: suggestTemplateName(selectedText(editor.state)),
+      body: selectedHtml(editor.state),
     });
   }
 
@@ -323,6 +334,22 @@ function EditorBody({
       .catch((error: unknown) => {
         reportActionError(error, 'コピーできませんでした。Ctrl＋C・X を使ってください');
       });
+  }
+
+  function copyLink(href: string) {
+    navigator.clipboard
+      .writeText(href)
+      .then(() => {
+        showToast({ message: 'URL をコピーしました' });
+      })
+      .catch((error: unknown) => {
+        reportActionError(error, 'URL をコピーできませんでした。もう一度お試しください');
+      });
+  }
+
+  function closeSearch() {
+    setSearching(false);
+    editor.commands.focus(undefined, { scrollIntoView: false });
   }
 
   function openSearch() {
@@ -358,20 +385,18 @@ function EditorBody({
         canUseSelection={canUseSelection}
         onCreateTask={createTask}
         onSaveTemplate={startTemplate}
-        onSearch={openSearch}
+        searching={searching}
+        onSearch={() => {
+          if (searching) closeSearch();
+          else openSearch();
+        }}
       />
+      <div className="relative flex min-h-0 flex-1 flex-col">
       {searching && (
-        <NoteSearchBar
-          editor={editor}
-          inputRef={searchInputRef}
-          onClose={() => {
-            setSearching(false);
-            editor.commands.focus(undefined, { scrollIntoView: false });
-          }}
-        />
+        <NoteSearchBar editor={editor} inputRef={searchInputRef} onClose={closeSearch} />
       )}
       <ContextMenu.Root>
-        {/* 文字を選んでいないときは、ブラウザのメニュー（貼り付け・スペルの直しなど）のままにする */}
+        {/* 何も選んでいないときは、ブラウザのメニュー（貼り付け・スペルの直しなど）のままにする */}
         <ContextMenu.Trigger asChild disabled={coarse || !canUseSelection}>
           <div
             ref={scrollRef}
@@ -380,6 +405,12 @@ function EditorBody({
             }}
             // メニューの部品が付ける「長押しのメニューを出さない」指定を打ち消す（スマホで文字を選べるように）
             style={{ WebkitTouchCallout: 'default' }}
+            // 写真・リンクの右クリックと Shift＋クリックは、本文の処理より先に受ける
+            onMouseDownCapture={(event) => {
+              if (!selectCardByMouse(editor, event.nativeEvent)) return;
+              event.preventDefault();
+              event.stopPropagation();
+            }}
             className="min-h-0 flex-1 overflow-y-auto"
           >
             <EditorContent editor={editor} className="h-full" />
@@ -387,15 +418,55 @@ function EditorBody({
         </ContextMenu.Trigger>
         <ContextMenu.Portal>
           <ContextMenu.Content
-            aria-label="選んだ文字の操作"
+            aria-label="選んだ部分の操作"
             collisionPadding={8}
             onCloseAutoFocus={(event) => {
               event.preventDefault();
               if (!toDialogRef.current) editor.commands.focus();
               toDialogRef.current = false;
+              if (!editLinkRef.current) return;
+              // 選んだカードの鉛筆を押したのと同じ
+              editLinkRef.current = false;
+              const card = editor.view.nodeDOM(editor.state.selection.from);
+              if (card instanceof HTMLElement) {
+                card.querySelector<HTMLButtonElement>('[data-link-edit]')?.click();
+              }
             }}
             className={MENU_CONTENT_CLASS}
           >
+            {linkHref !== null && (
+              <>
+                <ContextMenu.Item
+                  onSelect={() => {
+                    window.open(linkHref, '_blank', 'noopener,noreferrer');
+                  }}
+                  className={MENU_ITEM_CLASS}
+                >
+                  <LinkIcon aria-hidden="true" className="size-4" />
+                  リンクを開く
+                </ContextMenu.Item>
+                <ContextMenu.Item
+                  onSelect={() => {
+                    copyLink(linkHref);
+                  }}
+                  className={MENU_ITEM_CLASS}
+                >
+                  <Copy aria-hidden="true" className="size-4" />
+                  URL をコピー
+                </ContextMenu.Item>
+                <ContextMenu.Item
+                  onSelect={() => {
+                    toDialogRef.current = true;
+                    editLinkRef.current = true;
+                  }}
+                  className={MENU_ITEM_CLASS}
+                >
+                  <Pencil aria-hidden="true" className="size-4" />
+                  リンクを編集
+                </ContextMenu.Item>
+                <ContextMenu.Separator className="my-1 h-px bg-line" />
+              </>
+            )}
             <ContextMenu.Item
               onSelect={() => {
                 toDialogRef.current = true;
@@ -403,7 +474,7 @@ function EditorBody({
               }}
               className={MENU_ITEM_CLASS}
             >
-              <CheckSquare aria-hidden="true" className="size-4" />
+              <ListDashes aria-hidden="true" className="size-4" />
               タスクにする
             </ContextMenu.Item>
             <ContextMenu.Item
@@ -415,6 +486,15 @@ function EditorBody({
             >
               <LayoutTemplate aria-hidden="true" className="size-4" />
               テンプレートとして保存
+            </ContextMenu.Item>
+            <ContextMenu.Item
+              onSelect={() => {
+                toggleNoteDetails(editor);
+              }}
+              className={MENU_ITEM_CLASS}
+            >
+              <ListCollapse aria-hidden="true" className="size-4" />
+              折りたたみに入れる
             </ContextMenu.Item>
             <ContextMenu.Separator className="my-1 h-px bg-line" />
             <ContextMenu.Item
@@ -434,6 +514,15 @@ function EditorBody({
             >
               <Scissors aria-hidden="true" className="size-4" />
               切り取り
+            </ContextMenu.Item>
+            <ContextMenu.Item
+              onSelect={() => {
+                editor.commands.deleteSelection();
+              }}
+              className={cx(MENU_ITEM_CLASS, 'text-red-700')}
+            >
+              <Trash aria-hidden="true" className="size-4" />
+              削除
             </ContextMenu.Item>
           </ContextMenu.Content>
         </ContextMenu.Portal>
@@ -466,6 +555,7 @@ function EditorBody({
           <ArrowUp aria-hidden="true" />
         </button>
       )}
+      </div>
     </div>
   );
 }
@@ -476,14 +566,17 @@ function Toolbar({
   canUseSelection,
   onCreateTask,
   onSaveTemplate,
+  searching,
   onSearch,
 }: {
   editor: Editor;
   onInsertFiles: ((files: readonly File[]) => void) | undefined;
-  /** 本文の文字を選んでいるか */
+  /** 本文の文字・写真・リンクのどれかを選んでいるか */
   canUseSelection: boolean;
   onCreateTask: () => void;
   onSaveTemplate: () => void;
+  /** 検索の窓を開いているか */
+  searching: boolean;
   onSearch: () => void;
 }) {
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -513,136 +606,220 @@ function Toolbar({
 
   const size: SizeValue = state.size === undefined ? 'p' : (String(state.size) as SizeValue);
 
-  return (
-    <div
-      role="toolbar"
-      aria-label="書式"
-      className="flex shrink-0 flex-wrap items-center gap-1 border-b border-line px-2 py-1.5"
-    >
-      <select
-        aria-label="文字の大きさ"
-        value={size}
-        onChange={(event) => {
-          const next = event.target.value as SizeValue;
-          const chain = editor.chain().focus();
-          if (next === 'p') chain.setParagraph().run();
-          else chain.setHeading({ level: Number(next) as 3 | 4 | 5 }).run();
-        }}
-        className="min-h-8 rounded-md border border-line bg-paper-raised px-2 text-sm text-ink"
-      >
-        {SIZES.map((option) => (
-          <option key={option.value} value={option.value}>
-            {option.label}
-          </option>
-        ))}
-      </select>
-      <Separator />
-      <MarkButton
-        label="太字"
-        shortcut="Ctrl+B"
-        pressed={state.bold}
-        onPress={() => editor.chain().focus().toggleBold().run()}
-      >
-        <TextB aria-hidden="true" className="size-4" />
-      </MarkButton>
-      <MarkButton
-        label="斜体"
-        shortcut="Ctrl+I"
-        pressed={state.italic}
-        onPress={() => editor.chain().focus().toggleItalic().run()}
-      >
-        <TextItalic aria-hidden="true" className="size-4" />
-      </MarkButton>
-      <MarkButton
-        label="下線"
-        shortcut="Ctrl+U"
-        pressed={state.underline}
-        onPress={() => editor.chain().focus().toggleUnderline().run()}
-      >
-        <TextUnderline aria-hidden="true" className="size-4" />
-      </MarkButton>
-      <MarkButton
-        label="取り消し線"
-        shortcut="Ctrl+Shift+S"
-        pressed={state.strike}
-        onPress={() => editor.chain().focus().toggleStrike().run()}
-      >
-        <TextStrikethrough aria-hidden="true" className="size-4" />
-      </MarkButton>
-      <ColorButton editor={editor} current={state.color} />
-      <HighlightButton editor={editor} current={state.highlight} />
-      <Separator />
-      <MarkButton
-        label="箇条書き"
-        shortcut="Ctrl+Shift+8"
-        pressed={state.bulletList}
-        onPress={() => editor.chain().focus().toggleBulletList().run()}
-      >
-        <ListBullets aria-hidden="true" className="size-4" />
-      </MarkButton>
-      <MarkButton
-        label="番号付きリスト"
-        shortcut="Ctrl+Shift+7"
-        pressed={state.orderedList}
-        onPress={() => editor.chain().focus().toggleOrderedList().run()}
-      >
-        <ListNumbers aria-hidden="true" className="size-4" />
-      </MarkButton>
-      <MarkButton
-        label="チェックリスト"
-        shortcut="Ctrl+Shift+9"
-        pressed={state.taskList}
-        onPress={() => editor.chain().focus().toggleTaskList().run()}
-      >
-        <ListChecks aria-hidden="true" className="size-4" />
-      </MarkButton>
-      <MarkButton
-        label="引用"
-        shortcut="Ctrl+Shift+B"
-        pressed={state.blockquote}
-        onPress={() => editor.chain().focus().toggleBlockquote().run()}
-      >
-        <Quotes aria-hidden="true" className="size-4" />
-      </MarkButton>
-      <MarkButton
-        label="折りたたみ"
-        pressed={state.details}
-        onPress={() => {
-          toggleNoteDetails(editor);
-        }}
-      >
-        <ListCollapse aria-hidden="true" className="size-4" />
-      </MarkButton>
-      <TableButton editor={editor} inTable={state.table} />
-      <LinkButton editor={editor} />
-      <Separator />
-      <MarkButton
-        label="左そろえ"
-        shortcut="Ctrl+Shift+L"
-        pressed={state.align === 'left'}
-        onPress={() => editor.chain().focus().setTextAlign('left').run()}
-      >
-        <TextAlignLeft aria-hidden="true" className="size-4" />
-      </MarkButton>
-      <MarkButton
-        label="中央そろえ"
-        shortcut="Ctrl+Shift+E"
-        pressed={state.align === 'center'}
-        onPress={() => editor.chain().focus().setTextAlign('center').run()}
-      >
-        <TextAlignCenter aria-hidden="true" className="size-4" />
-      </MarkButton>
-      <MarkButton
-        label="右そろえ"
-        shortcut="Ctrl+Shift+R"
-        pressed={state.align === 'right'}
-        onPress={() => editor.chain().focus().setTextAlign('right').run()}
-      >
-        <TextAlignRight aria-hidden="true" className="size-4" />
-      </MarkButton>
-      {onInsertFiles && (
-        <>
-          <Separator />
+  const items: ToolbarItem[] = [
+    {
+      key: 'size',
+      width: 104,
+      node: (
+          <select
+            aria-label="文字の大きさ"
+            value={size}
+            onChange={(event) => {
+              const next = event.target.value as SizeValue;
+              const chain = editor.chain().focus();
+              if (next === 'p') chain.setParagraph().run();
+              else chain.setHeading({ level: Number(next) as 3 | 4 | 5 }).run();
+            }}
+            className="min-h-8 rounded-md border border-line bg-paper-raised px-2 text-sm text-ink"
+          >
+            {SIZES.map((option) => (
+              <option key={option.value} value={option.value}>
+                {option.label}
+              </option>
+            ))}
+          </select>
+      ),
+    },
+    {
+      key: 'bold',
+      separated: true,
+      node: (
+          <MarkButton
+            label="太字"
+            shortcut="Ctrl+B"
+            pressed={state.bold}
+            onPress={() => editor.chain().focus().toggleBold().run()}
+          >
+            <TextB aria-hidden="true" className="size-4" />
+          </MarkButton>
+      ),
+    },
+    {
+      key: 'italic',
+      node: (
+          <MarkButton
+            label="斜体"
+            shortcut="Ctrl+I"
+            pressed={state.italic}
+            onPress={() => editor.chain().focus().toggleItalic().run()}
+          >
+            <TextItalic aria-hidden="true" className="size-4" />
+          </MarkButton>
+      ),
+    },
+    {
+      key: 'underline',
+      node: (
+          <MarkButton
+            label="下線"
+            shortcut="Ctrl+U"
+            pressed={state.underline}
+            onPress={() => editor.chain().focus().toggleUnderline().run()}
+          >
+            <TextUnderline aria-hidden="true" className="size-4" />
+          </MarkButton>
+      ),
+    },
+    {
+      key: 'strike',
+      node: (
+          <MarkButton
+            label="取り消し線"
+            shortcut="Ctrl+Shift+S"
+            pressed={state.strike}
+            onPress={() => editor.chain().focus().toggleStrike().run()}
+          >
+            <TextStrikethrough aria-hidden="true" className="size-4" />
+          </MarkButton>
+      ),
+    },
+    {
+      key: 'color',
+      node: (
+          <ColorButton editor={editor} current={state.color} />
+      ),
+    },
+    {
+      key: 'highlight',
+      node: (
+          <HighlightButton editor={editor} current={state.highlight} />
+      ),
+    },
+    {
+      key: 'bulletList',
+      separated: true,
+      node: (
+          <MarkButton
+            label="箇条書き"
+            shortcut="Ctrl+Shift+8"
+            pressed={state.bulletList}
+            onPress={() => editor.chain().focus().toggleBulletList().run()}
+          >
+            <ListBullets aria-hidden="true" className="size-4" />
+          </MarkButton>
+      ),
+    },
+    {
+      key: 'orderedList',
+      node: (
+          <MarkButton
+            label="番号付きリスト"
+            shortcut="Ctrl+Shift+7"
+            pressed={state.orderedList}
+            onPress={() => editor.chain().focus().toggleOrderedList().run()}
+          >
+            <ListNumbers aria-hidden="true" className="size-4" />
+          </MarkButton>
+      ),
+    },
+    {
+      key: 'checkbox',
+      node: (
+          <MarkButton
+            label="チェックボックス"
+            shortcut="Ctrl+Shift+9"
+            pressed={state.taskList}
+            onPress={() => editor.chain().focus().toggleTaskList().run()}
+          >
+            <CheckSquare aria-hidden="true" className="size-4" />
+          </MarkButton>
+      ),
+    },
+    {
+      key: 'quote',
+      node: (
+          <MarkButton
+            label="引用"
+            shortcut="Ctrl+Shift+B"
+            pressed={state.blockquote}
+            onPress={() => editor.chain().focus().toggleBlockquote().run()}
+          >
+            <Quotes aria-hidden="true" className="size-4" />
+          </MarkButton>
+      ),
+    },
+    {
+      key: 'details',
+      node: (
+          <MarkButton
+            label="折りたたみ"
+            pressed={state.details}
+            onPress={() => {
+              toggleNoteDetails(editor);
+            }}
+          >
+            <ListCollapse aria-hidden="true" className="size-4" />
+          </MarkButton>
+      ),
+    },
+    {
+      key: 'table',
+      node: (
+          <TableButton editor={editor} inTable={state.table} />
+      ),
+    },
+    {
+      key: 'link',
+      node: (
+          <LinkButton editor={editor} />
+      ),
+    },
+    {
+      key: 'alignLeft',
+      separated: true,
+      node: (
+          <MarkButton
+            label="左そろえ"
+            shortcut="Ctrl+Shift+L"
+            pressed={state.align === 'left'}
+            onPress={() => editor.chain().focus().setTextAlign('left').run()}
+          >
+            <TextAlignLeft aria-hidden="true" className="size-4" />
+          </MarkButton>
+      ),
+    },
+    {
+      key: 'alignCenter',
+      node: (
+          <MarkButton
+            label="中央そろえ"
+            shortcut="Ctrl+Shift+E"
+            pressed={state.align === 'center'}
+            onPress={() => editor.chain().focus().setTextAlign('center').run()}
+          >
+            <TextAlignCenter aria-hidden="true" className="size-4" />
+          </MarkButton>
+      ),
+    },
+    {
+      key: 'alignRight',
+      node: (
+          <MarkButton
+            label="右そろえ"
+            shortcut="Ctrl+Shift+R"
+            pressed={state.align === 'right'}
+            onPress={() => editor.chain().focus().setTextAlign('right').run()}
+          >
+            <TextAlignRight aria-hidden="true" className="size-4" />
+          </MarkButton>
+      ),
+    },
+    ...(onInsertFiles
+      ? [
+          {
+            key: 'file',
+            separated: true,
+            node: (
           <button
             type="button"
             title="写真・PDF を追加（貼り付け・ドロップでも入れられます）"
@@ -654,40 +831,67 @@ function Toolbar({
             <Paperclip aria-hidden="true" className="size-4" />
             <span className="sr-only">写真・PDF を追加</span>
           </button>
-          <input
-            ref={fileInputRef}
-            type="file"
-            accept="image/png,image/jpeg,image/webp,image/gif,image/avif,image/bmp,application/pdf"
-            multiple
-            tabIndex={-1}
-            aria-label="写真・PDF を選ぶ"
-            className="sr-only"
-            onChange={(event) => {
-              const files = [...(event.target.files ?? [])];
-              // 同じファイルをもう一度選んでも反応するよう、選んだものを空にする
-              event.target.value = '';
-              if (files.length > 0) onInsertFiles(files);
-            }}
-          />
-        </>
+            ),
+          },
+        ]
+      : []),
+    {
+      key: 'task',
+      separated: true,
+      node: (
+          <ActionButton
+            label="選んだ文字をタスクにする"
+            disabled={!canUseSelection}
+            onPress={onCreateTask}
+          >
+            <ListDashes aria-hidden="true" className="size-4" />
+          </ActionButton>
+      ),
+    },
+    {
+      key: 'template',
+      node: (
+          <TemplateButton editor={editor} canSave={canUseSelection} onSave={onSaveTemplate} />
+      ),
+    },
+    {
+      key: 'search',
+      node: (
+          <MarkButton label="本文の中を検索" shortcut="Ctrl+F" pressed={searching} onPress={onSearch}>
+            <Search aria-hidden="true" className="size-4" />
+          </MarkButton>
+      ),
+    },
+  ];
+
+  return (
+    <>
+      <OverflowToolbar
+        label="書式"
+        items={items}
+        onReturnFocus={() => {
+          editor.commands.focus();
+        }}
+      />
+      {/* 三点リーダーの欄を閉じても使えるよう、並びの外に置く */}
+      {onInsertFiles && (
+        <input
+          ref={fileInputRef}
+          type="file"
+          accept="image/png,image/jpeg,image/webp,image/gif,image/avif,image/bmp,application/pdf"
+          multiple
+          tabIndex={-1}
+          aria-label="写真・PDF を選ぶ"
+          className="sr-only"
+          onChange={(event) => {
+            const files = [...(event.target.files ?? [])];
+            // 同じファイルをもう一度選んでも反応するよう、選んだものを空にする
+            event.target.value = '';
+            if (files.length > 0) onInsertFiles(files);
+          }}
+        />
       )}
-      <Separator />
-      <ActionButton
-        label="選んだ文字をタスクにする"
-        disabled={!canUseSelection}
-        onPress={onCreateTask}
-      >
-        <CheckSquare aria-hidden="true" className="size-4" />
-      </ActionButton>
-      <TemplateButton editor={editor} canSave={canUseSelection} onSave={onSaveTemplate} />
-      <ActionButton
-        label="本文の中を検索"
-        title="このノートの中を検索（Ctrl+F）"
-        onPress={onSearch}
-      >
-        <Search aria-hidden="true" className="size-4" />
-      </ActionButton>
-    </div>
+    </>
   );
 }
 

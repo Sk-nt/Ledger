@@ -1,10 +1,14 @@
-import { Fragment } from '@tiptap/pm/model';
-import { NodeSelection, type EditorState } from '@tiptap/pm/state';
+import { Fragment, type Node as ProseMirrorNode } from '@tiptap/pm/model';
+import type { EditorState } from '@tiptap/pm/state';
 import { getHTMLFromFragment } from '@tiptap/react';
 
-/** 文字を選んでいるか（写真・PDF だけを選んでいるときは除く） */
-export function hasTextSelection(state: EditorState): boolean {
-  return !state.selection.empty && !(state.selection instanceof NodeSelection);
+/** 文字のない塊（写真・リンクのカード・改行）を、文字だけにするとき。リンクはタイトルと URL にする */
+function leafText(node: ProseMirrorNode): string {
+  if (node.type.name === 'noteLink') {
+    const { href, title } = node.attrs as { href: string; title: string };
+    return title === '' ? href : `${title} ${href}`;
+  }
+  return node.type.name === 'hardBreak' ? '\n' : '';
 }
 
 /** 選んだ文字（段落ごとに改行） */
@@ -12,7 +16,7 @@ export function selectedText(state: EditorState): string {
   const { selection, doc } = state;
   // 表のマスをまとめて選んでいるときは範囲が 1 つとは限らないので、順につなぐ
   return selection.ranges
-    .map(({ $from, $to }) => doc.textBetween($from.pos, $to.pos, '\n', '\n').trim())
+    .map(({ $from, $to }) => doc.textBetween($from.pos, $to.pos, '\n', leafText).trim())
     .filter((text) => text !== '')
     .join('\n');
 }

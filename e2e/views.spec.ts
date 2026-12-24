@@ -50,7 +50,7 @@ test('ステータスのボタンで絞り込め、リロードしても残る�
   await expect(page.getByRole('button', { name: 'フィルターを解除' })).toHaveCount(0);
 });
 
-test('詳細なフィルターでタイトルの文字で絞り込め、欄は右上の × で閉じる', async ({ page }) => {
+test('詳細なフィルターでタイトルの文字で絞り込め、欄は外を押すと閉じる', async ({ page }) => {
   await addTask(page, '月次レポート');
   await addTask(page, '歯医者');
 
@@ -59,7 +59,9 @@ test('詳細なフィルターでタイトルの文字で絞り込め、欄は�
   const value = page.getByRole('textbox', { name: '条件 1 の値' });
   await value.fill('レポ');
   await expect(cards(page)).toHaveCount(1);
-  await page.getByRole('button', { name: 'フィルターの設定を閉じる' }).click();
+  // 解除の × と紛らわしいので、欄の中に閉じるボタンは置かない
+  await expect(page.getByRole('button', { name: 'フィルターの設定を閉じる' })).toHaveCount(0);
+  await page.getByRole('heading', { level: 1 }).click();
   await expect(value).toHaveCount(0);
   await expect(cards(page)).toHaveCount(1);
   await expect(

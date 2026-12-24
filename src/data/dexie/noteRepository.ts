@@ -30,9 +30,12 @@ export function createNoteRepository(db: KinariDB, deps: RepositoryDeps): NoteRe
       .sort((a, b) => (b.deletedAt ?? '').localeCompare(a.deletedAt ?? ''));
   }
 
+  /** ノートを完全に消すときに使う表 */
+  const NOTE_TABLES = [db.notes, db.noteFiles, db.localNoteFiles, db.noteTemplates];
+
   /**
    * ノートを、ページ・写真・PDF ごと消す（トランザクションの中で呼ぶ）。
-   * 複製したノートなど、残るノートの本文でも使っている写真・PDF は、消さずにそのノートのものにする
+   * 複製したノートやテンプレートなど、残る本文でも使っている写真・PDF は、消さずにそちらのものにする
    */
   async function hardDelete(ids: readonly string[]): Promise<number> {
     const all = await db.notes.toArray();
@@ -43,11 +46,14 @@ export function createNoteRepository(db: KinariDB, deps: RepositoryDeps): NoteRe
       for (const page of all) if (page.parentId === id) targets.add(page.id);
     }
     const list = [...targets];
-    const remaining = all.filter((note) => !targets.has(note.id));
+    const remaining = [
+      ...all.filter((note) => !targets.has(note.id)),
+      ...(await db.noteTemplates.toArray()),
+    ];
     const now = timestamp(deps);
     for (const table of [db.noteFiles, db.localNoteFiles]) {
       for (const file of await table.where('noteId').anyOf(list).toArray()) {
-        const user = remaining.find((note) => note.body.includes(`data-note-file="${file.id}"`));
+        const user = remaining.find(({ body }) => body.includes(`data-note-file="${file.id}"`));
         if (user) await table.put({ ...file, noteId: user.id, updatedAt: now });
         else await table.delete(file.id);
       }
@@ -142,7 +148,7 @@ export function createNoteRepository(db: KinariDB, deps: RepositoryDeps): NoteRe
     },
 
     removeIfEmpty(id) {
-      return db.transaction('rw', db.notes, db.noteFiles, db.localNoteFiles, async () => {
+      return db.transaction('rw', NOTE_TABLES, async () => {
         const note = await db.notes.get(id);
         if (!note || note.deletedAt != null) return false;
         if (note.title.trim() !== '' || note.body.trim() !== '') return false;
@@ -180,7 +186,7 @@ export function createNoteRepository(db: KinariDB, deps: RepositoryDeps): NoteRe
     },
 
     restore(removed) {
-      return db.transaction('rw', db.notes, db.noteFiles, db.localNoteFiles, async () => {
+      return db.transaction('rw', NOTE_TABLES, async () => {
         await db.notes.bulkPut(removed.notes);
         await db.noteFiles.bulkPut(removed.files);
         await db.localNoteFiles.bulkPut(removed.localFiles);
@@ -222,7 +228,7 @@ export function createNoteRepository(db: KinariDB, deps: RepositoryDeps): NoteRe
     },
 
     purge(ids) {
-      return db.transaction('rw', db.notes, db.noteFiles, db.localNoteFiles, async () => {
+      return db.transaction('rw', NOTE_TABLES, async () => {
         const deleted = (await db.notes.bulkGet([...ids])).filter(
           (note) => note?.deletedAt != null,
         );
@@ -231,7 +237,7 @@ export function createNoteRepository(db: KinariDB, deps: RepositoryDeps): NoteRe
     },
 
     purgeDeleted(deletedBefore) {
-      return db.transaction('rw', db.notes, db.noteFiles, db.localNoteFiles, async () => {
+      return db.transaction('rw', NOTE_TABLES, async () => {
         const cutoff = deletedBefore.toISOString();
         const old = (await db.notes.toArray()).filter(
           (note) => note.deletedAt != null && note.deletedAt < cutoff,

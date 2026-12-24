@@ -146,7 +146,7 @@ export const SHORTCUT_GROUPS: ShortcutGroup[] = [
       { keys: [[MOD_KEY, 'Alt', '0']], description: '本文の大きさに戻す' },
       { keys: [[MOD_KEY, 'Shift', '8']], description: '箇条書き' },
       { keys: [[MOD_KEY, 'Shift', '7']], description: '番号付きリスト' },
-      { keys: [[MOD_KEY, 'Shift', '9']], description: 'チェックリスト' },
+      { keys: [[MOD_KEY, 'Shift', '9']], description: 'チェックボックス' },
       { keys: [[MOD_KEY, 'Shift', 'H']], description: '蛍光ペン（黄）' },
       { keys: [[MOD_KEY, 'Shift', 'B']], description: '引用' },
       {

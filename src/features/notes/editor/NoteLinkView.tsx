@@ -7,7 +7,7 @@ import { cx } from '../../../lib/cx';
 import { LinkForm } from './LinkForm';
 import { LINK_POPOVER_CLASS } from './toolbarClass';
 
-/** 横長のカード：上にタイトル、下に短い URL。押すと別のタブで開く。右の鉛筆で直す・消す */
+/** 横長のカード（本文の幅いっぱいには広げない）：上にタイトル、下に短い URL。押すと別のタブで開く。右の鉛筆で直す・消す */
 export function NoteLinkView({
   node,
   selected,
@@ -23,7 +23,7 @@ export function NoteLinkView({
     <NodeViewWrapper data-drag-handle contentEditable={false} className="my-3">
       <div
         className={cx(
-          'flex items-center rounded-lg border border-line bg-paper-raised hover:bg-paper-sunken',
+          'flex w-full max-w-sm items-center rounded-lg border border-line bg-paper-raised hover:bg-paper-sunken',
           selected && 'ring-2 ring-ai ring-offset-2 ring-offset-paper-raised',
         )}
       >
@@ -32,6 +32,10 @@ export function NoteLinkView({
           target="_blank"
           rel="noopener noreferrer"
           draggable={false}
+          // Shift＋クリックは、まとめて選ぶ操作に使う
+          onClick={(event) => {
+            if (event.shiftKey) event.preventDefault();
+          }}
           title={href}
           className="flex min-w-0 flex-1 items-center gap-3 rounded-lg px-4 py-2.5 no-underline"
         >
@@ -48,6 +52,7 @@ export function NoteLinkView({
                 type="button"
                 aria-label={`リンク「${name}」を編集`}
                 title="リンクを編集"
+                data-link-edit=""
                 className="mr-2 inline-flex size-8 shrink-0 items-center justify-center rounded-md text-ink-muted hover:bg-paper hover:text-ink"
               >
                 <Pencil aria-hidden="true" className="size-4" />
@@ -59,6 +64,10 @@ export function NoteLinkView({
                 sideOffset={6}
                 collisionPadding={8}
                 aria-label="リンクを編集"
+                // 本文の右クリックのメニューを、欄の中では出さない
+                onContextMenu={(event) => {
+                  event.stopPropagation();
+                }}
                 className={LINK_POPOVER_CLASS}
               >
                 <LinkForm

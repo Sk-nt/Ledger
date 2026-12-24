@@ -8,7 +8,7 @@ import {
 import { moveNoteSearch, noteSearchPosition, setNoteSearch } from './noteSearch';
 import { ActionButton } from './ToolbarParts';
 
-/** 本文の中の検索の欄（書式のボタンの下に出す）。Enter で次、Shift＋Enter で前、Esc で閉じる */
+/** 本文の中の検索の窓（本文の右上に浮かべる。2026-12-24 の依頼）。Enter で次、Shift＋Enter で前、Esc で閉じる */
 export function NoteSearchBar({
   editor,
   inputRef,
@@ -59,8 +59,14 @@ export function NoteSearchBar({
       aria-label="本文の中"
       data-note-search
       onKeyDown={handleKeyDown}
-      className="flex shrink-0 items-center gap-1 border-b border-line px-2 py-1.5"
+      className="absolute top-2 right-3 z-20 w-72 max-w-[calc(100%-1.5rem)] space-y-2 rounded-lg border border-line bg-paper-raised p-3 shadow-lg"
     >
+      <div className="flex items-center justify-between">
+        <p className="text-xs font-medium text-ink-muted">ノートの中を検索</p>
+        <ActionButton label="検索を閉じる" title="閉じる（Esc）" onPress={onClose}>
+          <X aria-hidden="true" className="size-4" />
+        </ActionButton>
+      </div>
       <input
         ref={inputRef}
         type="text"
@@ -73,9 +79,10 @@ export function NoteSearchBar({
           setQuery(event.target.value);
           setNoteSearch(editor, event.target.value);
         }}
-        className="min-h-8 w-full max-w-72 min-w-0 rounded-md border border-line bg-paper-raised px-2 text-sm text-ink"
+        className="min-h-9 w-full rounded-md border border-line bg-paper-raised px-2 text-sm text-ink"
       />
-      <span role="status" className="min-w-20 px-1 text-xs text-ink-muted tabular-nums">
+      <div className="flex items-center gap-1">
+      <span role="status" className="flex-1 text-xs text-ink-muted tabular-nums">
         {result}
       </span>
       <ActionButton
@@ -98,9 +105,7 @@ export function NoteSearchBar({
       >
         <ChevronDown aria-hidden="true" className="size-4" />
       </ActionButton>
-      <ActionButton label="検索を閉じる" title="閉じる（Esc）" onPress={onClose}>
-        <X aria-hidden="true" className="size-4" />
-      </ActionButton>
+      </div>
     </div>
   );
 }

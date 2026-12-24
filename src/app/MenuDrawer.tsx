@@ -75,7 +75,6 @@ export function MenuDrawer({
         inert={!open}
         data-open={open || undefined}
         data-side-panel=""
-        data-drawer=""
         className="menu-drawer fixed inset-y-0 left-0 z-50 w-80 max-w-[90vw] bg-paper-sunken shadow-xl"
       >
         <Button

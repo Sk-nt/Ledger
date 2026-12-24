@@ -159,7 +159,11 @@ export function ActivityRail({
               </li>
               <li className="border-t border-line pt-0.5">
                 <Popover.Close asChild>
-                  <Link to="/settings" onClick={onNavigate} className={MENU_ITEM_CLASS}>
+                  <Link
+                    to="/settings"
+                    // スマホのメニューは開いたままにして、設定の区分を選べるようにする（2026-12-24 の依頼）
+                    onClick={drawer ? undefined : onNavigate}
+                    className={MENU_ITEM_CLASS}>
                     <Gear aria-hidden="true" />
                     <span className="flex-1">設定</span>
                     <kbd aria-hidden="true" className="font-sans text-xs text-ink-muted">

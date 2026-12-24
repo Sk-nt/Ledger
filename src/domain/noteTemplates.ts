@@ -14,14 +14,6 @@ export function fillTemplate(body: string, today: DateOnly): string {
   return body.replace(/[{｛]今日[}｝]/g, longDate(today));
 }
 
-/**
- * テンプレートとして保存する HTML。写真・PDF は元のノートに属していて、
- * そのノートを消すと見られなくなるので、テンプレートには入れない
- */
-export function templateBody(html: string): string {
-  return html.replace(/<figure\b[^>]*data-note-file[^>]*><\/figure>/g, '');
-}
-
 /** 名前の欄に入れておく文字（選んだ文字の 1 行目。長ければ切る） */
 export function suggestTemplateName(text: string): string {
   const first = text.split('\n').find((line) => line.trim() !== '') ?? '';

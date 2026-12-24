@@ -3,7 +3,6 @@ import {
   FunnelIcon as ListFilter,
   PlusIcon as Plus,
   TrashIcon as Trash,
-  XIcon as X,
 } from '../../../components/icons';
 import { useId, type ReactNode } from 'react';
 import { Button } from '../../../components/ui/Button';
@@ -25,7 +24,7 @@ import {
   type TaskField,
 } from '../../../domain/types';
 import { createId } from '../../../lib/id';
-import { CLOSE_BUTTON_CLASS, REMOVE_ROW_BUTTON_CLASS } from './queryButtonClasses';
+import { REMOVE_ROW_BUTTON_CLASS } from './queryButtonClasses';
 import { choicesFor } from './queryChoices';
 import { OPERATOR_LABELS, QUERY_FIELDS, RELATIVE_DATE_LABELS } from './queryLabels';
 
@@ -204,14 +203,9 @@ export function FilterMenu({
           aria-labelledby={headingId}
           className="z-30 w-[min(40rem,calc(100vw-1.5rem))] max-h-(--radix-popover-content-available-height) space-y-3 overflow-y-auto rounded-lg bg-paper-raised p-3 shadow-xl ring-1 ring-line focus:outline-none"
         >
-          <div className="flex items-center justify-between gap-2">
-            <p id={headingId} className="text-xs font-medium text-ink-muted">
-              {name}（すべての条件に合うタスクを表示）
-            </p>
-            <Popover.Close aria-label="フィルターの設定を閉じる" className={CLOSE_BUTTON_CLASS}>
-              <X aria-hidden="true" className="size-4" />
-            </Popover.Close>
-          </div>
+          <p id={headingId} className="text-xs font-medium text-ink-muted">
+            {name}（すべての条件に合うタスクを表示）
+          </p>
           {compact?.quick}
           {!compact && filters.length === 0 && (
             <p className="text-sm text-ink-muted">条件はまだありません。</p>

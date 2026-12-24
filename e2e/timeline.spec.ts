@@ -11,12 +11,8 @@ function iso(days: number): string {
   return `${String(date.getFullYear())}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
 }
 
-/** 今日から右へ動かせる日数（月末をまたぐと表示から外れるので、前へ動かす） */
-const forward =
-  new Date(new Date().getFullYear(), new Date().getMonth() + 1, 0).getDate() -
-    new Date().getDate() >=
-  2;
-const delta = forward ? 2 : -2;
+/** 帯を動かす日数（今日がいつも左端なので、右へ動かす） */
+const delta = 2;
 
 /** 画面の日付の読み上げ名（例：12月12日(土)）。括弧は正規表現用にエスケープ */
 function dayLabel(days: number): string {
@@ -129,6 +125,10 @@ test('タブはボード・カレンダー・タイムラインの順で、プ�
 test('2 週・1 か月は横にスクロールして、前後の日付へ続けて移れる', async ({ page }) => {
   const region = timeline(page);
   const heading = page.getByRole('group', { name: 'タイムラインの操作' }).getByRole('heading');
+  // 開いたとき、いちばん左は今日
+  const now = new Date();
+  const todayTitle = `${String(now.getFullYear())}年${String(now.getMonth() + 1)}月${String(now.getDate())}日`;
+  await expect(heading).toHaveText(new RegExp(`^${todayTitle}〜`));
   const first = await heading.textContent();
   // 右へスクロールすると、見出しの月が変わる（端に来たら先の日付を足していく）
   for (let i = 0; i < 4; i += 1) {
@@ -144,8 +144,12 @@ test('2 週・1 か月は横にスクロールして、前後の日付へ続け�
   // 「前の月」「次の月」でも動く
   await page.getByRole('button', { name: '次の月' }).click();
   await expect(heading).not.toHaveText(first ?? '');
+  const next = await heading.textContent();
   await page.getByRole('button', { name: '前の月' }).click();
-  await expect(heading).toHaveText(first ?? '');
+  await expect(heading).not.toHaveText(next ?? '');
+  // 2 週に切り替えても、今日が先頭
+  await page.getByRole('button', { name: '2週', exact: true }).click();
+  await expect(heading).toHaveText(new RegExp(`^${todayTitle}〜`));
 });
 
 test('1 日は時間ごとに縦に並び、時刻のないタスクは「終日」に出る', async ({ page }) => {
@@ -206,8 +210,8 @@ test('日付のないタスクは行に件数が出て、押すと一覧から�
 test('Alt＋矢印キーで帯を動かすと、日付とプロジェクトが変わる', async ({ page }) => {
   const bar = row(page, '引っ越し').getByRole('button', { name: /^見積もり/ });
   await bar.focus();
-  await page.keyboard.press(forward ? 'Alt+ArrowRight' : 'Alt+ArrowLeft');
-  await expect(bar).toHaveAccessibleName(new RegExp(dayLabel(forward ? 1 : -1)));
+  await page.keyboard.press('Alt+ArrowRight');
+  await expect(bar).toHaveAccessibleName(new RegExp(dayLabel(1)));
   // 「プロジェクトなし」は先頭の行（2026-12-21）なので、上へ動かす
   await page.keyboard.press('Alt+ArrowUp');
 
@@ -215,29 +219,27 @@ test('Alt＋矢印キーで帯を動かすと、日付とプロジェクトが�
   await expect(moved).toBeVisible();
   await expect(moved).toBeFocused();
   const dates = await datesOf(page, '見積もり');
-  expect(dates.due).toBe(iso(forward ? 1 : -1));
+  expect(dates.due).toBe(iso(1));
 });
 
 test('端のつまみを矢印キーで動かすと、期間が伸びる', async ({ page }) => {
   const bar = row(page, '引っ越し').getByRole('button', { name: /^見積もり/ });
   const handle = page.getByRole('button', {
-    name: forward ? '「見積もり」の期日を変える' : '「見積もり」の開始日を変える',
+    name: '「見積もり」の期日を変える',
   });
   await handle.focus();
-  const key = forward ? 'ArrowRight' : 'ArrowLeft';
+  const key = 'ArrowRight';
   await page.keyboard.press(key);
   await expect(bar).toHaveAccessibleName(
-    new RegExp(forward ? `${dayLabel(1)}まで` : `${dayLabel(-1)}から`),
+    new RegExp(`${dayLabel(1)}まで`),
   );
   await page.keyboard.press(key);
   await expect(bar).toHaveAccessibleName(
-    new RegExp(forward ? `${dayLabel(2)}まで` : `${dayLabel(-2)}から`),
+    new RegExp(`${dayLabel(2)}まで`),
   );
 
   const dates = await datesOf(page, '見積もり');
-  expect(dates).toEqual(
-    forward ? { start: iso(0), due: iso(delta) } : { start: iso(delta), due: iso(0) },
-  );
+  expect(dates).toEqual({ start: iso(0), due: iso(delta) });
 });
 
 test('マウスで帯を動かす間、離したあとの位置と日付をゴーストで見せる', async ({ page }) => {
@@ -253,7 +255,7 @@ test('マウスで帯を動かす間、離したあとの位置と日付をゴ�
   await expect(bar).toBeInViewport();
   // 1 日だけの帯の幅（左右に 2px ずつの余白）から、1 日の列の幅を出す
   const one = await centerOf(bar);
-  // 2 週の表示は週の始まりから。右端に近いことはないので、いつも右へ動かせる
+  // 今日が左端なので、いつも右へ動かせる
   const dayWidth = one.width + 4;
 
   // 期日のつまみを 2 日先へ：帯が 3 日分に伸びて見える
