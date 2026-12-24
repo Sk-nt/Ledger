@@ -3,7 +3,7 @@ import {
   CheckCircleIcon as CheckCircle,
   WarningOctagonIcon as AlertCircle,
   CalendarPlusIcon as CalendarPlus,
-  FileTextIcon as FileText,
+  CheckSquareIcon as CheckSquare,
   FolderOpenIcon as FolderOpen,
   KeyboardIcon as Keyboard,
   ListDashesIcon as ListTodo,
@@ -209,7 +209,8 @@ function PaletteBody({ onRun }: { onRun: (run: () => void) => void }) {
       section,
       label: displayTitle(task),
       detail,
-      icon: <FileText />,
+      // 見つかったものの印は、左のアイコンの列とそろえる（2026-12-24 の依頼）
+      icon: <CheckSquare />,
       done: doneOf(task),
       run: () => {
         openTask(task.id);
