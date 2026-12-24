@@ -259,7 +259,7 @@ html.dark {
     color: inherit;
     border-radius: 0.125rem;
   }
-  /* チェックリスト。チェックの間は 24px 以上あける（押し間違えないように） */
+  /* チェックリスト。四角は 16px に描き、押せる範囲は 24px 四方にする */
   .rich-text ul[data-type='taskList'] {
     list-style: none;
     padding-left: 0.25em;
@@ -267,25 +267,36 @@ html.dark {
   .rich-text ul[data-type='taskList'] > li {
     display: flex;
     align-items: flex-start;
-    gap: 0.5em;
-    min-height: 1.5rem;
+    gap: 0.25em;
   }
   .rich-text ul[data-type='taskList'] > li > label {
     position: relative;
-    display: flex;
     flex: none;
-    align-items: center;
-    height: 1.2em;
   }
   .rich-text ul[data-type='taskList'] input {
+    display: grid;
+    place-content: center;
+    width: 1.5rem;
+    height: 1.5rem;
+    appearance: none;
+    cursor: pointer;
+  }
+  .rich-text ul[data-type='taskList'] input::before {
+    content: '';
     width: 1rem;
     height: 1rem;
-    accent-color: var(--color-ai);
-    cursor: pointer;
+    border: 1.5px solid var(--color-ink-muted);
+    border-radius: 0.25rem;
+  }
+  .rich-text ul[data-type='taskList'] input:checked::before {
+    background: var(--color-ai-fill)
+      url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3.5 8.5l3 3 6-7'/%3E%3C/svg%3E")
+      center / contain no-repeat;
   }
   .rich-text ul[data-type='taskList'] > li > div {
     flex: 1;
     min-width: 0;
+    padding-top: calc((1.5rem - 1.2em) / 2);
   }
   .rich-text ul[data-type='taskList'] > li[data-checked='true'] > div > p:first-child {
     color: var(--color-ink-muted);
@@ -304,7 +315,6 @@ html.dark {
     justify-content: center;
     width: 1.5rem;
     height: 1.5rem;
-    margin-top: calc((1.2em - 1.5rem) / 2);
     border-radius: 0.25rem;
     cursor: pointer;
   }
@@ -327,6 +337,8 @@ html.dark {
   }
   .rich-text [data-type='details'] summary {
     display: block;
+    min-height: 1.5rem;
+    padding-block: calc((1.5rem - 1.2em) / 2);
   }
   .rich-text [data-type='details'] summary:has(> br:only-child)::before {
     content: '見出し';
