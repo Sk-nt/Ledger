@@ -412,8 +412,11 @@ html.dark {
   --animate-panel-right-out: panel-right-out 300ms var(--ease-panel), panel-linger 300ms;
   --animate-page-in: page-in 300ms var(--ease-panel);
   --animate-page-out: page-out 300ms var(--ease-panel);
-  /* 検索の窓（2026-12-24 の依頼）。検索アイコンのある左の外から、パネルより速く入れる */
-  --animate-palette-in: palette-in 200ms var(--ease-panel);
+  /*
+   * 検索・タスク・予定の小窓（2026-12-24 の依頼）。画面の下の外から、パネルより速く入れる。
+   * 終わったあとに transform を残さない（中に置いた通知などの position: fixed がずれるため、fill は付けない）
+   */
+  --animate-dialog-in: dialog-in 200ms var(--ease-panel);
   /* 無効な式で確定したときの知らせ（2026-12-24 の依頼）。左右に振って、だんだん小さくする */
   --animate-shake: shake 400ms ease-in-out;
 
@@ -448,10 +451,9 @@ html.dark {
     }
   }
 
-  @keyframes palette-in {
+  @keyframes dialog-in {
     from {
-      /* 画面の中央にある窓が、ちょうど左の外に隠れる位置 */
-      transform: translateX(calc(-50vw - 50%));
+      transform: translateY(100vh);
     }
   }
 

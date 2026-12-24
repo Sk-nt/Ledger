@@ -1,9 +1,10 @@
 import * as Dialog from '@radix-ui/react-dialog';
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import {
-  EDIT_DIALOG_CLASS,
+  EDIT_DIALOG_FACE_CLASS,
   EDIT_DIALOG_FOOTER_CLASS,
   EDIT_DIALOG_NAME_INPUT_CLASS,
+  EDIT_DIALOG_PLACE_CLASS,
   EDIT_DIALOG_TITLE_CLASS,
 } from '../../../components/ui/dialogClasses';
 import { Button } from '../../../components/ui/Button';
@@ -20,6 +21,7 @@ import {
   wantsEditOnOpen,
 } from '../../../state/taskPanel';
 import { rejectInvalidFormula } from '../../calendar/formulaCheck';
+import { cx } from '../../../lib/cx';
 import { deleteTaskWithUndo, saveTaskPatchOrThrow } from '../taskActions';
 import { isDomainError } from '../../../domain/errors';
 import { MemoField } from './MemoField';
@@ -381,10 +383,13 @@ export function TaskDetailPanel() {
             // 開いたカードへフォーカスを戻す（キーボードで続けて操作できるように）
             if (restorePanelFocus()) event.preventDefault();
           }}
-          className={EDIT_DIALOG_CLASS}
+          className={EDIT_DIALOG_PLACE_CLASS}
         >
+          {/* 下の外からすばやく滑り込む（2026-12-24 の依頼）。動かすのは面だけにして、下の通知は動かさない */}
           {openTaskId !== null && (
-            <TaskDetailContent taskId={openTaskId} onClose={closeTask} onDirtyChange={setDirty} />
+            <div className={cx(EDIT_DIALOG_FACE_CLASS, 'animate-dialog-in')}>
+              <TaskDetailContent taskId={openTaskId} onClose={closeTask} onDirtyChange={setDirty} />
+            </div>
           )}
           {/* 部品としては小窓の中に置く（外に置くと、通知を押したときに小窓の外の操作とみなされて閉じる）。
               見た目は、ほかの画面と同じ画面の右下に出る */}

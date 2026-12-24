@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
+import { card, expectTaskShown, openTask } from './taskBoard';
 
 /** 途中の様子を確かめられるよう、動きをゆっくりにする */
 async function slowDown(page: Page) {
@@ -33,6 +34,43 @@ function measure(page: Page) {
   });
 }
 
+/** 小窓が画面の下の外から、フェードなしで滑り込むことを確かめ、着いた所まで進める */
+async function expectSlideIn(page: Page) {
+  const face = page.locator('.animate-dialog-in');
+  await expect(face).toHaveCount(1);
+  const motion = await face.evaluate((element) => {
+    const animation = element
+      .getAnimations()
+      .find((item) => item instanceof CSSAnimation && item.animationName === 'dialog-in');
+    if (!(animation?.effect instanceof KeyframeEffect)) throw new Error('動いていません');
+    animation.pause();
+    animation.currentTime = 0;
+    const startTop = element.getBoundingClientRect().top;
+    const properties = animation.effect
+      .getKeyframes()
+      .flatMap((frame) => Object.keys(frame))
+      .filter((key) => ['transform', 'opacity', 'translate', 'top'].includes(key));
+    const opacity = getComputedStyle(element).opacity;
+    animation.finish();
+    const end = element.getBoundingClientRect();
+    return {
+      startTop,
+      opacity,
+      properties: [...new Set(properties)],
+      endTop: end.top,
+      endBottom: end.bottom,
+      height: window.innerHeight,
+      scrolled: window.scrollY,
+    };
+  });
+  expect(motion.startTop).toBeGreaterThanOrEqual(motion.height);
+  expect(motion.properties).toEqual(['transform']);
+  expect(motion.opacity).toBe('1');
+  expect(motion.endTop).toBeGreaterThanOrEqual(0);
+  expect(motion.endBottom).toBeLessThanOrEqual(motion.height);
+  expect(motion.scrolled).toBe(0);
+}
+
 test.describe('パソコンの幅', () => {
   test.use({ viewport: { width: 1280, height: 800 } });
 
@@ -60,46 +98,64 @@ test.describe('パソコンの幅', () => {
     }
   });
 
-  test('検索の窓は、左の外から transform だけで滑り込む', async ({ page }) => {
+  test('検索・タスク・予定の小窓は、下の外から transform だけで滑り込む', async ({ page }) => {
     await page.goto('./');
-    await expect(page.getByRole('heading', { level: 1, name: 'すべてのタスク' })).toBeVisible();
-    const search = page
-      .getByRole('navigation', { name: 'メインメニュー' })
-      .getByRole('button', { name: '検索', exact: true });
-    const palette = page.getByRole('dialog', { name: 'コマンドパレット' });
+    const heading = page.getByRole('heading', { level: 1 });
+    await expect(heading).toHaveText('すべてのタスク');
+    await slowDown(page);
 
-    // ふだんはすぐに中央へ着き、そのまま打てる
-    await search.click();
+    // 検索
+    await page
+      .getByRole('navigation', { name: 'メインメニュー' })
+      .getByRole('button', { name: '検索', exact: true })
+      .click();
+    await expectSlideIn(page);
+    const palette = page.getByRole('dialog', { name: 'コマンドパレット' });
     await expect(palette.getByRole('combobox')).toBeFocused();
-    await expect
-      .poll(async () => {
-        const box = await palette.boundingBox();
-        return box === null ? null : Math.round(box.x + box.width / 2);
-      })
-      .toBe(640);
     await page.keyboard.press('Escape');
     await expect(palette).toBeHidden();
 
-    await slowDown(page);
-    await search.click();
-    await expect(palette).toBeAttached();
-    const start = await palette.evaluate((element) => {
-      const [animation] = element.getAnimations();
-      if (!(animation?.effect instanceof KeyframeEffect)) throw new Error('動いていません');
-      animation.pause();
-      animation.currentTime = 0;
-      return {
-        right: Math.round(element.getBoundingClientRect().right),
-        opacity: getComputedStyle(element).opacity,
-        properties: animation.effect
-          .getKeyframes()
-          .flatMap((frame) => Object.keys(frame))
-          .filter((key) => ['transform', 'opacity', 'translate', 'left'].includes(key)),
-      };
-    });
-    expect(start.right).toBe(0);
-    expect(start.opacity).toBe('1');
-    expect([...new Set(start.properties)]).toEqual(['transform']);
+    // タスクの追加・見る・編集
+    await heading.click();
+    await page.keyboard.press('q');
+    await expectSlideIn(page);
+    await page.keyboard.type('動きの確認');
+    await page.keyboard.press('Enter');
+    const dialog = page.getByRole('dialog');
+    await expect(dialog).toBeHidden();
+    const toast = page.getByRole('region', { name: '通知' }).getByRole('listitem').first();
+    await expect(toast).toBeVisible();
+    await card(page, '動きの確認').click();
+    // 窓が動いている途中でも、中に置いた通知は画面の右下のまま動かない
+    await expect(page.locator('.animate-dialog-in')).toHaveCount(1);
+    const toastBox = await toast.boundingBox();
+    expect((toastBox?.x ?? 0) + (toastBox?.width ?? 0)).toBeGreaterThan(1200);
+    expect((toastBox?.y ?? 0) + (toastBox?.height ?? 0)).toBeGreaterThan(740);
+    await expectSlideIn(page);
+    await expectTaskShown(page, '動きの確認');
+    await page.keyboard.press('Escape');
+    await expect(dialog).toBeHidden();
+    await openTask(page, '動きの確認');
+    await expectSlideIn(page);
+    await page.keyboard.press('Escape');
+    await expect(dialog).toBeHidden();
+
+    // 予定の作成・見る・編集
+    await page.goto('./#/calendar');
+    await page.getByRole('main').getByRole('button', { name: '予定を作成' }).click();
+    await expectSlideIn(page);
+    await dialog.getByRole('textbox', { name: 'タイトル' }).fill('動きの予定');
+    await dialog.getByRole('button', { name: '保存' }).click();
+    await expect(dialog).toBeHidden();
+    const event = page.getByRole('main').getByRole('button', { name: /^動きの予定/ }).first();
+    await event.click();
+    await expectSlideIn(page);
+    await expect(dialog.getByRole('button', { name: '予定を編集' })).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(dialog).toBeHidden();
+    await event.dblclick();
+    await expectSlideIn(page);
+    await expect(dialog).toHaveAccessibleName('予定を編集');
   });
 });
 
