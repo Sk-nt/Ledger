@@ -150,7 +150,9 @@ test('カードを押すと見るだけの表示、ダブルクリックで編�
   await expectTaskShown(page, '詳しく見る');
 });
 
-test('ダブルクリックでは見るだけの表示を挟まず、間隔は OS の設定に合わせていく', async ({ page }) => {
+test('ダブルクリックでは見るだけの表示を挟まず、間隔は OS の設定に合わせていく', async ({
+  page,
+}) => {
   await addTask(page, '押し方の確認');
   const panel = page.getByRole('dialog');
   const title = panel.getByRole('textbox', { name: 'タイトル', exact: true });
