@@ -231,8 +231,7 @@ function EventForm({
   // 終了時刻を自分で決めたか。決めるまでは、開始時刻の 30 分後に合わせる（2026-12-24 の依頼）。
   // 既にある予定と、時間の表をドラッグして長さを決めた予定は、決めたものとして扱う
   const [endPicked, setEndPicked] = useState(
-    editing !== null ||
-      (!initial.allDay && initial.endTime !== defaultEndTime(initial.startTime)),
+    editing !== null || (!initial.allDay && initial.endTime !== defaultEndTime(initial.startTime)),
   );
   const [pickerOpen, setPickerOpen] = useState(false);
   const listsLive = useCalendarLists();

@@ -22,9 +22,7 @@ export interface MonthWeek {
 }
 
 function heightFor(week: MonthWeek, shown: number): number {
-  return (
-    FRAME + (week.holiday ? HOLIDAY : 0) + shown * LANE + (week.lanes > shown ? MORE : 0)
-  );
+  return FRAME + (week.holiday ? HOLIDAY : 0) + shown * LANE + (week.lanes > shown ? MORE : 0);
 }
 
 /**
