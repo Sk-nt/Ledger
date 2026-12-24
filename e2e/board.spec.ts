@@ -150,6 +150,28 @@ test('カードを押すと見るだけの表示、ダブルクリックで編�
   await expectTaskShown(page, '詳しく見る');
 });
 
+test('続けて押してもダブルクリックとみなされなければ、窓の外を押したのと同じで閉じる', async ({
+  page,
+}) => {
+  await addTask(page, '間を空けて押す');
+  const panel = page.getByRole('dialog');
+  const box = await card(page, '間を空けて押す').boundingBox();
+  if (!box) throw new Error('カードが見えません');
+  const [x, y] = [box.x + box.width / 2, box.y + box.height / 2];
+  // 続けて何回目かは OS の設定に従ってブラウザが数える。ここでは「1 回目」を 2 回送る
+  await page.mouse.click(x, y);
+  await expect(panel).toBeVisible();
+  expect((await panel.boundingBox())?.x).toBeGreaterThan(x);
+  await page.mouse.click(x, y);
+  await expect(panel).toBeHidden();
+
+  // 「2 回目」として届けば、編集に切り替わる
+  await page.mouse.dblclick(x, y);
+  await expect(panel.getByRole('textbox', { name: 'タイトル', exact: true })).toHaveValue(
+    '間を空けて押す',
+  );
+});
+
 test('つかんで動かしたときは詳細パネルを開かない', async ({ page }) => {
   await addTask(page, '開かずに動かす');
   await drag(page, card(page, '開かずに動かす'), column(page, '保留'));

@@ -200,10 +200,10 @@ test.describe('パソコンの幅', () => {
 
     await grid.hover();
     await page.mouse.wheel(0, 200);
-    await expect.poll(slides).toBe('[translateY(24px)]');
+    await expect.poll(slides).toBe('[translateX(24px)]');
     await page.waitForTimeout(600);
     await page.mouse.wheel(0, -200);
-    await expect.poll(slides).toBe('[translateY(24px)][translateY(-24px)]');
+    await expect.poll(slides).toBe('[translateX(24px)][translateX(-24px)]');
     // 動き終わったら、元の位置に何も残さない
     await expect.poll(() => grid.evaluate((element) => element.getAnimations().length)).toBe(0);
     await expect(grid).toHaveCSS('transform', 'none');
@@ -214,7 +214,7 @@ test.describe('パソコンの幅', () => {
     const before = await label.textContent();
     await page.mouse.wheel(0, 200);
     await expect(label).not.toHaveText(before ?? '');
-    expect(await slides()).toBe('[translateY(24px)][translateY(-24px)]');
+    expect(await slides()).toBe('[translateX(24px)][translateX(-24px)]');
   });
 });
 

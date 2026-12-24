@@ -55,7 +55,7 @@ const WHEEL_THRESHOLD = 40;
 const WHEEL_COOLDOWN_MS = 50;
 
 /**
- * ホイールで月を移ったときの動き（2026-12-24 の依頼）。次の月は下から、前の月は上から、少しだけすべって出る。
+ * ホイールで月を移ったときの動き（2026-12-24 の依頼）。次の月は右から、前の月は左から、少しだけすべって出る。
  * 日付が読めるようになってから動いているとぼやけて見えるので、短く、最後をのばさない曲線にする（小窓と同じ）
  */
 const MONTH_SLIDE_PX = 24;
@@ -122,7 +122,7 @@ export function MonthGrid({
     if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
     const motion = element.animate(
       [
-        { opacity: 0.3, transform: `translateY(${String(delta * MONTH_SLIDE_PX)}px)` },
+        { opacity: 0.3, transform: `translateX(${String(delta * MONTH_SLIDE_PX)}px)` },
         { opacity: 1, transform: 'none' },
       ],
       { duration: MONTH_SLIDE_MS, easing: MONTH_SLIDE_EASING, id: 'month-slide' },
@@ -151,8 +151,7 @@ export function MonthGrid({
 
   return (
     <div className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-lg ring-1 ring-line">
-      {/* 月を移る動きの間、日付の表が曜日の上に重ならないように前に出しておく */}
-      <div className="relative z-20 grid grid-cols-7 border-b border-line bg-paper-sunken text-center text-xs text-ink-muted">
+      <div className="grid grid-cols-7 border-b border-line bg-paper-sunken text-center text-xs text-ink-muted">
         {WEEKDAY_LABELS.map((label) => (
           <div key={label} className="py-1.5">
             {label}
