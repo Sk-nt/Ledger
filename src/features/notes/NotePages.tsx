@@ -289,7 +289,7 @@ export function NotePages({
                         {isSelected && <span className="sr-only">（選択中）</span>}
                       </span>
                       {preview !== '' && (
-                        <span className="mt-0.5 line-clamp-2 block text-xs font-normal text-ink-muted">
+                        <span className="mt-0.5 block truncate text-xs font-normal text-ink-muted">
                           {preview}
                         </span>
                       )}
