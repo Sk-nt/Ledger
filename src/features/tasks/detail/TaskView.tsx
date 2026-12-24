@@ -1,11 +1,12 @@
 import { format } from 'date-fns';
-import { lazy, Suspense } from 'react';
+import { Suspense } from 'react';
 import { DetailRow, DetailViewHeader } from '../../../components/ui/DetailView';
 import { Button } from '../../../components/ui/Button';
 import { MAIN_LIST_ID, taskListId } from '../../../domain/calendarLists';
 import { describeRecurrence } from '../../../domain/recurrence';
 import type { StatusDef, Tag, Task } from '../../../domain/types';
 import { dateTimeLabel } from '../../../lib/dateLabel';
+import { preloadable } from '../../../lib/preloadable';
 import { useCalendarLists, useProjects } from '../../../state/liveData';
 import { RelatedNotes } from './RelatedNotes';
 import { SubtaskSection } from './SubtaskSection';
@@ -13,7 +14,11 @@ import { describeDateRule } from '../../../domain/dateRule';
 import { remindersSummary } from '../../../domain/reminders';
 import { useReminderPrefs } from '../../../state/reminderPrefs';
 
-const MarkdownPreview = lazy(() => import('./MarkdownPreview'));
+// メモの整形は分けて読み込む。この画面を読み込んだら続けて読んでおき、開いたときに待たせない（2026-12-24）
+const { Component: MarkdownPreview, preload: preloadMarkdown } = preloadable(() =>
+  import('./MarkdownPreview').then((m) => m.default),
+);
+preloadMarkdown();
 
 function formatTimestamp(value: string): string {
   return format(new Date(value), 'yyyy年M月d日 HH:mm');

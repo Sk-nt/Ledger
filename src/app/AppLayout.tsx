@@ -1,5 +1,5 @@
 import { ListIcon as Menu } from '../components/icons';
-import { lazy, Suspense, useRef, useState, type RefObject } from 'react';
+import { lazy, Suspense, useEffect, useRef, useState, type RefObject } from 'react';
 import { Outlet, useLocation } from 'react-router';
 import { Button } from '../components/ui/Button';
 import { ErrorState } from '../components/ui/States';
@@ -28,24 +28,25 @@ import { useTaskPanel } from '../state/taskPanel';
 import { useShortcutsOpen } from '../state/shortcutsStore';
 
 import { cx } from '../lib/cx';
+import { whenIdle } from '../lib/idle';
+import { preloadable } from '../lib/preloadable';
 import { useEventDialog } from '../state/eventDialog';
 import { AppErrorBoundary } from './AppErrorBoundary';
 import { HeaderSlotProvider } from './headerSlot';
 import { useRememberPage } from '../state/lastPlaces';
 import { EventDeleteDialog } from '../features/calendar/EventDeleteDialog';
 
-// 予定の小窓は、開くときにだけ読み込む（検索やサイドパネルから、どの画面でも開ける）
-const EventDialog = lazy(() =>
-  import('../features/calendar/EventDialog').then((m) => ({ default: m.EventDialog })),
+// 予定とタスクの小窓は、画面を出したあとの空いた時間に読み込んでおき、押したらすぐ開けるようにする
+// （2026-12-24 の依頼。前は、はじめて開くときに読み込んでいた）
+const { Component: EventDialog, preload: preloadEventDialog } = preloadable(() =>
+  import('../features/calendar/EventDialog').then((m) => m.EventDialog),
 );
-// タスクの詳細・ショートカットの一覧も、開くときにだけ読み込む。
+const { Component: TaskDetailPanel, preload: preloadTaskDetail } = preloadable(() =>
+  import('../features/tasks/detail/TaskDetailPanel').then((m) => m.TaskDetailPanel),
+);
+// ショートカットの一覧は、開くときにだけ読み込む。
 // 開くためのキー操作（? など）は、下の AppLayout で常に受け付ける。
 // タスクの追加は、開いてすぐ打った文字を落とさないよう、はじめから読み込んでおく
-const TaskDetailPanel = lazy(() =>
-  import('../features/tasks/detail/TaskDetailPanel').then((m) => ({
-    default: m.TaskDetailPanel,
-  })),
-);
 const ShortcutsDialog = lazy(() =>
   import('../features/shortcuts/ShortcutsDialog').then((m) => ({ default: m.ShortcutsDialog })),
 );
@@ -128,6 +129,12 @@ export function AppLayout() {
   useApplyTheme();
   // 開いている間、予定・タスクの期限を端末の通知で知らせる（設定の「通知」でオンにしたときだけ）
   useReminderNotifications();
+  useEffect(() => {
+    whenIdle(() => {
+      preloadEventDialog();
+      preloadTaskDetail();
+    });
+  }, []);
   // 幅が足りないときはクイックカレンダーを描かない（隠すだけだと、見えないまま計算し続ける）
   const wide = useMediaQuery(QUICK_CALENDAR_QUERY);
   const openNoteId = /^\/notes\/(?!folders\/)([^/]+)$/.exec(location.pathname)?.[1];

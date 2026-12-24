@@ -203,6 +203,79 @@ test('「…」の「いつやりますか？」で期日を決めると、す�
   await expect(panel.getByLabel('期日', { exact: true })).toHaveValue('2099-01-15');
 });
 
+test('カードの右クリックで、編集も整理もできる', async ({ page }) => {
+  await logo(page).click();
+  await write(page, '電話する');
+  await write(page, '予約する');
+  await expect(inboxCards(page)).toHaveCount(2);
+  const menu = page.getByRole('dialog', { name: '「電話する」を整理する' });
+
+  // 押したカードが選ばれ、「…」と同じ中身に「編集」が加わる
+  await card(page, '電話する').click({ button: 'right' });
+  await expect(menu.getByText('いつやりますか？')).toBeVisible();
+  await expect(menu.getByRole('button')).toHaveText([
+    /^今日/,
+    /^明日/,
+    /^来週/,
+    '編集',
+    'あとで',
+    'ノートにする',
+    'ゴミ箱',
+  ]);
+  await expect(card(page, '電話する')).toHaveAttribute('aria-pressed', 'true');
+  // Esc で閉じると、押したカードへ戻る
+  await page.keyboard.press('Escape');
+  await expect(menu).toBeHidden();
+  await expect(card(page, '電話する')).toBeFocused();
+
+  await card(page, '電話する').click({ button: 'right' });
+  await menu.getByRole('button', { name: '編集' }).click();
+  await expect(editor(page).getByRole('textbox', { name: 'タイトル', exact: true })).toHaveValue(
+    '電話する',
+  );
+  await expect(editor(page).getByRole('textbox', { name: 'タイトル', exact: true })).toBeFocused();
+  await page.keyboard.press('Escape');
+  await expect(editor(page)).toBeHidden();
+
+  await card(page, '電話する').click({ button: 'right' });
+  await menu.getByRole('button', { name: /^明日/ }).click();
+  await expect(inboxCards(page)).toHaveCount(1);
+  await expect(title(page)).toBeFocused();
+  await page.getByRole('button', { name: '元に戻す' }).click();
+  await expect(inboxCards(page)).toHaveCount(2);
+});
+
+test('複数選んで右クリックすると、選んだものをまとめて整理できる', async ({ page }) => {
+  await logo(page).click();
+  for (const [index, name] of ['一', '二', '三'].entries()) {
+    await write(page, name);
+    await expect(inboxCards(page)).toHaveCount(index + 1);
+  }
+  const both = page.getByRole('dialog', { name: '選んだ 2 件を整理する' });
+
+  await card(page, '一').click();
+  await card(page, '三').click({ modifiers: ['ControlOrMeta'] });
+  await card(page, '三').click({ button: 'right' });
+  await expect(both.getByText('選んだ 2 件を、いつやりますか？')).toBeVisible();
+  // 編集は 1 枚ずつなので、まとめて選んでいるときは出さない
+  await expect(both.getByRole('button', { name: '編集' })).toHaveCount(0);
+  await both.getByRole('button', { name: 'あとで' }).click();
+  await expect(inboxCards(page)).toHaveCount(1);
+  await page.getByRole('button', { name: '元に戻す' }).click();
+  await expect(inboxCards(page)).toHaveCount(3);
+
+  // 選んでいないカードを右クリックしたら、そのカードだけになる
+  await card(page, '一').click();
+  await card(page, '三').click({ modifiers: ['ControlOrMeta'] });
+  await card(page, '二').click({ button: 'right' });
+  const one = page.getByRole('dialog', { name: '「二」を整理する' });
+  await expect(one).toBeVisible();
+  await expect(card(page, '一')).toHaveAttribute('aria-pressed', 'false');
+  await one.getByRole('button', { name: 'ゴミ箱' }).click();
+  await expect(inboxCards(page)).toHaveCount(2);
+  await expect(card(page, '二')).toHaveCount(0);
+});
+
 test('クリックで選び、Delete キーでゴミ箱に入れて元に戻せる', async ({ page }) => {
   await logo(page).click();
   await write(page, '残すもの');

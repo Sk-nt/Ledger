@@ -11,6 +11,7 @@ import { parseCaptureDate } from '../../domain/capture';
 import { isDomainError } from '../../domain/errors';
 import type { DateOnly, ID, Task } from '../../domain/types';
 import { MAX_TITLE_LENGTH } from '../../domain/validation';
+import { cx } from '../../lib/cx';
 import { useRepositories } from '../../state/repositoriesContext';
 import { MemoField } from '../tasks/detail/MemoField';
 import { captureCardId } from './captureActions';
@@ -142,7 +143,7 @@ export function CaptureEditDialog({
       }}
     >
       <Dialog.Portal>
-        <Dialog.Overlay className="fixed inset-0 z-40 bg-scrim" />
+        <Dialog.Overlay className="animate-scrim-in fixed inset-0 z-40 bg-scrim" />
         <Dialog.Content
           ref={contentRef}
           aria-describedby={undefined}
@@ -162,7 +163,8 @@ export function CaptureEditDialog({
             event.preventDefault();
             if (cardRef.current !== null) document.getElementById(cardRef.current)?.focus();
           }}
-          className={EDIT_DIALOG_CLASS}
+          // タスク・予定の小窓と同じ出し方（2026-12-24 の依頼）
+          className={cx(EDIT_DIALOG_CLASS, 'animate-dialog-in')}
         >
           <div className="mb-4 flex items-center justify-between">
             <Dialog.Title className="text-base font-medium text-ink">Inbox を編集</Dialog.Title>

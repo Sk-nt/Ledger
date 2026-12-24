@@ -98,7 +98,7 @@ test.describe('パソコンの幅', () => {
     }
   });
 
-  test('検索・タスク・予定の小窓は、少し上がりながらフェードで出る', async ({ page }) => {
+  test('検索・タスク・Inbox・予定の小窓は、少し上がりながらフェードで出る', async ({ page }) => {
     await page.goto('./');
     const heading = page.getByRole('heading', { level: 1 });
     await expect(heading).toHaveText('すべてのタスク');
@@ -140,6 +140,16 @@ test.describe('パソコンの幅', () => {
     await page.keyboard.press('Escape');
     await expect(dialog).toBeHidden();
 
+    // Inbox の編集
+    await page.goto('./#/inbox');
+    await page.getByRole('textbox', { name: 'タイトル', exact: true }).fill('動きのメモ');
+    await page.keyboard.press('Enter');
+    await page.getByRole('button', { name: '動きのメモ', exact: true }).dblclick();
+    await expectFadeIn(page);
+    await expect(dialog).toHaveAccessibleName('Inbox を編集');
+    await page.keyboard.press('Escape');
+    await expect(dialog).toBeHidden();
+
     // 予定の作成・見る・編集
     await page.goto('./#/calendar');
     await page.getByRole('main').getByRole('button', { name: '予定を作成' }).click();
@@ -159,6 +169,52 @@ test.describe('パソコンの幅', () => {
     await event.dblclick();
     await expectFadeIn(page);
     await expect(dialog).toHaveAccessibleName('予定を編集');
+  });
+
+  test('月の表示は、ホイールで月を移ったときだけ、移る向きにすべって出る', async ({ page }) => {
+    // 短い動きなので、途中を捕まえる代わりに、動かしはじめの位置を控えておく
+    await page.addInitScript(() => {
+      const original = Reflect.get(Element.prototype, 'animate') as Element['animate'];
+      Element.prototype.animate = function (this: Element, frames, options) {
+        if (typeof options === 'object' && options.id === 'month-slide' && Array.isArray(frames)) {
+          const { dataset } = document.documentElement;
+          dataset.slides = `${dataset.slides ?? ''}[${String(frames[0]?.transform)}]`;
+        }
+        return original.call(this, frames, options);
+      };
+    });
+    const slides = () => page.evaluate(() => document.documentElement.dataset.slides ?? '');
+    await page.goto('./');
+    await expect(page.getByRole('heading', { level: 1, name: 'すべてのタスク' })).toBeVisible();
+    await page.goto('./#/calendar');
+    await page.getByRole('button', { name: /^表示：/ }).click();
+    await page
+      .getByRole('dialog', { name: 'カレンダーの表示' })
+      .getByRole('button', { name: '月', exact: true })
+      .click();
+    const grid = page.getByRole('grid', { name: '月のカレンダー' });
+    await expect(grid).toBeVisible();
+    // ボタンで移ったときは動かさない
+    await page.getByRole('main').getByRole('button', { name: '次の月' }).click();
+    expect(await slides()).toBe('');
+
+    await grid.hover();
+    await page.mouse.wheel(0, 200);
+    await expect.poll(slides).toBe('[translateY(24px)]');
+    await page.waitForTimeout(600);
+    await page.mouse.wheel(0, -200);
+    await expect.poll(slides).toBe('[translateY(24px)][translateY(-24px)]');
+    // 動き終わったら、元の位置に何も残さない
+    await expect.poll(() => grid.evaluate((element) => element.getAnimations().length)).toBe(0);
+    await expect(grid).toHaveCSS('transform', 'none');
+
+    // 動きを減らす設定では、すぐ切り替える
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    const label = page.getByRole('main').getByText(/^\d+年\d+月$/);
+    const before = await label.textContent();
+    await page.mouse.wheel(0, 200);
+    await expect(label).not.toHaveText(before ?? '');
+    expect(await slides()).toBe('[translateY(24px)][translateY(-24px)]');
   });
 });
 

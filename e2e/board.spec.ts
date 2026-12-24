@@ -134,11 +134,13 @@ test('カードを押すと見るだけの表示、ダブルクリックで編�
   await expectTaskShown(page, '詳しく見る');
   await page.keyboard.press('Escape');
   await expect(panel).toBeHidden();
-  // ダブルクリックすると、はじめから編集
+  // ダブルクリックすると編集。1 回目で開いた見るだけの表示を切り替えるので、履歴は 1 つしか増えない
+  const steps = await page.evaluate(() => window.history.length);
   await card(page, '詳しく見る').dblclick();
-  await expect(panel.getByRole('textbox', { name: 'タイトル', exact: true })).toHaveValue(
-    '詳しく見る',
-  );
+  const input = panel.getByRole('textbox', { name: 'タイトル', exact: true });
+  await expect(input).toHaveValue('詳しく見る');
+  await expect(input).toBeFocused();
+  expect(await page.evaluate(() => window.history.length)).toBe(steps + 1);
   await page.keyboard.press('Escape');
   await expect(panel).toBeHidden();
   await expect(card(page, '詳しく見る')).toBeFocused();

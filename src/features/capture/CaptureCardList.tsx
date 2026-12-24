@@ -1,12 +1,19 @@
 import { useEffect, useRef, useState, type MouseEvent } from 'react';
 import type { DateOnly, ID, Task } from '../../domain/types';
 import { isTextEntryTarget } from '../../lib/keyboard';
+import { blockKeyboardContextMenu } from '../../lib/keyboardContextMenu';
+import { useMediaQuery } from '../../state/media';
 import { useRepositories } from '../../state/repositoriesContext';
 import { deleteTasksWithUndo } from '../tasks/taskActions';
+import { organizeActions } from './captureActions';
 import { CaptureCard } from './CaptureCard';
+import { CaptureContextMenu, type CaptureMenuTarget } from './CaptureContextMenu';
 import { CaptureEditDialog } from './CaptureEditDialog';
 
-/** Inbox のカードの一覧。クリック（Ctrl・Shift で複数）で選び、Delete キーでまとめてゴミ箱へ入れる */
+/**
+ * Inbox のカードの一覧。クリック（Ctrl・Shift で複数）で選び、Delete キーでまとめてゴミ箱へ入れる。
+ * 右クリックでは、マウスの位置に整理する面を出す（2026-12-24 の依頼）
+ */
 export function CaptureCardList({
   tasks,
   today,
@@ -25,6 +32,9 @@ export function CaptureCardList({
   // Shift＋クリックで範囲を選ぶときの起点（最後にクリックしたカード）
   const anchorRef = useRef<ID | null>(null);
   const [editingId, setEditingId] = useState<ID | null>(null);
+  const [menu, setMenu] = useState<CaptureMenuTarget | null>(null);
+  // 指で操作する画面では、長押しがスクロールや選択と重なるので使わない（タスクの右クリックと同じ）
+  const coarse = useMediaQuery('(pointer: coarse)');
   // 一覧から消えたカードは、選んでいないものとして扱う
   const selected = tasks.filter((task) => selectedIds.has(task.id));
   const editing = tasks.find((task) => task.id === editingId);
@@ -48,6 +58,25 @@ export function CaptureCardList({
     }
     anchorRef.current = id;
     setSelectedIds(new Set([id]));
+  }
+
+  /** 選んだ中の 1 枚を右クリックしたら選んだものすべて、それ以外は押したカードだけを選んで操作する */
+  function openMenu(event: MouseEvent, task: Task) {
+    // 「…」の面の中を右クリックしたときも、部品の親子をたどってここへ届くので、カードの上だけに絞る
+    if (!(event.target instanceof Node && event.currentTarget.contains(event.target))) return;
+    if (coarse || blockKeyboardContextMenu(event)) return;
+    event.preventDefault();
+    const inSelection = selectedIds.has(task.id);
+    if (!inSelection) {
+      anchorRef.current = task.id;
+      setSelectedIds(new Set([task.id]));
+    }
+    const rect = DOMRect.fromRect({ x: event.clientX, y: event.clientY });
+    setMenu({
+      point: { getBoundingClientRect: () => rect },
+      task,
+      tasks: inSelection ? selected : [task],
+    });
   }
 
   useEffect(() => {
@@ -77,8 +106,13 @@ export function CaptureCardList({
       }
     }
     function handlePointerDown(event: PointerEvent) {
-      // カードの外を押したら、選択を外す
-      if (event.target instanceof Element && event.target.closest('[data-capture-card]')) return;
+      // カードの外を押したら、選択を外す（右クリックで出した面の中は、カードの続きとして扱う）
+      if (
+        event.target instanceof Element &&
+        event.target.closest('[data-capture-card], [data-capture-menu]')
+      ) {
+        return;
+      }
       clear();
     }
     window.addEventListener('keydown', handleKeyDown);
@@ -106,6 +140,9 @@ export function CaptureCardList({
               onSelect={(event) => {
                 select(event, task.id);
               }}
+              onContextMenu={(event) => {
+                openMenu(event, task);
+              }}
               onEdit={() => {
                 setEditingId(task.id);
               }}
@@ -119,6 +156,20 @@ export function CaptureCardList({
       <p role="status" className="sr-only">
         {selected.length > 1 ? `${String(selected.length)} 件選択中` : ''}
       </p>
+      {menu !== null && (
+        <CaptureContextMenu
+          target={menu}
+          today={today}
+          actions={organizeActions(repositories, menu.tasks, { onKeep, onHide })}
+          onEdit={() => {
+            setEditingId(menu.task.id);
+          }}
+          onClose={() => {
+            setMenu(null);
+          }}
+          onDone={onDone}
+        />
+      )}
       <CaptureEditDialog
         task={editing}
         today={today}

@@ -55,6 +55,14 @@ const WHEEL_THRESHOLD = 40;
 const WHEEL_COOLDOWN_MS = 50;
 
 /**
+ * ホイールで月を移ったときの動き（2026-12-24 の依頼）。次の月は下から、前の月は上から、少しだけすべって出る。
+ * 日付が読めるようになってから動いているとぼやけて見えるので、短く、最後をのばさない曲線にする（小窓と同じ）
+ */
+const MONTH_SLIDE_PX = 24;
+const MONTH_SLIDE_MS = 200;
+const MONTH_SLIDE_EASING = 'cubic-bezier(0.35, 0.35, 0.3, 1)';
+
+/**
  * 月の表示。日付のマスに、その日の予定とタスクを並べる。何日かにまたがる予定・タスクは、
  * 週ごとに段をそろえて 1 本の帯にする（2026-12-17。前は日ごとに別のものとして並べていた）。
  * マスの高さに入るだけ出し、入りきらない分だけ「ほか N 件」にする（2026-12-24 の依頼。前は 3 件まで）。
@@ -78,6 +86,8 @@ export function MonthGrid({
   onWheelMonth?: (delta: -1 | 1) => void;
 }) {
   const wheel = useRef({ total: 0, until: 0 });
+  /** ホイールで移った向き。描き直したあとに動かして、null に戻す */
+  const slide = useRef<-1 | 1 | null>(null);
   const [listDay, setListDay] = useState<DateOnly | null>(null);
   const { onDragOver, drop } = useEventDrop();
   const weeks = calendarWeeks(anchor, 'month');
@@ -103,6 +113,24 @@ export function MonthGrid({
       observer.disconnect();
     };
   }, []);
+  // 新しい月を描いたら、画面に出る前に動かしはじめる。回し続けたときは、前の動きをやめて次を動かす
+  useLayoutEffect(() => {
+    const delta = slide.current;
+    slide.current = null;
+    const element = gridRef.current;
+    if (delta === null || !element) return;
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    const motion = element.animate(
+      [
+        { opacity: 0.3, transform: `translateY(${String(delta * MONTH_SLIDE_PX)}px)` },
+        { opacity: 1, transform: 'none' },
+      ],
+      { duration: MONTH_SLIDE_MS, easing: MONTH_SLIDE_EASING, id: 'month-slide' },
+    );
+    return () => {
+      motion.cancel();
+    };
+  }, [anchor]);
   const layouts = weeks.map((week) => {
     // 何日かにまたがる帯と、その日だけのもの（1 日ぶんの帯）を一緒に段へ割り当てる。
     // その日だけのものも空いた上の段に入るので、その日に帯がなければ上から詰まる
@@ -123,7 +151,8 @@ export function MonthGrid({
 
   return (
     <div className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-lg ring-1 ring-line">
-      <div className="grid grid-cols-7 border-b border-line bg-paper-sunken text-center text-xs text-ink-muted">
+      {/* 月を移る動きの間、日付の表が曜日の上に重ならないように前に出しておく */}
+      <div className="relative z-20 grid grid-cols-7 border-b border-line bg-paper-sunken text-center text-xs text-ink-muted">
         {WEEKDAY_LABELS.map((label) => (
           <div key={label} className="py-1.5">
             {label}
@@ -154,6 +183,7 @@ export function MonthGrid({
           if (Math.abs(state.total) < WHEEL_THRESHOLD) return;
           state.total = 0;
           state.until = now + WHEEL_COOLDOWN_MS;
+          slide.current = down ? 1 : -1;
           onWheelMonth(down ? 1 : -1);
         }}
         className="grid min-h-0 flex-1 auto-rows-fr overflow-y-auto"

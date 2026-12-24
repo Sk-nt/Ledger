@@ -32,7 +32,6 @@ import { dayAtPointer, useEventDrop, wantsCopy } from './useEventDrop';
 import { EventContextMenu } from './EventContextMenu';
 import { openTaskOnClick } from '../tasks/taskClick';
 import { openEventOnClick } from './eventClick';
-import { countClicks } from '../../lib/clickOpen';
 
 /** 1 時間の高さ（px） */
 const HOUR_PX = 48;
@@ -192,7 +191,10 @@ export function TimeGrid({
     }
     if (drag.kind === 'move' && !drag.moved) {
       // 1 回押すと見るだけの表示、ダブルクリックで編集（2026-12-21 の依頼）
-      openEventOnClick({ detail: countClicks(drag.event.id) }, drag.event.id);
+      openEventOnClick(
+        { detail: 1, clientX: event.clientX, clientY: event.clientY },
+        drag.event.id,
+      );
       return;
     }
     // Ctrl（⌘）を押しながら離したら、動かさずに、置いた日・時刻へ複写する（2026-12-17）

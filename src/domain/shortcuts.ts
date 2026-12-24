@@ -57,6 +57,10 @@ export const SHORTCUT_GROUPS: ShortcutGroup[] = [
       { keys: [[MOD_KEY, 'A']], description: 'すべてのカードを選ぶ（入力欄の外で）' },
       { keys: [[MOUSE_DOUBLE_CLICK]], description: 'カードを編集する' },
       {
+        keys: [[MOUSE_RIGHT_CLICK]],
+        description: 'カードのメニュー（日付・編集・あとで・ノートにする・ゴミ箱）',
+      },
+      {
         keys: [['Delete'], ['Backspace']],
         description: '選んだカードをゴミ箱に入れる（「元に戻す」で戻せる）',
       },

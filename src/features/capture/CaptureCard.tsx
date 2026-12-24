@@ -4,21 +4,22 @@ import { addedLabel } from '../../domain/capture';
 import { shortDateLabel } from '../../domain/recurrence';
 import type { DateOnly, ID, Task } from '../../domain/types';
 import { cx } from '../../lib/cx';
+import { blockKeyboardContextMenuKey } from '../../lib/keyboardContextMenu';
 import { useRepositories } from '../../state/repositoriesContext';
-import { showUndoToast } from '../../state/toastStore';
-import { deleteTaskWithUndo, saveTaskPatch } from '../tasks/taskActions';
-import { captureCardId, decideDate, decideLater, moveToNote } from './captureActions';
+import { saveTaskPatch } from '../tasks/taskActions';
+import { captureCardId, organizeActions } from './captureActions';
 import { CaptureCardMenu } from './CaptureCardMenu';
 
 /**
  * Inbox のカード 1 枚（見るだけ。直すのは編集の窓で）。大きさは「題名 1 行＋メモ 2 行」で固定する。
- * クリックで選び、ダブルクリックか鉛筆で編集、右上の「…」で整理する
+ * クリックで選び、ダブルクリックか鉛筆で編集、右上の「…」か右クリックで整理する
  */
 export function CaptureCard({
   task,
   today,
   selected,
   onSelect,
+  onContextMenu,
   onEdit,
   onKeep,
   onHide,
@@ -28,6 +29,7 @@ export function CaptureCard({
   today: DateOnly;
   selected: boolean;
   onSelect: (event: MouseEvent) => void;
+  onContextMenu: (event: MouseEvent) => void;
   onEdit: () => void;
   /** 期日が付いても、この画面を開いている間は一覧に残す */
   onKeep: (id: ID) => void;
@@ -38,20 +40,11 @@ export function CaptureCard({
 }) {
   const repositories = useRepositories();
 
-  function later() {
-    if (task.dueDate === null) {
-      void decideLater(repositories, task);
-      return;
-    }
-    onHide(task.id);
-    showUndoToast(`「${task.title}」を${shortDateLabel(task.dueDate)}のタスクにしました`, () => {
-      onKeep(task.id);
-    });
-  }
-
   return (
     <li
       data-capture-card
+      onContextMenu={onContextMenu}
+      onKeyDown={blockKeyboardContextMenuKey}
       className={cx(
         'relative flex min-w-0 flex-col select-none rounded-xl p-3 ring-1 has-[[data-card-title]:focus-visible]:ring-2 has-[[data-card-title]:focus-visible]:ring-ai',
         selected ? 'bg-ai-soft ring-ai' : 'bg-paper-raised ring-line',
@@ -86,21 +79,7 @@ export function CaptureCard({
         <CaptureCardMenu
           title={task.title}
           today={today}
-          onDate={(date) => {
-            // 期日を読み取って残していたカードも、決めたら一覧から外す
-            const dated = task.dueDate !== null;
-            onHide(task.id);
-            void decideDate(repositories, task, date, () => {
-              if (dated) onKeep(task.id);
-            });
-          }}
-          onLater={later}
-          onNote={() => {
-            void moveToNote(repositories, task);
-          }}
-          onTrash={() => {
-            void deleteTaskWithUndo(repositories, task);
-          }}
+          actions={organizeActions(repositories, [task], { onKeep, onHide })}
           onDone={onDone}
         />
       </div>
