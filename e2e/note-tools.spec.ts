@@ -440,8 +440,10 @@ test('本文の外からのドラッグでまとめて選び、そのままの�
   const body = bodyOf(page);
   await toolbarOf(page).getByRole('button', { name: 'チェックボックス' }).click();
   await page.keyboard.type('済んだこと');
+  // 同じ文字が読み上げ用の名前にもあるので、段落のほうを指す
+  const item = body.locator('p', { hasText: '済んだこと' });
   await body.getByRole('checkbox').click();
-  await body.getByText('済んだこと').click();
+  await item.click();
   await page.keyboard.press('End');
   await page.keyboard.press('Enter');
   await page.keyboard.press('Enter');
@@ -449,7 +451,7 @@ test('本文の外からのドラッグでまとめて選び、そのままの�
   await expect(body.getByRole('checkbox', { name: '済んだこと' })).toBeChecked();
 
   // 本文の枠の左の外から、枠の下の外まで
-  const first = await body.getByText('済んだこと').boundingBox();
+  const first = await item.boundingBox();
   const frame = await page.getByRole('main').boundingBox();
   if (!first || !frame) throw new Error('位置がわかりません');
   await page.mouse.move(frame.x + 6, first.y + first.height / 2);
