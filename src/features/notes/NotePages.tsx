@@ -58,7 +58,7 @@ function pageTitle(note: Note, isRoot: boolean): string {
  * 押すとそのページを開く（タイトルと本文の始めを小さく見せる）。ページの中ではページを作らず、親に足す。
  * 右クリックで、開く・名前を変更・削除（2026-12-18 の依頼）。
  * ページ（サブノート）は、マウスのクリックで開き、Ctrl・⌘＋クリックで足し外し、Shift＋クリックで範囲を選ぶ
- * （何も選んでいなければ、開いているページから選び始める）。選んでいるときは、Ctrl＋A・C・X・V、Delete、F2、Esc が使える。
+ * （Shift は、何も選んでいなければ開いているページからの範囲。Ctrl は押したページだけ）。選んでいるときは、Ctrl＋A・C・X・V、Delete、F2、Esc が使える。
  * クリックで開いた直後は一覧からフォーカスが外れるので、Ctrl＋C・X・V だけは入力欄の外ならどこでも受ける
  */
 export function NotePages({
@@ -102,12 +102,11 @@ export function NotePages({
     }
     event.preventDefault();
     // クリックで開くとこの部品は作り直されるので、起点は「いま開いているページ」にする。
-    // 開いているページも選んだ見た目なので、Ctrl・Shift で足し始めたら一緒に選ぶ（2026-12-23）
+    // Ctrl＋クリックでは、開いているページを一緒に選ばない（2026-12-24 の依頼）
     const openId = current.id === root.id ? null : current.id;
     anchorRef.current ??= openId;
     if (event.ctrlKey || event.metaKey) {
       const next = new Set(selected);
-      if (selectedPages.length === 0 && openId !== null && openId !== id) next.add(openId);
       if (next.has(id)) next.delete(id);
       else next.add(id);
       anchorRef.current = id;

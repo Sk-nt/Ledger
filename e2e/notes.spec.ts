@@ -984,13 +984,16 @@ test('ページを複数選んで、Delete キーでも右クリックでもま�
   await page.getByRole('button', { name: '元に戻す' }).click();
   await expect(link('丙')).toBeVisible();
 
-  // 開いているページ（甲）に Ctrl＋クリックで乙を足し、Delete キーで 2 件とも消す
+  // Ctrl＋クリックは押したページだけを選ぶ（開いている甲は選ばない）。Delete キーで選んだ 2 件だけを消す
   await link('甲').click();
   await expect(titleBox).toHaveValue('甲');
   await link('乙').click({ modifiers: ['ControlOrMeta'] });
+  await expect(link('乙')).toContainText('選択中');
+  await expect(link('甲')).not.toContainText('選択中');
+  await link('丙').click({ modifiers: ['ControlOrMeta'] });
   await page.keyboard.press('Delete');
   await expect(page.getByText('2 件のページをゴミ箱に移しました')).toBeVisible();
-  await expect(link('甲')).toHaveCount(0);
   await expect(link('乙')).toHaveCount(0);
-  await expect(link('丙')).toBeVisible();
+  await expect(link('丙')).toHaveCount(0);
+  await expect(link('甲')).toBeVisible();
 });
