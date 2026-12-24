@@ -59,6 +59,48 @@ test.describe('パソコンの幅', () => {
       await expect(panel).toBeVisible();
     }
   });
+
+  test('検索の窓は、左の外から transform だけで滑り込む', async ({ page }) => {
+    await page.goto('./');
+    await expect(page.getByRole('heading', { level: 1, name: 'すべてのタスク' })).toBeVisible();
+    const search = page
+      .getByRole('navigation', { name: 'メインメニュー' })
+      .getByRole('button', { name: '検索', exact: true });
+    const palette = page.getByRole('dialog', { name: 'コマンドパレット' });
+
+    // ふだんはすぐに中央へ着き、そのまま打てる
+    await search.click();
+    await expect(palette.getByRole('combobox')).toBeFocused();
+    await expect
+      .poll(async () => {
+        const box = await palette.boundingBox();
+        return box === null ? null : Math.round(box.x + box.width / 2);
+      })
+      .toBe(640);
+    await page.keyboard.press('Escape');
+    await expect(palette).toBeHidden();
+
+    await slowDown(page);
+    await search.click();
+    await expect(palette).toBeAttached();
+    const start = await palette.evaluate((element) => {
+      const [animation] = element.getAnimations();
+      if (!(animation?.effect instanceof KeyframeEffect)) throw new Error('動いていません');
+      animation.pause();
+      animation.currentTime = 0;
+      return {
+        right: Math.round(element.getBoundingClientRect().right),
+        opacity: getComputedStyle(element).opacity,
+        properties: animation.effect
+          .getKeyframes()
+          .flatMap((frame) => Object.keys(frame))
+          .filter((key) => ['transform', 'opacity', 'translate', 'left'].includes(key)),
+      };
+    });
+    expect(start.right).toBe(0);
+    expect(start.opacity).toBe('1');
+    expect([...new Set(start.properties)]).toEqual(['transform']);
+  });
 });
 
 test.describe('スマホの幅', () => {
