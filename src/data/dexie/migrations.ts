@@ -6,7 +6,7 @@ import { migrateEventFormula } from '../../domain/formulaMigration';
  * データ構造を変えるときは、既存の version() を書き換えずに新しい version() を追加し、
  * 必要なら .upgrade() で既存データを変換する。追加したらテストも書く。
  */
-export const SCHEMA_VERSION = 11;
+export const SCHEMA_VERSION = 12;
 
 export function applyMigrations(db: Dexie): void {
   // v1：初期スキーマ
@@ -87,4 +87,7 @@ export function applyMigrations(db: Dexie): void {
           migrateEventFormula(event);
         }),
     );
+
+  // v12：ノートのテンプレート（noteTemplates）を足す
+  db.version(12).stores({ noteTemplates: 'id' });
 }

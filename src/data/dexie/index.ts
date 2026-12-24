@@ -6,6 +6,7 @@ import { createNoteFileRepository } from './noteFileRepository';
 import { createCalendarSettingsRepository } from './calendarSettingsRepository';
 import { createEventRepository } from './eventRepository';
 import { createNoteFolderRepository, createNoteRepository } from './noteRepository';
+import { createNoteTemplateRepository } from './noteTemplateRepository';
 import { createProjectRepository } from './projectRepository';
 import { defaultRepositoryDeps, type RepositoryDeps } from './shared';
 import { createStatusRepository } from './statusRepository';
@@ -33,5 +34,6 @@ export function createDexieRepositories(
     calendarSettings: createCalendarSettingsRepository(db, deps),
     calendarLists: createCalendarListRepository(db, deps),
     noteFiles: createNoteFileRepository(db, deps),
+    noteTemplates: createNoteTemplateRepository(db, deps),
   };
 }

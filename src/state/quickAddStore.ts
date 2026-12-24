@@ -2,12 +2,20 @@ import { useEffect } from 'react';
 import { useStore } from 'zustand';
 import { createStore } from 'zustand/vanilla';
 
+/** 開いたときに入れておく中身（ノートの選んだ文字からタスクを作るとき） */
+export interface QuickAddDraft {
+  title: string;
+  body: string;
+  noteIds: string[];
+}
+
 interface QuickAddState {
   open: boolean;
   /** 開いているプロジェクトのページ（そこで追加したタスクはこのプロジェクトに入る） */
   projectId: string | null;
   /** カレンダーの日付から開いたときの期日 */
   dueDate: string | null;
+  draft: QuickAddDraft | null;
   setOpen: (open: boolean) => void;
 }
 
@@ -16,8 +24,9 @@ export const quickAddStore = createStore<QuickAddState>()((set) => ({
   open: false,
   projectId: null,
   dueDate: null,
+  draft: null,
   setOpen: (open) => {
-    set(open ? { open } : { open, dueDate: null });
+    set(open ? { open } : { open, dueDate: null, draft: null });
   },
 }));
 
@@ -48,9 +57,15 @@ export function useQuickAddDueDate(): string | null {
   return useStore(quickAddStore, (state) => state.dueDate);
 }
 
-/** 追加ダイアログを開く。dueDate を渡すと、その日を期日にした状態で開く */
-export function openQuickAdd(options: { dueDate?: string } = {}): void {
-  quickAddStore.setState({ dueDate: options.dueDate ?? null });
+export function useQuickAddDraft(): QuickAddDraft | null {
+  return useStore(quickAddStore, (state) => state.draft);
+}
+
+/** 追加ダイアログを開く。dueDate を渡すと、その日を期日にした状態で開く。draft は入れておく中身 */
+export function openQuickAdd(
+  options: { dueDate?: string | null; draft?: QuickAddDraft } = {},
+): void {
+  quickAddStore.setState({ dueDate: options.dueDate ?? null, draft: options.draft ?? null });
   quickAddStore.getState().setOpen(true);
 }
 

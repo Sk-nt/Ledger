@@ -7,6 +7,7 @@ import type {
   CalendarSettings,
   Note,
   NoteFolder,
+  NoteTemplate,
   Project,
   StatusDef,
   Tag,
@@ -27,6 +28,7 @@ export type KinariDB = Dexie & {
   calendarLists: EntityTable<CalendarList, 'id'>;
   noteFiles: EntityTable<NoteFile, 'id'>;
   localNoteFiles: EntityTable<NoteFile, 'id'>;
+  noteTemplates: EntityTable<NoteTemplate, 'id'>;
 };
 
 export const DEFAULT_DB_NAME = 'kinari';

@@ -192,6 +192,15 @@ export interface NoteFile {
   updatedAt: Timestamp;
 }
 
+/** ノートのテンプレート（2026-12-24 に追加）。本文と同じ HTML で持ち、写真・PDF は入れない */
+export interface NoteTemplate {
+  id: ID;
+  name: string;
+  body: string;
+  createdAt: Timestamp;
+  updatedAt: Timestamp;
+}
+
 /**
  * カレンダーの予定。終日なら時刻は使わない（入っていても無視する）。
  * 繰り返しは開始日から数え、recurrenceUntil の日まで（null は終わりなし）。

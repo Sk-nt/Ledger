@@ -6,6 +6,7 @@ import type {
   CalendarSettings,
   Note,
   NoteFolder,
+  NoteTemplate,
   Project,
   StatusDef,
   Tag,
@@ -147,4 +148,10 @@ export function useEvents(): LiveState<CalendarEvent[]> {
 export function useNoteFolders(): LiveState<NoteFolder[]> {
   const { noteFolders } = useRepositories();
   return useSharedLiveData(noteFolders, 'all', (l, e) => noteFolders.subscribe(l, e));
+}
+
+/** ノートのテンプレート（名前順） */
+export function useNoteTemplates(): LiveState<NoteTemplate[]> {
+  const { noteTemplates } = useRepositories();
+  return useSharedLiveData(noteTemplates, 'all', (l, e) => noteTemplates.subscribe(l, e));
 }

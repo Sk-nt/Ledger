@@ -15,6 +15,7 @@ import type {
   Note,
   NoteFile,
   NoteFolder,
+  NoteTemplate,
   Project,
   Recurrence,
   StatusCategory,
@@ -218,6 +219,18 @@ export interface NoteFileRepository {
   ): Unsubscribe;
 }
 
+/** ノートのテンプレート */
+export interface NoteTemplateRepository {
+  /** 名前順 */
+  list(): Promise<NoteTemplate[]>;
+  create(input: { name: string; body: string }): Promise<NoteTemplate>;
+  rename(id: ID, name: string): Promise<NoteTemplate>;
+  remove(id: ID): Promise<void>;
+  /** 消したテンプレートを、そのままの中身で戻す（「元に戻す」） */
+  restore(template: NoteTemplate): Promise<void>;
+  subscribe(listener: Listener<NoteTemplate[]>, onError?: ErrorListener): Unsubscribe;
+}
+
 export interface CalendarEventInput {
   title?: string;
   allDay?: boolean;
@@ -291,6 +304,7 @@ export interface BackupData {
   calendarLists: CalendarList[];
   noteFiles: NoteFile[];
   localNoteFiles: NoteFile[];
+  noteTemplates: NoteTemplate[];
 }
 
 export interface BackupRepository {
@@ -312,4 +326,5 @@ export interface Repositories {
   calendarSettings: CalendarSettingsRepository;
   calendarLists: CalendarListRepository;
   noteFiles: NoteFileRepository;
+  noteTemplates: NoteTemplateRepository;
 }

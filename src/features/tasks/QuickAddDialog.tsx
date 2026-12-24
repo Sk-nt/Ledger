@@ -12,6 +12,7 @@ import { useNotes, useStatuses, useTags } from '../../state/liveData';
 import { useRepositories } from '../../state/repositoriesContext';
 import {
   setQuickAddOpen,
+  useQuickAddDraft,
   useQuickAddDueDate,
   useQuickAddOpen,
   useQuickAddProjectId,
@@ -120,12 +121,14 @@ function QuickAddForm() {
   const errorId = useId();
   const notes = useNotes();
   const allNotes = notes.status === 'ready' ? notes.data : [];
-  const [noteIds, setNoteIds] = useState<string[]>([]);
+  // ノートの選んだ文字から開いたときは、タイトル・メモ・関連ノートを入れておく
+  const prefill = useQuickAddDraft();
+  const [noteIds, setNoteIds] = useState<string[]>(prefill?.noteIds ?? []);
   const linkedNotes = noteIds.flatMap((id) => allNotes.filter((note) => note.id === id));
   const initialDueDate = useQuickAddDueDate();
   const initialProjectId = useQuickAddProjectId();
-  const [title, setTitle] = useState('');
-  const [body, setBody] = useState('');
+  const [title, setTitle] = useState(prefill?.title ?? '');
+  const [body, setBody] = useState(prefill?.body ?? '');
   const [subtasks, setSubtasks] = useState<string[]>([]);
   const [edited, setEdited] = useState<Task | null>(null);
   const [error, setError] = useState<string | null>(null);

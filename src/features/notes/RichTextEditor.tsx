@@ -1,14 +1,24 @@
+import * as ContextMenu from '@radix-ui/react-context-menu';
 import * as Popover from '@radix-ui/react-popover';
+import { TaskItem, TaskList } from '@tiptap/extension-list';
+import { TableKit } from '@tiptap/extension-table';
 import TextAlign from '@tiptap/extension-text-align';
 import { NodeSelection } from '@tiptap/pm/state';
 import { Color, TextStyle } from '@tiptap/extension-text-style';
 import { EditorContent, useEditor, useEditorState, type Editor } from '@tiptap/react';
 import StarterKit from '@tiptap/starter-kit';
-import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useEffectEvent, useRef, useState } from 'react';
 import {
   ArrowUpIcon as ArrowUp,
+  CheckSquareIcon as CheckSquare,
+  CopyIcon as Copy,
+  LayoutTemplateIcon as LayoutTemplate,
   ListBulletsIcon as ListBullets,
+  ListChecksIcon as ListChecks,
+  ListCollapseIcon as ListCollapse,
+  MagnifyingGlassIcon as Search,
   PaperclipIcon as Paperclip,
+  ScissorsIcon as Scissors,
   ListNumbersIcon as ListNumbers,
   QuotesIcon as Quotes,
   TextAlignCenterIcon as TextAlignCenter,
@@ -21,11 +31,29 @@ import {
   TextUnderlineIcon as TextUnderline,
 } from '../../components/icons';
 import { isHtmlBody } from '../../domain/notes';
+import { suggestTemplateName, templateBody } from '../../domain/noteTemplates';
 import { ACCENT_ROUND_BUTTON_CLASS } from '../../components/ui/accentButton';
 import { cx } from '../../lib/cx';
+import { useMediaQuery } from '../../state/media';
+import { useRepositories } from '../../state/repositoriesContext';
+import { showToast } from '../../state/toastStore';
 import { reportActionError } from '../tasks/taskActions';
+import { copySelection } from './editor/copySelection';
+import { NoteHighlight } from './editor/highlight';
+import { HighlightButton } from './editor/HighlightButton';
+import { NOTE_DETAILS_EXTENSIONS, toggleNoteDetails } from './editor/noteDetails';
+import { NoteSearch } from './editor/noteSearch';
+import { NoteSearchBar } from './editor/NoteSearchBar';
+import { hasTextSelection, selectedHtml, selectedText } from './editor/selection';
+import { TableButton } from './editor/TableButton';
+import { TemplateButton } from './editor/TemplateButton';
+import { TOOL_BUTTON_CLASS } from './editor/toolbarClass';
+import { ActionButton, MarkButton, Separator } from './editor/ToolbarParts';
+import { MENU_CONTENT_CLASS, MENU_ITEM_CLASS } from './folderActions';
+import { FolderNameDialog } from './FolderNameDialog';
 import { markdownToEditorHtml } from './markdownToHtml';
 import { NoteFileNode } from './noteFileNode';
+import { OVERLAY_SELECTOR } from './shortcutScope';
 
 /** 入力が止まってから保存するまでの時間 */
 /** これより下へスクロールしたら「先頭へ戻る」を出す（px） */
@@ -72,12 +100,15 @@ export default function RichTextEditor({
   label,
   onSave,
   onAddFile,
+  onCreateTask,
 }: {
   initial: string;
   label: string;
   onSave: (body: string) => Promise<unknown>;
   /** 写真・PDF を保存する（渡さなければ、入れるボタンを出さない） */
   onAddFile?: AddFile;
+  /** 選んだ文字からタスクを作る（追加の小窓を開く） */
+  onCreateTask: (text: string) => void;
 }) {
   // 開いたときの本文だけを使う（あとから本文が変わっても作り直さない）
   const [first] = useState(initial);
@@ -105,7 +136,15 @@ export default function RichTextEditor({
       />
     );
   }
-  return <EditorBody content={content} label={label} onSave={onSave} onAddFile={onAddFile} />;
+  return (
+    <EditorBody
+      content={content}
+      label={label}
+      onSave={onSave}
+      onAddFile={onAddFile}
+      onCreateTask={onCreateTask}
+    />
+  );
 }
 
 /** 編集画面の本体。content は HTML（はじめの 1 回だけ使う） */
@@ -114,12 +153,17 @@ function EditorBody({
   label,
   onSave,
   onAddFile,
+  onCreateTask,
 }: {
   content: string;
   label: string;
   onSave: (body: string) => Promise<unknown>;
   onAddFile: AddFile | undefined;
+  onCreateTask: (text: string) => void;
 }) {
+  const repositories = useRepositories();
+  // 指で操作する画面では、文字を選ぶ長押しをじゃましないよう、右クリックのメニューを出さない
+  const coarse = useMediaQuery('(pointer: coarse)');
   const pendingRef = useRef<string | null>(null);
   const timerRef = useRef<number | undefined>(undefined);
   // 保存の関数は描画のたびに変わりうるので、最新のものを覚えておいて使う
@@ -182,6 +226,18 @@ function EditorBody({
         alignments: ['left', 'center', 'right'],
       }),
       NoteFileNode,
+      // 2026-12-24 の依頼：蛍光ペン・チェックリスト・表・▶ で開く欄・本文の中の検索
+      NoteHighlight,
+      TaskList,
+      TaskItem.configure({
+        nested: true,
+        a11y: {
+          checkboxLabel: (node) => (node.textContent === '' ? '空の項目' : node.textContent),
+        },
+      }),
+      TableKit.configure({ table: { resizable: false } }),
+      ...NOTE_DETAILS_EXTENSIONS,
+      NoteSearch,
     ],
     content,
     immediatelyRender: true,
@@ -197,6 +253,8 @@ function EditorBody({
       handlePaste: (_view, event) => {
         const files = [...(event.clipboardData?.files ?? [])];
         if (files.length === 0 || !addFileRef.current) return false;
+        // Excel の表をコピーすると、表の画像も一緒に入っている。画像ではなく表として貼り付ける
+        if (/<table\b/i.test(event.clipboardData?.getData('text/html') ?? '')) return false;
         event.preventDefault();
         insertFiles(files);
         return true;
@@ -210,7 +268,9 @@ function EditorBody({
       },
     },
     onUpdate: ({ editor: current }) => {
-      pendingRef.current = current.isEmpty ? '' : current.getHTML();
+      // 枠だけ作った表は、文字がなくても残す
+      const html = current.getHTML();
+      pendingRef.current = current.isEmpty && !html.includes('<table') ? '' : html;
       window.clearTimeout(timerRef.current);
       timerRef.current = window.setTimeout(flush, SAVE_DELAY_MS);
     },
@@ -223,19 +283,170 @@ function EditorBody({
     editorRef.current = editor;
   }, [editor]);
 
+  const canUseSelection = useEditorState({
+    editor,
+    selector: ({ editor: e }) => hasTextSelection(e.state),
+  });
+  // テンプレートとして保存する中身（名前の小窓を開いている間だけ）
+  const [template, setTemplate] = useState<{ name: string; body: string } | null>(null);
+  const [searching, setSearching] = useState(false);
+  const searchInputRef = useRef<HTMLInputElement>(null);
+  // 右クリックのメニューから小窓を開くときは、閉じたあと本文にフォーカスを戻さない
+  const toDialogRef = useRef(false);
+
+  function createTask() {
+    const text = selectedText(editor.state);
+    if (text === '') showToast({ message: '文字が入っていません。文字を選んでください' });
+    else onCreateTask(text);
+  }
+
+  function startTemplate() {
+    const text = selectedText(editor.state);
+    if (text === '') {
+      showToast({ message: '文字が入っていません。文字を選んでください' });
+      return;
+    }
+    setTemplate({ name: suggestTemplateName(text), body: templateBody(selectedHtml(editor.state)) });
+  }
+
+  function copy(cut: boolean) {
+    copySelection(editor)
+      .then(() => {
+        if (cut) editor.commands.deleteSelection();
+      })
+      .catch((error: unknown) => {
+        reportActionError(error, 'コピーできませんでした。Ctrl＋C・X を使ってください');
+      });
+  }
+
+  function openSearch() {
+    if (searching) searchInputRef.current?.select();
+    else setSearching(true);
+  }
+
+  // Ctrl＋F で本文の中を探す。検索の欄でもう一度押すと、ブラウザの検索になる
+  const handleFindKey = useEffectEvent((event: globalThis.KeyboardEvent) => {
+    if (event.defaultPrevented || event.altKey || event.shiftKey || event.isComposing) return;
+    if (!(event.ctrlKey || event.metaKey) || event.key.toLowerCase() !== 'f') return;
+    if (event.target instanceof Element && event.target.closest('[data-note-search]')) return;
+    if (document.querySelector(OVERLAY_SELECTOR)) return;
+    event.preventDefault();
+    openSearch();
+  });
+  useEffect(() => {
+    const listener = (event: globalThis.KeyboardEvent) => {
+      handleFindKey(event);
+    };
+    window.addEventListener('keydown', listener);
+    return () => {
+      window.removeEventListener('keydown', listener);
+    };
+  }, []);
+
   return (
     // 与えられた高さいっぱいに広げ、本文が長いときは書式のボタンを残したまま本文の中だけをスクロールする
     <div className="relative flex min-h-0 flex-1 flex-col overflow-hidden rounded-md border border-line bg-paper-raised">
-      <Toolbar editor={editor} onInsertFiles={onAddFile ? insertFiles : undefined} />
-      <div
-        ref={scrollRef}
-        onScroll={(event) => {
-          setScrolled(event.currentTarget.scrollTop > SCROLL_TOP_THRESHOLD);
+      <Toolbar
+        editor={editor}
+        onInsertFiles={onAddFile ? insertFiles : undefined}
+        canUseSelection={canUseSelection}
+        onCreateTask={createTask}
+        onSaveTemplate={startTemplate}
+        onSearch={openSearch}
+      />
+      {searching && (
+        <NoteSearchBar
+          editor={editor}
+          inputRef={searchInputRef}
+          onClose={() => {
+            setSearching(false);
+            editor.commands.focus(undefined, { scrollIntoView: false });
+          }}
+        />
+      )}
+      <ContextMenu.Root>
+        {/* 文字を選んでいないときは、ブラウザのメニュー（貼り付け・スペルの直しなど）のままにする */}
+        <ContextMenu.Trigger asChild disabled={coarse || !canUseSelection}>
+          <div
+            ref={scrollRef}
+            onScroll={(event) => {
+              setScrolled(event.currentTarget.scrollTop > SCROLL_TOP_THRESHOLD);
+            }}
+            // メニューの部品が付ける「長押しのメニューを出さない」指定を打ち消す（スマホで文字を選べるように）
+            style={{ WebkitTouchCallout: 'default' }}
+            className="min-h-0 flex-1 overflow-y-auto"
+          >
+            <EditorContent editor={editor} className="h-full" />
+          </div>
+        </ContextMenu.Trigger>
+        <ContextMenu.Portal>
+          <ContextMenu.Content
+            aria-label="選んだ文字の操作"
+            collisionPadding={8}
+            onCloseAutoFocus={(event) => {
+              event.preventDefault();
+              if (!toDialogRef.current) editor.commands.focus();
+              toDialogRef.current = false;
+            }}
+            className={MENU_CONTENT_CLASS}
+          >
+            <ContextMenu.Item
+              onSelect={() => {
+                toDialogRef.current = true;
+                createTask();
+              }}
+              className={MENU_ITEM_CLASS}
+            >
+              <CheckSquare aria-hidden="true" className="size-4" />
+              タスクにする
+            </ContextMenu.Item>
+            <ContextMenu.Item
+              onSelect={() => {
+                toDialogRef.current = true;
+                startTemplate();
+              }}
+              className={MENU_ITEM_CLASS}
+            >
+              <LayoutTemplate aria-hidden="true" className="size-4" />
+              テンプレートとして保存
+            </ContextMenu.Item>
+            <ContextMenu.Separator className="my-1 h-px bg-line" />
+            <ContextMenu.Item
+              onSelect={() => {
+                copy(false);
+              }}
+              className={MENU_ITEM_CLASS}
+            >
+              <Copy aria-hidden="true" className="size-4" />
+              コピー
+            </ContextMenu.Item>
+            <ContextMenu.Item
+              onSelect={() => {
+                copy(true);
+              }}
+              className={MENU_ITEM_CLASS}
+            >
+              <Scissors aria-hidden="true" className="size-4" />
+              切り取り
+            </ContextMenu.Item>
+          </ContextMenu.Content>
+        </ContextMenu.Portal>
+      </ContextMenu.Root>
+      <FolderNameDialog
+        open={template !== null}
+        onOpenChange={(open) => {
+          if (!open) setTemplate(null);
         }}
-        className="min-h-0 flex-1 overflow-y-auto"
-      >
-        <EditorContent editor={editor} className="h-full" />
-      </div>
+        title="テンプレートとして保存"
+        fieldLabel="テンプレート名"
+        initialName={template?.name ?? ''}
+        submitLabel="保存する"
+        onSubmit={async (name) => {
+          if (template === null) return;
+          const saved = await repositories.noteTemplates.create({ name, body: template.body });
+          showToast({ message: `テンプレート「${saved.name}」を保存しました` });
+        }}
+      />
       {scrolled && (
         <button
           type="button"
@@ -256,9 +467,18 @@ function EditorBody({
 function Toolbar({
   editor,
   onInsertFiles,
+  canUseSelection,
+  onCreateTask,
+  onSaveTemplate,
+  onSearch,
 }: {
   editor: Editor;
   onInsertFiles: ((files: readonly File[]) => void) | undefined;
+  /** 本文の文字を選んでいるか */
+  canUseSelection: boolean;
+  onCreateTask: () => void;
+  onSaveTemplate: () => void;
+  onSearch: () => void;
 }) {
   const fileInputRef = useRef<HTMLInputElement>(null);
   const state = useEditorState({
@@ -271,6 +491,10 @@ function Toolbar({
       bulletList: e.isActive('bulletList'),
       orderedList: e.isActive('orderedList'),
       blockquote: e.isActive('blockquote'),
+      taskList: e.isActive('taskList'),
+      details: e.isActive('details'),
+      table: e.isActive('table'),
+      highlight: (e.getAttributes('highlight') as { color?: string | null }).color ?? null,
       size: ([3, 4, 5] as const).find((level) => e.isActive('heading', { level })),
       color: (e.getAttributes('textStyle') as { color?: string | null }).color ?? null,
       align: e.isActive({ textAlign: 'center' })
@@ -340,6 +564,7 @@ function Toolbar({
         <TextStrikethrough aria-hidden="true" className="size-4" />
       </MarkButton>
       <ColorButton editor={editor} current={state.color} />
+      <HighlightButton editor={editor} current={state.highlight} />
       <Separator />
       <MarkButton
         label="箇条書き"
@@ -358,6 +583,14 @@ function Toolbar({
         <ListNumbers aria-hidden="true" className="size-4" />
       </MarkButton>
       <MarkButton
+        label="チェックリスト"
+        shortcut="Ctrl+Shift+9"
+        pressed={state.taskList}
+        onPress={() => editor.chain().focus().toggleTaskList().run()}
+      >
+        <ListChecks aria-hidden="true" className="size-4" />
+      </MarkButton>
+      <MarkButton
         label="引用"
         shortcut="Ctrl+Shift+B"
         pressed={state.blockquote}
@@ -365,6 +598,16 @@ function Toolbar({
       >
         <Quotes aria-hidden="true" className="size-4" />
       </MarkButton>
+      <MarkButton
+        label="折りたたみ"
+        pressed={state.details}
+        onPress={() => {
+          toggleNoteDetails(editor);
+        }}
+      >
+        <ListCollapse aria-hidden="true" className="size-4" />
+      </MarkButton>
+      <TableButton editor={editor} inTable={state.table} />
       <Separator />
       <MarkButton
         label="左そろえ"
@@ -421,45 +664,23 @@ function Toolbar({
           />
         </>
       )}
+      <Separator />
+      <ActionButton
+        label="選んだ文字をタスクにする"
+        disabled={!canUseSelection}
+        onPress={onCreateTask}
+      >
+        <CheckSquare aria-hidden="true" className="size-4" />
+      </ActionButton>
+      <TemplateButton editor={editor} canSave={canUseSelection} onSave={onSaveTemplate} />
+      <ActionButton
+        label="本文の中を検索"
+        title="このノートの中を検索（Ctrl+F）"
+        onPress={onSearch}
+      >
+        <Search aria-hidden="true" className="size-4" />
+      </ActionButton>
     </div>
-  );
-}
-
-function Separator() {
-  return <span aria-hidden="true" className="mx-1 h-5 w-px bg-line" />;
-}
-
-const TOOL_BUTTON_CLASS =
-  'inline-flex size-8 items-center justify-center rounded-md text-sm text-ink transition-colors hover:bg-paper-sunken';
-
-function MarkButton({
-  label,
-  shortcut,
-  pressed,
-  onPress,
-  children,
-}: {
-  label: string;
-  shortcut?: string;
-  pressed: boolean;
-  onPress: () => void;
-  children: ReactNode;
-}) {
-  return (
-    <button
-      type="button"
-      aria-label={label}
-      aria-pressed={pressed}
-      title={shortcut === undefined ? label : `${label}（${shortcut}）`}
-      // 押しても本文の選択範囲が外れないよう、フォーカスを移さない
-      onMouseDown={(event) => {
-        event.preventDefault();
-      }}
-      onClick={onPress}
-      className={cx(TOOL_BUTTON_CLASS, pressed && 'bg-ai-soft text-ai')}
-    >
-      {children}
-    </button>
   );
 }
 

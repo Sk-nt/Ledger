@@ -146,6 +146,8 @@ export const SHORTCUT_GROUPS: ShortcutGroup[] = [
       { keys: [[MOD_KEY, 'Alt', '0']], description: '本文の大きさに戻す' },
       { keys: [[MOD_KEY, 'Shift', '8']], description: '箇条書き' },
       { keys: [[MOD_KEY, 'Shift', '7']], description: '番号付きリスト' },
+      { keys: [[MOD_KEY, 'Shift', '9']], description: 'チェックリスト' },
+      { keys: [[MOD_KEY, 'Shift', 'H']], description: '蛍光ペン（黄）' },
       { keys: [[MOD_KEY, 'Shift', 'B']], description: '引用' },
       {
         keys: [
@@ -156,6 +158,8 @@ export const SHORTCUT_GROUPS: ShortcutGroup[] = [
         description: '左／中央／右にそろえる',
       },
       { keys: [['Shift', 'Enter']], description: '段落を分けずに改行する' },
+      { keys: [[MOD_KEY, 'F']], description: 'ノートの中を検索する' },
+      { keys: [['Tab'], ['Shift', 'Tab']], description: '表の中で、次／前のマスへ移る' },
       { keys: [[MOD_KEY, 'Z']], description: '元に戻す' },
       {
         keys: [

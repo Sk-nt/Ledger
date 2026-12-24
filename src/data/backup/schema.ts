@@ -151,6 +151,14 @@ const noteFileSchema = z.object({
   updatedAt: timestamp,
 });
 
+const noteTemplateSchema = z.object({
+  id,
+  name: z.string().min(1),
+  body: z.string(),
+  createdAt: timestamp,
+  updatedAt: timestamp,
+});
+
 const eventSchema = z.object({
   id,
   title: z.string(),
@@ -204,6 +212,7 @@ export const backupDataSchema = z.object({
   calendarLists: z.array(calendarListSchema),
   noteFiles: z.array(noteFileSchema),
   localNoteFiles: z.array(noteFileSchema),
+  noteTemplates: z.array(noteTemplateSchema),
 });
 
 /** ファイル全体。schemaVersion は中身を読む前に確かめる */

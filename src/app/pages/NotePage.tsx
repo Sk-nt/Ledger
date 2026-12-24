@@ -25,6 +25,9 @@ import { toggleNotePinned } from '../../features/notes/noteActions';
 import { prepareNoteFile } from '../../features/notes/noteFiles';
 import { NotePages } from '../../features/notes/NotePages';
 import { reportActionError } from '../../features/tasks/taskActions';
+import { captureEntry, parseCaptureDate } from '../../domain/capture';
+import { useToday } from '../../state/clock';
+import { openQuickAdd } from '../../state/quickAddStore';
 import { useNoteFolders, useNotes, useStatuses, useTasks } from '../../state/liveData';
 import { useMediaQuery } from '../../state/media';
 import { setNotePanelOpen, useNotePanelOpen } from '../../state/notePanel';
@@ -114,6 +117,7 @@ function NoteEditor({
   const repositories = useRepositories();
   const navigate = useNavigate();
   const location = useLocation();
+  const today = useToday();
   const [deleting, setDeleting] = useState(false);
   // ページなら親のノート（親が見つからなければ、このノートをふつうのノートとして扱う）
   const parent = note.parentId == null ? undefined : notes.find((n) => n.id === note.parentId);
@@ -150,6 +154,16 @@ function NoteEditor({
       reportActionError(error, `「${file.name}」を入れられませんでした。もう一度お試しください`);
       return null;
     }
+  }
+
+  /** 選んだ文字から、このノートと紐づいたタスクを作る（追加の小窓で確かめてから保存する） */
+  function createTaskFrom(text: string) {
+    const entry = captureEntry('', text);
+    if (entry === null) return;
+    openQuickAdd({
+      dueDate: parseCaptureDate(text, today),
+      draft: { ...entry, noteIds: [note.id] },
+    });
   }
 
   function save(patch: Parameters<typeof repositories.notes.update>[1]) {
@@ -269,6 +283,7 @@ function NoteEditor({
           label="本文"
           onSave={(body) => repositories.notes.update(note.id, { body })}
           onAddFile={addFile}
+          onCreateTask={createTaskFrom}
         />
         {/* 前後のページへ移るボタン（本文の下の中央。2026-12-18 の依頼）。ページがあるノートだけ */}
         {sequence.length > 1 && (

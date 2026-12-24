@@ -33,6 +33,11 @@
   --note-blue: #1d4ed8;
   --note-purple: #6d28d9;
   --note-gray: #5d6470;
+  /* ノート本文の蛍光ペン（上のどの文字色を重ねても 4.5:1 以上） */
+  --mark-yellow: #fef3a0;
+  --mark-green: #d3f9e0;
+  --mark-blue: #def3ff;
+  --mark-pink: #ffeaf4;
 
   --font-sans:
     'Segoe UI', -apple-system, BlinkMacSystemFont, 'Hiragino Sans', 'Hiragino Kaku Gothic ProN',
@@ -70,6 +75,10 @@ html.dark {
   --note-blue: #93c5fd;
   --note-purple: #c4b5fd;
   --note-gray: #a1a1aa;
+  --mark-yellow: #423a10;
+  --mark-green: #12402a;
+  --mark-blue: #153a5a;
+  --mark-pink: #55203a;
   --color-red-50: color-mix(in oklab, #ef4444 14%, #1f1f22);
   --color-red-100: color-mix(in oklab, #ef4444 24%, #1f1f22);
   --color-red-200: color-mix(in oklab, #ef4444 34%, #1f1f22);
@@ -244,6 +253,110 @@ html.dark {
   }
   .rich-text a {
     cursor: pointer;
+  }
+  .rich-text mark {
+    background-color: var(--mark-yellow);
+    color: inherit;
+    border-radius: 0.125rem;
+  }
+  /* チェックリスト。チェックの間は 24px 以上あける（押し間違えないように） */
+  .rich-text ul[data-type='taskList'] {
+    list-style: none;
+    padding-left: 0.25em;
+  }
+  .rich-text ul[data-type='taskList'] > li {
+    display: flex;
+    align-items: flex-start;
+    gap: 0.5em;
+    min-height: 1.5rem;
+  }
+  .rich-text ul[data-type='taskList'] > li > label {
+    position: relative;
+    display: flex;
+    flex: none;
+    align-items: center;
+    height: 1.2em;
+  }
+  .rich-text ul[data-type='taskList'] input {
+    width: 1rem;
+    height: 1rem;
+    accent-color: var(--color-ai);
+    cursor: pointer;
+  }
+  .rich-text ul[data-type='taskList'] > li > div {
+    flex: 1;
+    min-width: 0;
+  }
+  .rich-text ul[data-type='taskList'] > li[data-checked='true'] > div > p:first-child {
+    color: var(--color-ink-muted);
+    text-decoration: line-through;
+  }
+  /* ▶ で開く欄 */
+  .rich-text [data-type='details'] {
+    display: flex;
+    align-items: flex-start;
+    gap: 0.25em;
+  }
+  .rich-text [data-type='details'] > button {
+    display: inline-flex;
+    flex: none;
+    align-items: center;
+    justify-content: center;
+    width: 1.5rem;
+    height: 1.5rem;
+    margin-top: calc((1.2em - 1.5rem) / 2);
+    border-radius: 0.25rem;
+    cursor: pointer;
+  }
+  .rich-text [data-type='details'] > button:hover {
+    background-color: var(--color-paper-sunken);
+  }
+  .rich-text [data-type='details'] > button::before {
+    content: '';
+    width: 0.5rem;
+    height: 0.625rem;
+    background-color: var(--color-ink-muted);
+    clip-path: polygon(0 0, 100% 50%, 0 100%);
+  }
+  .rich-text [data-type='details'].is-open > button::before {
+    transform: rotate(90deg);
+  }
+  .rich-text [data-type='details'] > div {
+    flex: 1;
+    min-width: 0;
+  }
+  .rich-text [data-type='details'] summary {
+    display: block;
+  }
+  .rich-text [data-type='details'] summary:has(> br:only-child)::before {
+    content: '見出し';
+    float: left;
+    height: 0;
+    color: var(--color-ink-muted);
+    pointer-events: none;
+  }
+  .rich-text [data-type='detailsContent'] {
+    margin-top: 0.5em;
+  }
+  .rich-text [data-type='detailsContent'] > * + * {
+    margin-top: 0.5em;
+  }
+  /* 本文の中の検索で見つけた文字 */
+  .rich-text .note-search-match {
+    background-color: #fde68a;
+    color: #1f1f1f;
+  }
+  .rich-text .note-search-current {
+    background-color: #fdba74;
+  }
+  .rich-text th,
+  .rich-text td {
+    min-width: 5rem;
+    text-align: left;
+    vertical-align: top;
+  }
+  .rich-text .selectedCell {
+    background-color: var(--color-ai-soft);
   }
   .markdown table {
     border-collapse: collapse;

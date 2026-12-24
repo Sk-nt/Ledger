@@ -20,6 +20,7 @@ import {
   ChevronDown as LuChevronDown,
   ChevronLeft as LuChevronLeft,
   ChevronRight as LuChevronRight,
+  ChevronUp as LuChevronUp,
   Circle as LuCircle,
   CircleCheck as LuCircleCheck,
   CircleCheckBig as LuCircleCheckBig,
@@ -36,11 +37,15 @@ import {
   Folder as LuFolder,
   FolderOpen as LuFolderOpen,
   Funnel as LuFunnel,
+  Highlighter as LuHighlighter,
   Italic as LuItalic,
   Keyboard as LuKeyboard,
   LayoutGrid as LuLayoutGrid,
+  LayoutTemplate as LuLayoutTemplate,
   LetterB as LuLetterB,
   List as LuList,
+  ListChecks as LuListChecks,
+  ListCollapse as LuListCollapse,
   ListOrdered as LuListOrdered,
   ListTodo as LuListTodo,
   LoaderCircle as LuLoaderCircle,
@@ -61,6 +66,7 @@ import {
   Repeat as LuRepeat,
   RotateCcw as LuRotateCcw,
   RotateCwClock as LuRotateCwClock,
+  Scissors as LuScissors,
   Search as LuSearch,
   SearchX as LuSearchX,
   Settings as LuSettings,
@@ -68,6 +74,7 @@ import {
   SquareFunction as LuSquareFunction,
   Strikethrough as LuStrikethrough,
   Sun as LuSun,
+  Table as LuTable,
   Tag as LuTag,
   TextAlignCenter as LuTextAlignCenter,
   TextAlignEnd as LuTextAlignEnd,
@@ -133,6 +140,14 @@ export const CardsIcon = /*#__PURE__*/ icon(LuLayoutGrid, 'CardsIcon');
 export const CaretDownIcon = /*#__PURE__*/ icon(LuChevronDown, 'CaretDownIcon');
 export const CaretLeftIcon = /*#__PURE__*/ icon(LuChevronLeft, 'CaretLeftIcon');
 export const CaretRightIcon = /*#__PURE__*/ icon(LuChevronRight, 'CaretRightIcon');
+export const CaretUpIcon = /*#__PURE__*/ icon(LuChevronUp, 'CaretUpIcon');
+/** ノートの書式のボタン（2026-12-24） */
+export const HighlighterIcon = /*#__PURE__*/ icon(LuHighlighter, 'HighlighterIcon');
+export const LayoutTemplateIcon = /*#__PURE__*/ icon(LuLayoutTemplate, 'LayoutTemplateIcon');
+export const ListChecksIcon = /*#__PURE__*/ icon(LuListChecks, 'ListChecksIcon');
+export const ListCollapseIcon = /*#__PURE__*/ icon(LuListCollapse, 'ListCollapseIcon');
+export const ScissorsIcon = /*#__PURE__*/ icon(LuScissors, 'ScissorsIcon');
+export const TableIcon = /*#__PURE__*/ icon(LuTable, 'TableIcon');
 export const CheckCircleIcon = /*#__PURE__*/ icon(LuCircleCheck, 'CheckCircleIcon');
 export const CheckIcon = /*#__PURE__*/ icon(LuCheck, 'CheckIcon');
 export const ClipboardCopyIcon = /*#__PURE__*/ icon(LuClipboardCopy, 'ClipboardCopyIcon');

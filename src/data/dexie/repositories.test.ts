@@ -814,3 +814,22 @@ describe('ノートのページと写真・PDF', () => {
     expect((await repos.notes.list()).map((n) => n.id)).toEqual([root.id]);
   });
 });
+
+describe('ノートのテンプレート', () => {
+  it('名前順に並び、名前を変えられ、消しても元に戻せる', async () => {
+    const minutes = await repos.noteTemplates.create({ name: ' 議事録 ', body: '<p>議題</p>' });
+    await repos.noteTemplates.create({ name: 'あいさつ', body: '<p>お世話になります</p>' });
+    expect((await repos.noteTemplates.list()).map((t) => t.name)).toEqual(['あいさつ', '議事録']);
+
+    await repos.noteTemplates.rename(minutes.id, '会議のメモ');
+    const [, renamed] = await repos.noteTemplates.list();
+    expect(renamed).toMatchObject({ name: '会議のメモ', body: '<p>議題</p>' });
+    await expectDomainError(repos.noteTemplates.create({ name: ' ', body: '' }), 'validation');
+
+    if (!renamed) throw new Error('テンプレートがありません');
+    await repos.noteTemplates.remove(renamed.id);
+    expect(await repos.noteTemplates.list()).toHaveLength(1);
+    await repos.noteTemplates.restore(renamed);
+    expect(await repos.noteTemplates.list()).toContainEqual(renamed);
+  });
+});
