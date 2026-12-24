@@ -312,117 +312,117 @@ function NoteEditor({
       </div>
 
       {/* 閉じていても描いて隠しておく（開くときは見せて動かすだけ。2026-12-24 の依頼） */}
-        <aside
-          id={panelId}
-          aria-label="ノートの設定"
-          onKeyDown={(event) => {
-            if (!wideScreen && event.key === 'Escape' && !event.defaultPrevented) {
-              setShowPanel(false);
-            }
-          }}
-          inert={!showPanel}
-          aria-hidden={!showPanel || undefined}
-          className={cx(
-            // 上の設定・ページの一覧・下の削除ボタンを縦に並べ、ページの一覧だけをスクロールする（2026-12-18 の依頼）
-            'flex w-80 shrink-0 flex-col gap-6 overflow-hidden border-l border-line bg-paper px-4 py-4',
-            !wideScreen && 'fixed inset-y-0 right-0 z-30 max-w-[85vw] shadow-xl',
-            // 閉じたら場所を取らずに重ねる（本文の幅は押した瞬間に 1 回だけ変わる）
-            wideScreen && !showPanel && 'absolute inset-y-0 right-0 z-30',
-            !showPanel && 'invisible will-change-transform',
-            panelMotion === 'in' && 'animate-panel-right-in',
-            panelMotion === 'out' && 'animate-panel-right-out',
+      <aside
+        id={panelId}
+        aria-label="ノートの設定"
+        onKeyDown={(event) => {
+          if (!wideScreen && event.key === 'Escape' && !event.defaultPrevented) {
+            setShowPanel(false);
+          }
+        }}
+        inert={!showPanel}
+        aria-hidden={!showPanel || undefined}
+        className={cx(
+          // 上の設定・ページの一覧・下の削除ボタンを縦に並べ、ページの一覧だけをスクロールする（2026-12-18 の依頼）
+          'flex w-80 shrink-0 flex-col gap-6 overflow-hidden border-l border-line bg-paper px-4 py-4',
+          !wideScreen && 'fixed inset-y-0 right-0 z-30 max-w-[85vw] shadow-xl',
+          // 閉じたら場所を取らずに重ねる（本文の幅は押した瞬間に 1 回だけ変わる）
+          wideScreen && !showPanel && 'absolute inset-y-0 right-0 z-30',
+          !showPanel && 'invisible will-change-transform',
+          panelMotion === 'in' && 'animate-panel-right-in',
+          panelMotion === 'out' && 'animate-panel-right-out',
+        )}
+      >
+        {/* 上の設定。ふだんはスクロールしないが、画面が低くて入りきらないときだけこの中でスクロールする */}
+        <div className="max-h-[60%] shrink-0 space-y-6 overflow-y-auto">
+          {!wideScreen && (
+            <div className="flex justify-end">
+              <Button
+                variant="ghost"
+                aria-label="ノートの設定を閉じる"
+                className="px-2"
+                onClick={() => {
+                  setShowPanel(false);
+                }}
+              >
+                <X aria-hidden="true" className="size-4" />
+              </Button>
+            </div>
           )}
-        >
-          {/* 上の設定。ふだんはスクロールしないが、画面が低くて入りきらないときだけこの中でスクロールする */}
-          <div className="max-h-[60%] shrink-0 space-y-6 overflow-y-auto">
-            {!wideScreen && (
-              <div className="flex justify-end">
-                <Button
-                  variant="ghost"
-                  aria-label="ノートの設定を閉じる"
-                  className="px-2"
-                  onClick={() => {
-                    setShowPanel(false);
-                  }}
-                >
-                  <X aria-hidden="true" className="size-4" />
-                </Button>
-              </div>
-            )}
-            <section aria-labelledby="note-place-heading" className="space-y-2">
-              <div className="flex items-center justify-between gap-2">
-                <h2 id="note-place-heading" className="text-sm font-medium text-ink">
-                  フォルダ
-                </h2>
-              </div>
-              <nav aria-label="ノートの場所" className="text-xs text-ink-muted">
-                <ol className="flex flex-wrap items-center gap-1">
-                  <li className="flex items-center gap-1">
-                    <Link to="/notes" className="hover:text-ink hover:underline">
-                      すべてのノート
+          <section aria-labelledby="note-place-heading" className="space-y-2">
+            <div className="flex items-center justify-between gap-2">
+              <h2 id="note-place-heading" className="text-sm font-medium text-ink">
+                フォルダ
+              </h2>
+            </div>
+            <nav aria-label="ノートの場所" className="text-xs text-ink-muted">
+              <ol className="flex flex-wrap items-center gap-1">
+                <li className="flex items-center gap-1">
+                  <Link to="/notes" className="hover:text-ink hover:underline">
+                    すべてのノート
+                  </Link>
+                </li>
+                {path.map((folder) => (
+                  <li key={folder.id} className="flex items-center gap-1">
+                    <span aria-hidden="true">/</span>
+                    <Link
+                      to={`/notes/folders/${folder.id}`}
+                      className="hover:text-ink hover:underline"
+                    >
+                      {folder.name}
                     </Link>
                   </li>
-                  {path.map((folder) => (
-                    <li key={folder.id} className="flex items-center gap-1">
-                      <span aria-hidden="true">/</span>
-                      <Link
-                        to={`/notes/folders/${folder.id}`}
-                        className="hover:text-ink hover:underline"
-                      >
-                        {folder.name}
-                      </Link>
-                    </li>
-                  ))}
-                </ol>
-              </nav>
-              {parent ? (
-                // ページの場所は親のノートで決まる（フォルダは親のノートで変える）
-                <p className="text-xs text-ink-muted">
-                  <Link
-                    to={`/notes/${parent.id}`}
-                    className="text-ink underline underline-offset-2 hover:decoration-2"
-                  >
-                    {noteTitle(parent)}
-                  </Link>
-                  のページ
-                </p>
-              ) : (
-                <FolderPicker
-                  folders={folders}
-                  value={note.folderId}
-                  onChange={(folderId) => {
-                    save({ folderId });
-                  }}
-                />
-              )}
-            </section>
+                ))}
+              </ol>
+            </nav>
+            {parent ? (
+              // ページの場所は親のノートで決まる（フォルダは親のノートで変える）
+              <p className="text-xs text-ink-muted">
+                <Link
+                  to={`/notes/${parent.id}`}
+                  className="text-ink underline underline-offset-2 hover:decoration-2"
+                >
+                  {noteTitle(parent)}
+                </Link>
+                のページ
+              </p>
+            ) : (
+              <FolderPicker
+                folders={folders}
+                value={note.folderId}
+                onChange={(folderId) => {
+                  save({ folderId });
+                }}
+              />
+            )}
+          </section>
 
-            <LinkedTasks
-              note={note}
-              tasks={tasks}
-              statuses={statuses}
-              onChange={(taskIds) => {
-                save({ taskIds });
-              }}
-            />
-          </div>
+          <LinkedTasks
+            note={note}
+            tasks={tasks}
+            statuses={statuses}
+            onChange={(taskIds) => {
+              save({ taskIds });
+            }}
+          />
+        </div>
 
-          <NotePages root={root} current={note} notes={notes} />
+        <NotePages root={root} current={note} notes={notes} />
 
-          {/* 下に固定 */}
-          <div className="shrink-0 space-y-3 border-t border-line pt-4">
-            <p className="text-xs text-ink-muted">{`更新 ${formatUpdatedAt(note.updatedAt)}`}</p>
-            <Button
-              className="text-red-700"
-              onClick={() => {
-                setDeleting(true);
-              }}
-            >
-              <Trash2 aria-hidden="true" className="size-4" />
-              {parent ? 'このページを削除' : 'このノートを削除'}
-            </Button>
-          </div>
-        </aside>
+        {/* 下に固定 */}
+        <div className="shrink-0 space-y-3 border-t border-line pt-4">
+          <p className="text-xs text-ink-muted">{`更新 ${formatUpdatedAt(note.updatedAt)}`}</p>
+          <Button
+            className="text-red-700"
+            onClick={() => {
+              setDeleting(true);
+            }}
+          >
+            <Trash2 aria-hidden="true" className="size-4" />
+            {parent ? 'このページを削除' : 'このノートを削除'}
+          </Button>
+        </div>
+      </aside>
 
       <ConfirmDialog
         open={deleting}

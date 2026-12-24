@@ -353,15 +353,15 @@ export function Sidebar({ onNavigate, drawer = false }: SidebarProps & { drawer?
           !drawer && motion === 'out' && 'animate-panel-out',
         )}
       >
-          {area === 'settings' ? (
-            <SettingsLinks onNavigate={onNavigate} headingClassName={AREA_HEADING_CLASS} />
-          ) : area === 'notes' ? (
-            <NoteLinks onNavigate={onNavigate} headingClassName={AREA_HEADING_CLASS} />
-          ) : area === 'calendar' ? (
-            <CalendarLinks onNavigate={onNavigate} />
-          ) : (
-            <TaskLinks onNavigate={onNavigate} />
-          )}
+        {area === 'settings' ? (
+          <SettingsLinks onNavigate={onNavigate} headingClassName={AREA_HEADING_CLASS} />
+        ) : area === 'notes' ? (
+          <NoteLinks onNavigate={onNavigate} headingClassName={AREA_HEADING_CLASS} />
+        ) : area === 'calendar' ? (
+          <CalendarLinks onNavigate={onNavigate} />
+        ) : (
+          <TaskLinks onNavigate={onNavigate} />
+        )}
       </div>
     </nav>
   );
