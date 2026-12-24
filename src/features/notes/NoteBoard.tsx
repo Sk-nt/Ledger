@@ -633,7 +633,7 @@ export function NoteBoard({
                     <h2 id={folderHeadingId} className="text-sm font-medium text-ink-muted">
                       フォルダ
                     </h2>
-                    <ul className="grid grid-cols-[repeat(auto-fill,minmax(12rem,1fr))] gap-3">
+                    <ul className="grid grid-cols-[repeat(auto-fill,minmax(min(12rem,calc(50%_-_0.375rem)),1fr))] gap-3">
                       {shownFolders.map((folder) => (
                         <li key={folder.id}>
                           <ContextMenu.Root>
@@ -766,7 +766,7 @@ export function NoteBoard({
                     ) : (
                       <ul
                         aria-label={`${title}のノート`}
-                        className="grid grid-cols-[repeat(auto-fill,minmax(11rem,1fr))] gap-3"
+                        className="grid grid-cols-[repeat(auto-fill,minmax(min(11rem,calc(50%_-_0.375rem)),1fr))] gap-3"
                       >
                         {notes.map((note) => (
                           <li key={note.id}>

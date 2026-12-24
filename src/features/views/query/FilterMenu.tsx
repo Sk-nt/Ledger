@@ -5,7 +5,7 @@ import {
   TrashIcon as Trash,
   XIcon as X,
 } from '../../../components/icons';
-import { useId } from 'react';
+import { useId, type ReactNode } from 'react';
 import { Button } from '../../../components/ui/Button';
 import { COLUMN_LABELS } from '../../../domain/columns';
 import {
@@ -153,14 +153,24 @@ export function FilterMenu({
   tags,
   projects,
   onChange,
+  compact,
 }: {
   filters: readonly FilterCondition[];
   statuses: readonly StatusDef[];
   tags: readonly Tag[];
   projects: readonly Project[];
   onChange: (filters: FilterCondition[]) => void;
+  /** 狭い幅のとき：ステータスなどの選択も、この欄の上に入れる */
+  compact?: {
+    quick: ReactNode;
+    /** ボタンで選んだものも含む、条件の数 */
+    count: number;
+    onClear: () => void;
+  };
 }) {
   const headingId = useId();
+  const name = compact ? 'フィルター' : '詳細なフィルター';
+  const count = compact ? compact.count : filters.length;
 
   function update(id: string, patch: Partial<FilterCondition>) {
     onChange(filters.map((f) => (f.id === id ? { ...f, ...patch } : f)));
@@ -172,16 +182,16 @@ export function FilterMenu({
           （aria-label にすると、見えている数字と名前が食い違うと判定される） */}
       <Popover.Trigger asChild>
         <Button
-          variant={filters.length > 0 ? 'primary' : 'secondary'}
-          title="詳細なフィルター"
-          className="px-2.5"
+          variant={count > 0 ? 'primary' : 'secondary'}
+          title={name}
+          className="shrink-0 px-2.5"
         >
           <ListFilter aria-hidden="true" className="size-4" />
-          <span className="sr-only">詳細なフィルター</span>
-          {filters.length > 0 && (
+          <span className="sr-only">{name}</span>
+          {count > 0 && (
             <span className="text-xs tabular-nums">
               <span className="sr-only">（</span>
-              {filters.length}
+              {count}
               <span className="sr-only">）</span>
             </span>
           )}
@@ -192,17 +202,20 @@ export function FilterMenu({
           align="start"
           sideOffset={6}
           aria-labelledby={headingId}
-          className="z-30 w-[min(40rem,calc(100vw-1.5rem))] space-y-3 rounded-lg bg-paper-raised p-3 shadow-xl ring-1 ring-line focus:outline-none"
+          className="z-30 w-[min(40rem,calc(100vw-1.5rem))] max-h-(--radix-popover-content-available-height) space-y-3 overflow-y-auto rounded-lg bg-paper-raised p-3 shadow-xl ring-1 ring-line focus:outline-none"
         >
           <div className="flex items-center justify-between gap-2">
             <p id={headingId} className="text-xs font-medium text-ink-muted">
-              詳細なフィルター（すべての条件に合うタスクを表示）
+              {name}（すべての条件に合うタスクを表示）
             </p>
             <Popover.Close aria-label="フィルターの設定を閉じる" className={CLOSE_BUTTON_CLASS}>
               <X aria-hidden="true" className="size-4" />
             </Popover.Close>
           </div>
-          {filters.length === 0 && <p className="text-sm text-ink-muted">条件はまだありません。</p>}
+          {compact?.quick}
+          {!compact && filters.length === 0 && (
+            <p className="text-sm text-ink-muted">条件はまだありません。</p>
+          )}
           <ol className="space-y-2.5">
             {filters.map((condition, index) => {
               const n = String(index + 1);
@@ -294,11 +307,12 @@ export function FilterMenu({
               <Plus aria-hidden="true" className="size-4" />
               条件を追加
             </Button>
-            {filters.length > 0 && (
+            {count > 0 && (
               <Button
                 variant="ghost"
                 onClick={() => {
-                  onChange([]);
+                  if (compact) compact.onClear();
+                  else onChange([]);
                 }}
               >
                 すべて削除

@@ -140,7 +140,7 @@ export function NoteLinks({
   return (
     // 見出しと「すべてのノート」の間は、Tasks の「すべてのタスク」と同じ（space-y-4）
     <section aria-labelledby="sidebar-notes-heading" className="space-y-4">
-      <div className="flex items-center justify-between pr-1">
+      <div className="flex items-center justify-between pr-1 in-data-drawer:pr-11">
         <h2 id="sidebar-notes-heading" className={headingClassName}>
           Notes
         </h2>

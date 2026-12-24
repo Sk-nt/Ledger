@@ -255,3 +255,72 @@ test('Ctrl＋F で本文の中を探し、閉じた折りたたみの中も開�
   await expect(body.locator('.note-search-match')).toHaveCount(0);
   await expect(body).toBeFocused();
 });
+
+test('折りたたみにマウスを乗せると、見出しと中身を細い線で囲む', async ({ page }) => {
+  await newNote(page, '範囲');
+  const body = bodyOf(page);
+  await toolbarOf(page).getByRole('button', { name: '折りたたみ' }).click();
+  await page.keyboard.type('見出しの文字');
+  const details = body.locator('[data-type="details"]');
+  await page.mouse.move(0, 0);
+  await expect(details).toHaveCSS('outline-color', 'rgba(0, 0, 0, 0)');
+  await body.getByText('見出しの文字').hover();
+  await expect(details).not.toHaveCSS('outline-color', 'rgba(0, 0, 0, 0)');
+  await expect(details).toHaveCSS('outline-width', '1px');
+});
+
+test('リンクをカードで入れ、タイトルが自動で付き、直す・消すができる', async ({ page }) => {
+  await newNote(page, '会議');
+  const body = bodyOf(page);
+  const add = toolbarOf(page).getByRole('button', { name: 'リンクを入れる' });
+  await add.click();
+  const form = page.getByRole('dialog', { name: 'リンクを入れる' });
+  const url = form.getByRole('textbox', { name: 'URL' });
+  await expect(url).toBeFocused();
+  await url.fill('会議');
+  await url.press('Enter');
+  await expect(form.getByRole('alert')).toHaveText('URL を確かめてください');
+
+  // コピーした内容にページ名が入っていれば、それをタイトルにする
+  await url.evaluate((element) => {
+    const data = new DataTransfer();
+    data.setData('text/html', '<a href="https://meet.google.com/abc-defg-hij">Meet - 定例会議</a>');
+    element.dispatchEvent(
+      new ClipboardEvent('paste', { clipboardData: data, bubbles: true, cancelable: true }),
+    );
+  });
+  await url.fill('https://meet.google.com/abc-defg-hij');
+  await expect(form.getByRole('textbox', { name: 'タイトル' })).toHaveValue('Meet - 定例会議');
+  await url.press('Enter');
+  await expect(form).toBeHidden();
+  const link = body.getByRole('link', { name: /^Meet - 定例会議/ });
+  await expect(link).toContainText('meet.google.com');
+  await expect(link).toHaveAttribute('href', 'https://meet.google.com/abc-defg-hij');
+  await expectAccessible(page, 'リンクのカード');
+
+  // 押すと、別のタブで 1 つだけ開く
+  await page.context().route('https://meet.google.com/**', (route) =>
+    route.fulfill({ contentType: 'text/html', body: '<title>Meet</title>' }),
+  );
+  const popup = page.waitForEvent('popup');
+  await link.click();
+  await popup;
+  expect(page.context().pages()).toHaveLength(2);
+
+  await body.getByRole('button', { name: 'リンク「Meet - 定例会議」を編集' }).click();
+  const edit = page.getByRole('dialog', { name: 'リンクを編集' });
+  await edit.getByRole('textbox', { name: 'タイトル' }).fill('IFM の会議');
+  await edit.getByRole('button', { name: '保存する' }).click();
+  await expect(body.getByRole('link', { name: /^IFM の会議/ })).toBeVisible();
+
+  // 開き直しても残る
+  await openAllNotes(page);
+  await page
+    .getByRole('main')
+    .getByRole('link', { name: /^会議/ })
+    .dblclick();
+  await expect(body.getByRole('link', { name: /^IFM の会議/ })).toBeVisible();
+  await body.getByRole('button', { name: 'リンク「IFM の会議」を編集' }).click();
+  await edit.getByRole('button', { name: '削除' }).click();
+  await expect(body.getByRole('link')).toHaveCount(0);
+});

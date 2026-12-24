@@ -41,7 +41,9 @@ import { reportActionError } from '../tasks/taskActions';
 import { copySelection } from './editor/copySelection';
 import { NoteHighlight } from './editor/highlight';
 import { HighlightButton } from './editor/HighlightButton';
+import { LinkButton } from './editor/LinkButton';
 import { NOTE_DETAILS_EXTENSIONS, toggleNoteDetails } from './editor/noteDetails';
+import { NoteLinkNode } from './editor/noteLink';
 import { NoteSearch } from './editor/noteSearch';
 import { NoteSearchBar } from './editor/NoteSearchBar';
 import { hasTextSelection, selectedHtml, selectedText } from './editor/selection';
@@ -226,6 +228,7 @@ function EditorBody({
         alignments: ['left', 'center', 'right'],
       }),
       NoteFileNode,
+      NoteLinkNode,
       // 2026-12-24 の依頼：蛍光ペン・チェックリスト・表・▶ で開く欄・本文の中の検索
       NoteHighlight,
       TaskList,
@@ -611,6 +614,7 @@ function Toolbar({
         <ListCollapse aria-hidden="true" className="size-4" />
       </MarkButton>
       <TableButton editor={editor} inTable={state.table} />
+      <LinkButton editor={editor} />
       <Separator />
       <MarkButton
         label="左そろえ"

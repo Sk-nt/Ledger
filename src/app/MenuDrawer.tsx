@@ -75,13 +75,14 @@ export function MenuDrawer({
         inert={!open}
         data-open={open || undefined}
         data-side-panel=""
+        data-drawer=""
         className="menu-drawer fixed inset-y-0 left-0 z-50 w-80 max-w-[90vw] bg-paper-sunken shadow-xl"
       >
         <Button
           ref={closeRef}
           variant="ghost"
           aria-label="メニューを閉じる"
-          className="absolute top-3 right-3 z-10 px-2"
+          className="absolute top-4 right-3 z-10 px-2"
           onClick={onClose}
         >
           <X aria-hidden="true" className="size-4" />

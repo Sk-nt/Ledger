@@ -1,10 +1,6 @@
-import {
-  GearSixIcon as Gear,
-  ListIcon as Menu,
-  MagnifyingGlassIcon as MagnifyingGlass,
-} from '../components/icons';
+import { ListIcon as Menu } from '../components/icons';
 import { lazy, Suspense, useRef, useState, type RefObject } from 'react';
-import { Link, Outlet, useLocation } from 'react-router';
+import { Outlet, useLocation } from 'react-router';
 import { Button } from '../components/ui/Button';
 import { ErrorState } from '../components/ui/States';
 import { Toaster } from '../components/ui/Toaster';
@@ -32,7 +28,6 @@ import { useTaskPanel } from '../state/taskPanel';
 import { useShortcutsOpen } from '../state/shortcutsStore';
 
 import { cx } from '../lib/cx';
-import { setPaletteOpen } from '../state/paletteStore';
 import { useEventDialog } from '../state/eventDialog';
 import { AppErrorBoundary } from './AppErrorBoundary';
 import { HeaderSlotProvider } from './headerSlot';
@@ -62,8 +57,8 @@ const QUICK_CALENDAR_QUERY = '(min-width: 1440px)';
 const DESKTOP_QUERY = '(min-width: 768px)';
 
 /**
- * 画面上部のバー。左に画面ごとの差し込み口（スマホではその前にメニューとロゴ）、右に検索・設定（スマホだけ。
- * PC では左のサイドバーにある）。表示形式の切り替えは、2026-12-18 の依頼で各タスクの画面の見出しの右（＋の左）へ移した
+ * 画面上部のバー。画面ごとの差し込み口（スマホではその前にメニューとロゴ）。検索と設定は、
+ * PC では左のサイドバー、スマホではメニューの中にある（右上のボタンは 2026-12-24 の依頼でやめた）。表示形式の切り替えは、2026-12-18 の依頼で各タスクの画面の見出しの右（＋の左）へ移した
  */
 function AppHeader({
   onSlot,
@@ -89,7 +84,7 @@ function AppHeader({
         !editingNote && 'md:hidden',
       )}
     >
-      <div className="flex flex-wrap items-center gap-x-3 gap-y-2 px-3 py-2 sm:px-5">
+      <div className="flex items-center px-3 py-2 sm:px-5">
         <div className="flex min-w-0 flex-1 basis-0 items-center gap-2">
           <Button
             ref={menuToggleRef}
@@ -108,27 +103,6 @@ function AppHeader({
           </span>
           {/* ノートを開いているときは、ここにタイトルが入る */}
           <div ref={onSlot} className="flex min-w-0 flex-1 items-center gap-2 empty:hidden" />
-        </div>
-        <div className="flex shrink-0 items-center justify-end gap-1">
-          <button
-            type="button"
-            aria-label="検索"
-            title="検索"
-            onClick={() => {
-              setPaletteOpen(true);
-            }}
-            className="inline-flex size-9 shrink-0 items-center justify-center rounded-md text-ink-muted hover:bg-paper-sunken hover:text-ink md:hidden"
-          >
-            <MagnifyingGlass aria-hidden="true" className="size-5" />
-          </button>
-          <Link
-            to="/settings"
-            aria-label="設定"
-            title="設定"
-            className="inline-flex size-9 shrink-0 items-center justify-center rounded-md text-ink-muted hover:bg-paper-sunken hover:text-ink md:hidden"
-          >
-            <Gear aria-hidden="true" className="size-5" />
-          </Link>
         </div>
       </div>
     </header>

@@ -6,6 +6,7 @@ import {
   ArrowLeft as LuArrowLeft,
   ArrowRight as LuArrowRight,
   ArrowUp as LuArrowUp,
+  ArrowUpDown as LuArrowUpDown,
   Bell as LuBell,
   BookOpen as LuBookOpen,
   Calendar as LuCalendar,
@@ -43,6 +44,7 @@ import {
   LayoutGrid as LuLayoutGrid,
   LayoutTemplate as LuLayoutTemplate,
   LetterB as LuLetterB,
+  Link as LuLink,
   List as LuList,
   ListChecks as LuListChecks,
   ListCollapse as LuListCollapse,
@@ -167,6 +169,9 @@ export const FolderOpenIcon = /*#__PURE__*/ icon(LuFolderOpen, 'FolderOpenIcon')
 export const FolderSimpleIcon = /*#__PURE__*/ icon(LuFolder, 'FolderSimpleIcon');
 export const FunnelIcon = /*#__PURE__*/ icon(LuFunnel, 'FunnelIcon');
 export const GearSixIcon = /*#__PURE__*/ icon(LuSettings, 'GearSixIcon');
+export const LinkIcon = /*#__PURE__*/ icon(LuLink, 'LinkIcon');
+/** 並び替え */
+export const ArrowUpDownIcon = /*#__PURE__*/ icon(LuArrowUpDown, 'ArrowUpDownIcon');
 export const KeyboardIcon = /*#__PURE__*/ icon(LuKeyboard, 'KeyboardIcon');
 export const ListBulletsIcon = /*#__PURE__*/ icon(LuList, 'ListBulletsIcon');
 /** すべてのタスク */

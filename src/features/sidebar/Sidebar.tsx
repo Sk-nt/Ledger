@@ -248,6 +248,7 @@ function ProjectLinks({ onNavigate }: SidebarProps) {
 
 /** 「Tasks」「Notes」「Calendar」「設定」の見出し（パネルでいちばん大きい） */
 const AREA_HEADING_CLASS = 'px-2.5 text-base font-bold text-ink';
+/* 見出しの行の in-data-drawer:pr-11 は、スマホのメニューの右上の × と「＋」が重ならないための余白 */
 /** その中の区切り（「プロジェクト」「リスト」）の見出し。大きい見出しより小さく、文字は黒（2026-12-17 の依頼） */
 const SECTION_HEADING_CLASS = 'px-2.5 text-xs font-semibold text-ink';
 
@@ -255,7 +256,7 @@ const SECTION_HEADING_CLASS = 'px-2.5 text-xs font-semibold text-ink';
 function TaskLinks({ onNavigate }: SidebarProps) {
   return (
     <section aria-labelledby="sidebar-tasks-heading" className="space-y-4">
-      <div className="flex items-center justify-between pr-1">
+      <div className="flex items-center justify-between pr-1 in-data-drawer:pr-11">
         <h2 id="sidebar-tasks-heading" className={AREA_HEADING_CLASS}>
           Tasks
         </h2>
@@ -286,7 +287,7 @@ function CalendarLinks({ onNavigate }: SidebarProps) {
   const today = useToday();
   return (
     <section aria-labelledby="sidebar-calendar-heading" className="space-y-4">
-      <div className="flex items-center justify-between pr-1">
+      <div className="flex items-center justify-between pr-1 in-data-drawer:pr-11">
         <h2 id="sidebar-calendar-heading" className={AREA_HEADING_CLASS}>
           Calendar
         </h2>
