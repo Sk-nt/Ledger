@@ -147,7 +147,10 @@ test.describe('パソコンの幅', () => {
     await dialog.getByRole('textbox', { name: 'タイトル' }).fill('動きの予定');
     await dialog.getByRole('button', { name: '保存' }).click();
     await expect(dialog).toBeHidden();
-    const event = page.getByRole('main').getByRole('button', { name: /^動きの予定/ }).first();
+    const event = page
+      .getByRole('main')
+      .getByRole('button', { name: /^動きの予定/ })
+      .first();
     await event.click();
     await expectSlideIn(page);
     await expect(dialog.getByRole('button', { name: '予定を編集' })).toBeVisible();
