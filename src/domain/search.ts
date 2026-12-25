@@ -69,7 +69,7 @@ export function highlightParts(
   chars.forEach((char, index) => {
     const converted = normalizeForSearch(char);
     normalized += converted;
-    for (let i = 0; i < converted.length; i += 1) origin.push(index);
+    origin.push(...Array.from({ length: converted.length }, () => index));
   });
   const hits = new Set<number>();
   for (const term of terms) {
