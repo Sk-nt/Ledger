@@ -10,6 +10,7 @@ import { deleteTasksWithUndo } from '../tasks/taskActions';
 import { organizeActions } from './captureActions';
 import { CaptureContextMenu, type CaptureMenuTarget } from './CaptureContextMenu';
 import { CaptureEditDialog } from './CaptureEditDialog';
+import { Glow } from './Glow';
 import { InboxSection } from './InboxSection';
 import { SmallButton } from './SmallButton';
 import { AskingRow, WaitingRow } from './UndecidedRow';
@@ -185,11 +186,14 @@ export function UndecidedList({
         {rest > 0 && (
           <div className="border-t border-line py-2">
             <SmallButton
+              data-capture-more
               aria-expanded={showAll}
               onClick={() => {
                 setShowAll(!showAll);
               }}
+              className="relative isolate"
             >
+              <Glow className="inset-0 rounded-[7px]" />
               {showAll ? `${String(LIMIT)} 件だけにする` : `ほか ${String(rest)} 件を見る`}
             </SmallButton>
           </div>

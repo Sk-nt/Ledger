@@ -12,6 +12,7 @@ import type { DateOnly, Task } from '../../domain/types';
 import { cx } from '../../lib/cx';
 import { blockKeyboardContextMenuKey } from '../../lib/keyboardContextMenu';
 import { useRepositories } from '../../state/repositoriesContext';
+import { Glow } from './Glow';
 import { captureCardId, organizeActions, quickDates } from './captureActions';
 import { SMALL_BUTTON_CLASS, SmallButton } from './SmallButton';
 
@@ -194,6 +195,7 @@ function RowFrame({
           'before:absolute before:-inset-x-2 before:inset-y-0.5 before:-z-10 before:rounded-lg before:bg-ai-soft',
       )}
     >
+      <Glow className="-inset-x-2 inset-y-0.5 rounded-lg" />
       <div className="min-w-0 flex-1">
         <div className="flex items-center gap-1.5">
           <button

@@ -108,6 +108,40 @@ test('書いたものは、日付があればタスクに、なければ「ま�
   await expect(asking(page)).toHaveCount(2);
 });
 
+test('書いた文字が札になって、入った所まで飛ぶ（動きを減らす設定では飛ばない）', async ({ page }) => {
+  // 札は 0.6 秒で消えるので、出たことを控えておいて確かめる
+  await page.addInitScript(() => {
+    const seen: string[] = [];
+    Object.assign(window, { seenChips: seen });
+    new MutationObserver((records) => {
+      for (const node of records.flatMap((record) => [...record.addedNodes])) {
+        if (node instanceof HTMLElement && node.dataset.captureChip !== undefined) {
+          seen.push(node.textContent);
+        }
+      }
+    }).observe(document, { childList: true, subtree: true });
+  });
+  const seenChips = () =>
+    page.evaluate(() => (window as unknown as { seenChips: string[] }).seenChips);
+  await page.clock.setFixedTime(new Date(2026, 11, 25, 10, 0));
+  await page.goto('./');
+  await writeAll(page, ['一', '二', '三', '四']);
+  // 4 件目は畳まれているので、「ほか 1 件を見る」へ飛ぶ
+  await expect.poll(seenChips).toEqual(['一', '二', '三', '四']);
+  await write(page, '日報 今日');
+  await expect.poll(seenChips).toHaveLength(5);
+  // この画面にないものは飛ばない
+  await write(page, '面談 12/31');
+  await expect(page.getByText('「面談 12/31」を12月31日(木)のタスクにしました')).toBeVisible();
+  expect(await seenChips()).toHaveLength(5);
+  await expect(page.locator('[data-capture-chip]')).toHaveCount(0);
+
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await write(page, '五');
+  await expect(page.getByText('「五」を Inbox に入れました（全部で 5 件）')).toBeVisible();
+  expect(await seenChips()).toHaveLength(5);
+});
+
 test('メモは Tab で開き、タスクのメモにもノートの本文にもなる', async ({ page }) => {
   await logo(page).click();
   await expect(memo(page)).toHaveCount(0);

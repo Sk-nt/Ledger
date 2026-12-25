@@ -1,11 +1,12 @@
-import { useEffect, useEffectEvent, useRef, useState } from 'react';
+import { useEffect, useEffectEvent, useLayoutEffect, useRef, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router';
 import { ErrorState, LoadingState } from '../../components/ui/States';
 import { isWaiting, type CaptureEntry } from '../../domain/capture';
 import type { ID } from '../../domain/types';
-import { captureEntries } from '../../features/capture/captureActions';
+import { captureCardId, captureEntries } from '../../features/capture/captureActions';
 import { CaptureForm } from '../../features/capture/CaptureForm';
 import { CaptureResult } from '../../features/capture/CaptureResult';
+import { showLanding } from '../../features/capture/flyToList';
 import { TodayEventsCard } from '../../features/capture/TodayEventsCard';
 import { TodayTodoCard } from '../../features/capture/TodayTodoCard';
 import { UndecidedList } from '../../features/capture/UndecidedList';
@@ -14,6 +15,14 @@ import { useMediaQuery } from '../../state/media';
 import { useStatuses, useTasks, useUndecidedTasks } from '../../state/liveData';
 import { useRepositories } from '../../state/repositoriesContext';
 import { PageContainer } from './PageContainer';
+
+/** いま書いたもの。from は書いたときのタイトルの欄の位置（1 件ずつ書いたときだけ。札を飛ばすのに使う） */
+interface Created {
+  ids: readonly ID[];
+  from: DOMRect | null;
+}
+
+const NOTHING: Created = { ids: [], from: null };
 
 /**
  * Inbox の画面。アプリを開くと、最初にここが出る（2026-12-25 の依頼）。
@@ -26,7 +35,7 @@ export function CapturePage() {
   const tasks = useTasks();
   const statuses = useStatuses();
   // いま書いたもの（書く欄の下に、どこへ入れたかを出す）
-  const [createdIds, setCreatedIds] = useState<readonly ID[]>([]);
+  const [justCreated, setJustCreated] = useState(NOTHING);
   const titleRef = useRef<HTMLInputElement>(null);
   // 指で操作する画面では、書く欄へ自分からは入らない（画面のキーボードが出て、一覧が隠れてしまうため）
   const coarse = useMediaQuery('(pointer: coarse)');
@@ -45,14 +54,43 @@ export function CapturePage() {
     if (ready) focusTitle();
   }, [ready]);
 
+  // 期日を変えた直後は、2 つの一覧の両方に同じものがあることがあるので、ID でまとめる
+  const created = new Map(
+    [undecided, tasks]
+      .flatMap((state) => (state.status === 'ready' ? state.data : []))
+      .filter((task) => justCreated.ids.includes(task.id))
+      .map((task) => [task.id, task]),
+  );
+  // 書いたものが一覧に出そろったら、入っていく動きを 1 回だけ見せる（2026-12-25 の依頼）
+  const arrived = created.size === justCreated.ids.length ? justCreated.ids.join(' ') : '';
+  const shownRef = useRef('');
+  const showArrival = useEffectEvent(() => {
+    if (shownRef.current === arrived) return;
+    shownRef.current = arrived;
+    const landings = new Map<HTMLElement, string>();
+    for (const task of created.values()) {
+      const landing =
+        task.dueDate === null
+          ? (document.getElementById(captureCardId(task.id)) ??
+            document.querySelector<HTMLElement>('[data-capture-more]'))
+          : document.querySelector<HTMLElement>(`main [data-task-opener="${task.id}"]`);
+      if (landing) landings.set(landing, task.title);
+    }
+    for (const [landing, title] of landings) showLanding(landing, title, justCreated.from);
+  });
+  useLayoutEffect(() => {
+    if (arrived !== '') showArrival();
+  }, [arrived]);
+
   async function add(entries: readonly CaptureEntry[]): Promise<CaptureEntry[]> {
-    const { createdIds: ids, failed } = await captureEntries(repositories, entries, today);
-    setCreatedIds(ids);
+    const from = entries.length === 1 ? titleRef.current?.getBoundingClientRect() : undefined;
+    const { createdIds, failed } = await captureEntries(repositories, entries, today);
+    setJustCreated({ ids: createdIds, from: from ?? null });
     return failed;
   }
 
   function backToInput() {
-    setCreatedIds([]);
+    setJustCreated(NOTHING);
     if (!coarse) titleRef.current?.focus();
   }
 
@@ -67,13 +105,6 @@ export function CapturePage() {
     return <LoadingState />;
   }
 
-  // 期日を変えた直後は、2 つの一覧の両方に同じものがあることがあるので、ID でまとめる
-  const created = new Map(
-    [...undecided.data, ...tasks.data]
-      .filter((task) => createdIds.includes(task.id))
-      .map((task) => [task.id, task]),
-  );
-
   return (
     <PageContainer>
       <header className="pt-4 pb-5 text-center">
@@ -86,7 +117,7 @@ export function CapturePage() {
           titleRef={titleRef}
           onAdd={add}
           onStart={() => {
-            setCreatedIds([]);
+            setJustCreated(NOTHING);
           }}
         />
         <CaptureResult

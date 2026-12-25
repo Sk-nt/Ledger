@@ -14,6 +14,7 @@ import { completeTaskWithUndo, moveTasksDueWithUndo } from '../tasks/taskActions
 import { openTaskOnClick } from '../tasks/taskClick';
 import { TaskContextMenu } from '../tasks/TaskContextMenu';
 import { quickDates } from './captureActions';
+import { Glow } from './Glow';
 import { InboxSection } from './InboxSection';
 import { SmallButton } from './SmallButton';
 
@@ -55,7 +56,8 @@ function TodoRow({
 
   return (
     <TaskContextMenu task={task}>
-      <li className="flex min-h-11 flex-wrap items-center gap-x-2.5 gap-y-1.5 border-t border-line py-1.5 first:border-t-0">
+      <li className="relative isolate flex min-h-11 flex-wrap items-center gap-x-2.5 gap-y-1.5 border-t border-line py-1.5 first:border-t-0">
+        <Glow className="-inset-x-2 inset-y-0.5 rounded-lg" />
         <label className="-mx-1 inline-flex size-6 shrink-0 cursor-pointer items-center justify-center">
           <input
             type="checkbox"
