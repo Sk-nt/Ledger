@@ -499,6 +499,8 @@ test('ノートにページを作り、写真と PDF を入れられる', async 
     'aria-current',
     'page',
   );
+  // 親のノートは、折りたたんだ「フォルダ」の中に出る
+  await settings.getByRole('button', { name: 'フォルダ なし' }).click();
   await expect(settings.getByText('旅行の計画のページ')).toBeVisible();
 
   // パンくずリスト：すべてのノート › 旅行の計画 › 持ち物
@@ -628,7 +630,9 @@ test('開いたノートはタブに並び、切り替えたり閉じたりで�
   // ページは親のタブにまとまり、タブを戻すと見ていたページが開く
   const settings = page.getByRole('complementary', { name: 'ノートの設定' });
   await settings.getByRole('button', { name: 'ページを追加' }).click();
-  await expect(settings.getByText('三つ目のページ')).toBeVisible();
+  await expect(
+    page.getByRole('navigation', { name: 'パンくずリスト' }).getByRole('link', { name: '三つ目' }),
+  ).toBeVisible();
   await expect(titleInput).toBeFocused();
   await page.keyboard.type('中のページ');
   await page.keyboard.press('Enter');
