@@ -4,7 +4,10 @@ export type Unsubscribe = () => void;
 
 /** クラウドから届いたテーブルの状態（最初は全件、あとは変わった分だけ） */
 export interface RemoteTableEvent {
-  /** 最初の 1 回は true（このとき records はそのテーブルの全件） */
+  /**
+   * 最初の 1 回は true。このとき upserts は、クラウドで確かめたそのテーブルの全件
+   * （ここにない記録は端末から消すので、確かめる前の控えを渡してはいけない）
+   */
   initial: boolean;
   upserts: SyncRecord[];
   removedIds: string[];

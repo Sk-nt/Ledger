@@ -6,6 +6,7 @@ import { SyncEngine, hasUserData, readLocal, type InitialChoice } from './engine
 import { createSyncMiddleware } from './middleware';
 import { createOutbox, type Outbox } from './outbox';
 import type { RemoteStore, RemoteTableEvent } from './remote';
+import { createSnapshotReader, type TableSnapshot } from './snapshots';
 import { SYNC_TABLES, type SyncRecord, type SyncSnapshot, type SyncTable } from './tables';
 
 /** メモリの中のクラウド。subscribe した相手に、書き込みを知らせる */
@@ -222,6 +223,42 @@ describe('つないだあと', () => {
     sync.start();
     await settle();
     expect(await db.projects.get('gone')).toBeUndefined();
+  });
+
+  it('クラウドで確かめる前の空の控えが届いても、端末の記録を消さない', async () => {
+    const { remote } = memoryRemote();
+    let deliver: (snapshot: TableSnapshot) => void = () => undefined;
+    const slow: RemoteStore = {
+      ...remote,
+      subscribe(name, listener, onError) {
+        if (name !== 'projects') return remote.subscribe(name, listener, onError);
+        const read = createSnapshotReader();
+        deliver = (snapshot) => {
+          const event = read(snapshot);
+          if (event) listener(event);
+        };
+        return () => undefined;
+      },
+    };
+    const arrived = (fromCache: boolean, records: SyncRecord[]): TableSnapshot => ({
+      metadata: { fromCache },
+      docs: records.map((record) => ({ data: () => record })),
+      docChanges: () => [],
+    });
+    await db.projects.bulkAdd([project('p1', '仕事'), project('p2', '家')]);
+    const sync = setup(slow);
+    await sync.link();
+    sync.start();
+
+    // つながらないと、Firestore は空の控えを先に届ける
+    deliver(arrived(true, []));
+    await settle();
+    expect(await db.projects.count()).toBe(2);
+
+    // つながって本当の一覧が届いたら、ほかの端末で消されたものだけが消える
+    deliver(arrived(false, [project('p1', '仕事')]));
+    await settle();
+    expect((await readLocal(db)).projects.map((p) => p.id)).toEqual(['p1']);
   });
 });
 

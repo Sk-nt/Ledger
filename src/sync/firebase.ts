@@ -10,7 +10,7 @@ import {
 import {
   collection,
   doc,
-  getDocs,
+  getDocsFromServer,
   initializeFirestore,
   onSnapshot,
   writeBatch,
@@ -20,6 +20,7 @@ import type { RemoteStore } from './remote';
 import { SYNC_TABLES, type SyncRecord, type SyncSnapshot } from './tables';
 import type { FirebaseConfig } from './config';
 import { splitBatches } from './batches';
+import { createSnapshotReader } from './snapshots';
 
 export interface SyncUser {
   uid: string;
@@ -68,7 +69,8 @@ export function createFirestoreRemote(firestore: Firestore, uid: string): Remote
     async getAll() {
       const entries = await Promise.all(
         SYNC_TABLES.map(async (name) => {
-          const snapshot = await getDocs(tableRef(name));
+          // つながらないときは空の控えで済ませず、失敗にする（クラウドが空だと思い込まないように）
+          const snapshot = await getDocsFromServer(tableRef(name));
           return [name, snapshot.docs.map((d) => d.data() as SyncRecord)] as const;
         }),
       );
@@ -95,29 +97,14 @@ export function createFirestoreRemote(firestore: Firestore, uid: string): Remote
     },
 
     subscribe(name, listener, onError) {
-      let first = true;
+      const read = createSnapshotReader();
       return onSnapshot(
         tableRef(name),
+        // 中身が控えと同じでも、クラウドで確かめ終わったことを知らせてもらう
+        { includeMetadataChanges: true },
         (snapshot) => {
-          const initial = first;
-          first = false;
-          // この端末が書いてまだ届いていないもの（hasPendingWrites）は、端末の方が新しいので受け取らない
-          if (initial) {
-            listener({
-              initial: true,
-              upserts: snapshot.docs.map((d) => d.data() as SyncRecord),
-              removedIds: [],
-            });
-            return;
-          }
-          const changes = snapshot.docChanges().filter((c) => !c.doc.metadata.hasPendingWrites);
-          listener({
-            initial: false,
-            upserts: changes
-              .filter((c) => c.type !== 'removed')
-              .map((c) => c.doc.data() as SyncRecord),
-            removedIds: changes.filter((c) => c.type === 'removed').map((c) => c.doc.id),
-          });
+          const event = read(snapshot);
+          if (event) listener(event);
         },
         onError,
       );
