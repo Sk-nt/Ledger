@@ -566,9 +566,8 @@ test('宿題の行をそのままタスクにでき、期日と完了が行の�
   // タスクを完了にすると、開き直したノートの札にも出る（チェックは付かない）
   const url = page.url();
   await page.goto('./#/');
-  await card(page, '田中さんに確認する')
-    .getByRole('checkbox', { name: '「田中さんに確認する」を完了にする' })
-    .click();
+  await page.getByRole('checkbox', { name: '「田中さんに確認する」を完了にする' }).click();
+  await expect(card(page, '田中さんに確認する')).toHaveCount(0);
   await page.goto(url);
   await expect(
     body.getByRole('button', { name: 'タスク・完了「田中さんに確認する」を開く' }),
