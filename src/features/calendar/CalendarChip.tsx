@@ -26,9 +26,7 @@ export function EventChip({
       <button
         // 終日・何日かにまたがる予定だけ帯の色で塗る（時刻のある予定は丸い印だけ）
         style={
-          event.allDay || occurrence.startDate !== occurrence.endDate
-            ? barStyle(color)
-            : undefined
+          event.allDay || occurrence.startDate !== occurrence.endDate ? barStyle(color) : undefined
         }
         type="button"
         // 1 回押すと見るだけの表示、ダブルクリックで編集（2026-12-21 の依頼）

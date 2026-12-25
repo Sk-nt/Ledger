@@ -171,7 +171,10 @@ test('ノートは当たった文と置き場所・日付が出て、期間で�
   await period.getByRole('button', { name: '先週' }).click();
   await expect(note).toBeVisible();
   await input.fill('今週');
-  await expect(period.getByRole('button', { name: '今週' })).toHaveAttribute('aria-pressed', 'true');
+  await expect(period.getByRole('button', { name: '今週' })).toHaveAttribute(
+    'aria-pressed',
+    'true',
+  );
   await expect(note).toBeVisible();
   await expectAccessible(page);
 

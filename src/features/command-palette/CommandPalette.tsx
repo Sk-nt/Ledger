@@ -366,8 +366,9 @@ function PaletteBody({ onRun }: { onRun: (run: () => void) => void }) {
         : commands.filter((item) => matchesTerms(`${item.label} ${item.keywords ?? ''}`, terms));
     // Inbox に書いたままのものも、ここから見つけられるようにする（2026-12-25）
     const inbox = undecided.status === 'ready' ? undecided.data : [];
-    const found = searchTasks([...all, ...inbox].filter(within), terms, HIT_COUNT).map(({ task, snippet }) =>
-      task.undecidedAt == null ? taskItem('タスク', task, snippet) : inboxItem(task, snippet),
+    const found = searchTasks([...all, ...inbox].filter(within), terms, HIT_COUNT).map(
+      ({ task, snippet }) =>
+        task.undecidedAt == null ? taskItem('タスク', task, snippet) : inboxItem(task, snippet),
     );
     // ノートはタイトルと本文から探す
     const noteMatches = (note: Note) =>

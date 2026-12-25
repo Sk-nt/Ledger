@@ -1164,9 +1164,10 @@ describe('色をそろえる', () => {
       color: null,
       colorFollows: true,
     });
-    expect(
-      await repos.events.create({ title: '予定', startDate: '2026-12-14' }),
-    ).toMatchObject({ color: null, colorFollows: true });
+    expect(await repos.events.create({ title: '予定', startDate: '2026-12-14' })).toMatchObject({
+      color: null,
+      colorFollows: true,
+    });
   });
 
   it('前の自動の色も選んだ色もそろえ、直した日は変えない。元に戻せる', async () => {

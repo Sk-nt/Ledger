@@ -187,7 +187,10 @@ function TaskDetail({
         <div className="flex items-end gap-2">
           <ColorPicker
             value={patch.color === undefined ? ownColor(task) : patch.color}
-            placeColor={projectColor(view.projectId, projects.status === 'ready' ? projects.data : [])}
+            placeColor={projectColor(
+              view.projectId,
+              projects.status === 'ready' ? projects.data : [],
+            )}
             onChange={(color) => {
               change({ color });
             }}

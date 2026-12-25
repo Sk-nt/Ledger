@@ -148,8 +148,7 @@ const collisionDetection: CollisionDetection = (args) => {
 function outsideNameColumns(task: Task, dayPx: number): number {
   const span = taskSpan(task);
   if (span === null) return 0;
-  const length =
-    differenceInCalendarDays(parseDateOnly(span.end), parseDateOnly(span.start)) + 1;
+  const length = differenceInCalendarDays(parseDateOnly(span.end), parseDateOnly(span.start)) + 1;
   if (length > OUTSIDE_NAME_MAX_DAYS) return 0;
   const name = textWidth(displayTitle(task), '500 12px');
   if (name + BAR_PADDING_PX <= length * dayPx) return 0;
@@ -834,11 +833,7 @@ function ScrollTimeline({
       new Map(
         rows.map((row) => [
           row.key,
-          layoutWeek(
-            days,
-            tasksByRow.get(row.key) ?? [],
-            (task) => nameColumns.get(task.id) ?? 0,
-          ),
+          layoutWeek(days, tasksByRow.get(row.key) ?? [], (task) => nameColumns.get(task.id) ?? 0),
         ]),
       ),
     [rows, days, tasksByRow, nameColumns],

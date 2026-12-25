@@ -49,9 +49,7 @@ export function shortDayLabel(at: Timestamp, today: DateOnly): string {
   if (days === 0) return '今日';
   if (days === 1) return '昨日';
   const label = `${String(day.getMonth() + 1)}/${String(day.getDate())}`;
-  return day.getFullYear() === base.getFullYear()
-    ? label
-    : `${String(day.getFullYear())}/${label}`;
+  return day.getFullYear() === base.getFullYear() ? label : `${String(day.getFullYear())}/${label}`;
 }
 
 /** 狭い所に出す期日：「1/8(金)」 */
