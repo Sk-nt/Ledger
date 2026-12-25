@@ -73,9 +73,7 @@ test('アプリを開くと Drop から始まり、#/ を開くとすべての�
   await expect(page.getByRole('heading', { level: 1, name: 'すべてのタスク' })).toBeVisible();
 });
 
-test('書いたものは、日付があればタスクに、なければ Inbox に入る', async ({
-  page,
-}) => {
+test('書いたものは、日付があればタスクに、なければ Inbox に入る', async ({ page }) => {
   await expect(dot(page)).toHaveCount(0);
   await logo(page).click();
   await expect(title(page)).toBeFocused();
