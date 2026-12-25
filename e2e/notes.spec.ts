@@ -570,10 +570,10 @@ test('ノートをピン留めすると一覧の先頭に出て、タイトル�
   // ピンの印は、カードの右上に出す
   const pinnedCard = list.getByRole('link', { name: /^古いメモ/ });
   const cardBox = await pinnedCard.boundingBox();
-  const pinBox = await pinnedCard.locator('svg').boundingBox();
-  if (!cardBox || !pinBox) throw new Error('ピンの印が見えません');
-  expect(cardBox.x + cardBox.width - (pinBox.x + pinBox.width)).toBeLessThan(24);
-  expect(pinBox.y - cardBox.y).toBeLessThan(24);
+  const markBox = await pinnedCard.locator('svg').boundingBox();
+  if (!cardBox || !markBox) throw new Error('ピンの印が見えません');
+  expect(cardBox.x + cardBox.width - (markBox.x + markBox.width)).toBeLessThan(24);
+  expect(markBox.y - cardBox.y).toBeLessThan(24);
 
   // ノートの画面のタイトルのすぐ右のボタンからも外せる。ボタンはタイトルの長さに合わせて動く
   await list.getByRole('link', { name: /^古いメモ/ }).dblclick();
