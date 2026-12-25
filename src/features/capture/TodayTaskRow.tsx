@@ -132,7 +132,7 @@ export function TodayTaskRow({
 
   return (
     <TaskContextMenu task={task}>
-      <li className="group/row relative isolate -mx-2 flex min-h-9 items-center gap-2 rounded-md px-2 hover:bg-paper-sunken">
+      <li className="group/row relative isolate -mx-2 flex min-h-9 items-center gap-2 rounded-md px-2 hover:bg-paper-sunken has-focus-visible:bg-paper-sunken">
         <Glow className="inset-0 rounded-md" />
         {time !== undefined && (
           <span className="w-14 shrink-0 text-sm text-ink-muted tabular-nums">{time}</span>
