@@ -166,8 +166,9 @@ export function UndecidedList({
   });
 
   return (
-    // min-w-0：長い題名があっても、列を画面より広げない
-    <div className="min-w-0">
+    // min-w-0：長い題名があっても、列を画面より広げない。
+    // relative：読み上げ専用の文字（下の sr-only）が、スクロールする枠の外にはみ出して余白を作らないようにする
+    <div className="relative min-w-0">
       <InboxSection
         title="まだ決めていないもの"
         note={`${String(asking.length)} 件${rest > 0 && !showAll ? `・古い順に ${String(LIMIT)} 件` : ''}`}

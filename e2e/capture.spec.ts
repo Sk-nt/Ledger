@@ -560,6 +560,15 @@ test('狭い画面では 1 列に並び、横にはみ出さない', async ({ pa
     .getByRole('main')
     .evaluate((main) => main.scrollWidth - main.clientWidth);
   expect(overflow).toBeLessThanOrEqual(0);
+  // 縦に送れるのも main の中だけ（ページ全体が動いて、下に空の余白が出ない）
+  await page.setViewportSize({ width: 400, height: 500 });
+  await expect
+    .poll(() =>
+      page.evaluate(
+        () => document.documentElement.scrollHeight - document.documentElement.clientHeight,
+      ),
+    )
+    .toBe(0);
 });
 
 test('Inbox の前のアドレスを開いたあとも、すべてのタスクを開ける', async ({ page }) => {

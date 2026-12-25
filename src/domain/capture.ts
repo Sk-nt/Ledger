@@ -146,7 +146,10 @@ export function splitUndecided(
   today: DateOnly,
 ): { asking: Task[]; waiting: Task[] } {
   return {
-    asking: tasks.filter((task) => !isWaiting(task, today)),
+    asking: tasks
+      .filter((task) => !isWaiting(task, today))
+      // 画面に出している「書いた日」の順にそろえる
+      .sort((a, b) => a.createdAt.localeCompare(b.createdAt) || a.order - b.order),
     waiting: tasks
       .filter((task) => isWaiting(task, today))
       .sort((a, b) => (a.askOn ?? '').localeCompare(b.askOn ?? '') || a.order - b.order),

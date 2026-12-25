@@ -119,7 +119,8 @@ describe('addedLabel', () => {
 });
 
 describe('splitUndecided', () => {
-  const item = (id: string, order: number, askOn?: string | null) => ({ id, order, askOn }) as Task;
+  const item = (id: string, order: number, askOn?: string | null, day = 20) =>
+    ({ id, order, askOn, createdAt: `2026-12-${String(day)}T00:00:00.000Z` }) as Task;
 
   it('次に聞く日が来るまでは、あとで聞くものに分ける', () => {
     const { asking, waiting } = splitUndecided(
@@ -134,6 +135,14 @@ describe('splitUndecided', () => {
     );
     expect(asking.map((task) => task.id)).toEqual(['古い', '今日聞く', '新しい']);
     expect(waiting.map((task) => task.id)).toEqual(['明日聞く', '来週']);
+  });
+
+  it('いま聞くものは、並びの番号ではなく書いた日の古い順', () => {
+    const { asking } = splitUndecided(
+      [item('昨日', 1, null, 22), item('先週', 2, null, 16), item('先週の次', 3, null, 16)],
+      TODAY,
+    );
+    expect(asking.map((task) => task.id)).toEqual(['先週', '先週の次', '昨日']);
   });
 
   it('次に聞く日は 7 日後', () => {
