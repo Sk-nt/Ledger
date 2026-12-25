@@ -10,7 +10,7 @@ export function InitialChoicePanel() {
       className="space-y-3 rounded-lg border border-line bg-paper-raised p-4"
     >
       <p className="text-sm text-ink">
-        この端末とクラウドの両方にデータがあります。どちらを残しますか？残さなかった方は消えます（心配なら「やめる」を選び、先に設定の「バックアップ」で書き出してください）。
+        この端末とクラウドの両方にデータがあります。どちらを残しますか？残さなかった方は、設定の「バックアップ」の「自動の控え」に残るので、あとで戻せます。
       </p>
       <div className="flex flex-wrap gap-2">
         <Button

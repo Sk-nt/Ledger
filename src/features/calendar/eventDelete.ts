@@ -16,19 +16,20 @@ export const eventDeleteStore = createStore<{ pending: PendingDelete | null }>()
   pending: null,
 }));
 
-/** 予定を消して、「元に戻す」の通知を出す */
+/** 予定をゴミ箱に入れて、「元に戻す」の通知を出す */
 export async function removeEvents(
   repository: CalendarEventRepository,
   targets: readonly CalendarEvent[],
 ): Promise<void> {
-  await Promise.all(targets.map((event) => repository.remove(event.id)));
+  const ids = targets.map((event) => event.id);
+  await repository.softDelete(ids);
   const [first] = targets;
   if (first === undefined) return;
   showUndoToast(
     targets.length === 1
       ? `予定「${eventTitle(first)}」を削除しました`
       : `予定「${eventTitle(first)}」など ${String(targets.length)} 件を削除しました`,
-    () => repository.restore(targets),
+    () => repository.restore(ids),
   );
 }
 

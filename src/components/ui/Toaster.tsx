@@ -1,7 +1,7 @@
 import { XIcon as X } from '../icons';
 import { useEffect, useState } from 'react';
 import { cx } from '../../lib/cx';
-import { dismissToast, showToast, useToasts, type Toast } from '../../state/toastStore';
+import { dismissToast, runToastAction, useToasts, type Toast } from '../../state/toastStore';
 
 function ToastItem({ toast }: { toast: Toast }) {
   // マウスを乗せている間・フォーカスがある間は消えない（読み終わる前に消えないように）
@@ -16,16 +16,6 @@ function ToastItem({ toast }: { toast: Toast }) {
       window.clearTimeout(timer);
     };
   }, [paused, toast.id, toast.durationMs]);
-
-  function runAction() {
-    const action = toast.action;
-    if (!action) return;
-    dismissToast(toast.id);
-    Promise.resolve(action.onAction()).catch((error: unknown) => {
-      console.error(error);
-      showToast({ message: '操作に失敗しました。もう一度お試しください', tone: 'error' });
-    });
-  }
 
   return (
     <li
@@ -52,7 +42,9 @@ function ToastItem({ toast }: { toast: Toast }) {
       {toast.action && (
         <button
           type="button"
-          onClick={runAction}
+          onClick={() => {
+            runToastAction(toast);
+          }}
           className={cx(
             'shrink-0 rounded px-2 py-1 font-medium underline-offset-2 hover:underline',
             toast.tone === 'error' ? 'text-red-900' : 'text-ai-soft',

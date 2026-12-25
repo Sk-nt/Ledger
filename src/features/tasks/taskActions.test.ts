@@ -51,6 +51,25 @@ describe('completeTaskWithUndo', () => {
     expect(await doneTitles()).toEqual(['前から完了']);
   });
 
+  it('繰り返しのタスクは、次回分に写した手順の数も知らせ、戻すと手順ごと取り消す', async () => {
+    const parent = await repos.tasks.create({
+      title: '月末の締め',
+      dueDate: '2099-01-31',
+      recurrence: { frequency: 'monthly', interval: 1, by: 'day', day: 31 },
+    });
+    await repos.tasks.create({ title: '仕訳の確認', parentId: parent.id });
+
+    await completeTaskWithUndo(repos, parent, statuses);
+    const [toast, next] = toastStore.getState().toasts;
+    expect(next?.message).toBe('次回分を作りました（2月28日(土)・手順 1 件）');
+    expect(await repos.tasks.list()).toHaveLength(4);
+
+    await toast?.action?.onAction();
+    expect(await repos.tasks.list()).toHaveLength(2);
+    expect(await doneTitles()).toEqual([]);
+    expect((await repos.tasks.get(parent.id))?.recurrence).not.toBeNull();
+  });
+
   it('知らせが出ている間に消したものは、戻すときに触らない', async () => {
     const task = await repos.tasks.create({ title: '消すもの' });
     await completeTaskWithUndo(repos, task, statuses);

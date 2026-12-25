@@ -1,5 +1,6 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
+import { openSettings } from './menu';
 import { countShakes, expectShakes } from './shakes';
 
 test.use({ viewport: { width: 1280, height: 800 }, reducedMotion: 'reduce' });
@@ -646,8 +647,48 @@ test('カレンダーの予定は、右クリックで複製・色の変更・�
   await expect(block).toHaveCount(0);
   await page.getByRole('button', { name: '元に戻す' }).click();
   await expect(block).toBeVisible();
+
+  // Ctrl＋Z でも戻せる（2026-12-25）
+  await block.click({ button: 'right' });
+  await page.getByRole('menuitem', { name: '削除' }).click();
+  await expect(block).toHaveCount(0);
+  await page.keyboard.press('Control+z');
+  await expect(block).toBeVisible();
+  await expect(page.getByText('予定「面談」を削除しました')).toHaveCount(0);
   // メニューを閉じたあとの画面に問題がない（開いている間は、メニューの外を読み上げから隠す）
   await expectAccessible(page, '予定の右クリックのあと');
+});
+
+test('消した予定はゴミ箱に入り、元に戻すか完全に削除できる', async ({ page }) => {
+  await openCalendar(page);
+  await page.getByRole('main').getByRole('button', { name: '予定を作成' }).click();
+  await dialog(page).getByRole('textbox', { name: 'タイトル' }).fill('面談');
+  await dialog(page).getByLabel('開始日').fill(iso(0));
+  await dialog(page).getByRole('button', { name: '保存' }).click();
+  await expect(dialog(page)).toBeHidden();
+  const event = page.getByRole('main').getByRole('button', { name: /^面談/ });
+  await event.first().click({ button: 'right' });
+  await page.getByRole('menuitem', { name: '削除' }).click();
+  await expect(event).toHaveCount(0);
+
+  await openSettings(page, 'ゴミ箱');
+  const trash = page.getByRole('list', { name: 'ゴミ箱の予定' });
+  await expect(trash).toContainText('面談');
+  await expect(trash).toContainText('あと 30 日で完全に削除');
+  await expectAccessible(page, '予定の入ったゴミ箱');
+  await page.getByRole('button', { name: '「面談」を元に戻す' }).click();
+  await expect(page.getByText('ゴミ箱は空です')).toBeVisible();
+
+  await openCalendar(page);
+  await expect(event.first()).toBeVisible();
+  await event.first().click({ button: 'right' });
+  await page.getByRole('menuitem', { name: '削除' }).click();
+  await openSettings(page, 'ゴミ箱');
+  await page.getByRole('button', { name: 'ゴミ箱を空にする' }).click();
+  const confirm = page.getByRole('alertdialog', { name: 'ゴミ箱を空にする' });
+  await expect(confirm).toContainText('ゴミ箱の予定 1 件をすべて完全に削除します');
+  await confirm.getByRole('button', { name: '空にする' }).click();
+  await expect(page.getByText('ゴミ箱は空です')).toBeVisible();
 });
 
 test('月の表示で日の空いた所を押すと、その日の一覧が出て、選ぶと編集の小窓へ移る', async ({

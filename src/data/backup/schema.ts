@@ -180,6 +180,8 @@ const eventSchema = z.object({
   dateRule: dateRuleSchema.nullable().optional(),
   groupId: id.nullable().optional(),
   reminders: z.array(z.number().int().min(0).max(43_200)).nullable().optional(),
+  // ゴミ箱に入れた日時（2026-12-25 に追加。前のバックアップにはない）
+  deletedAt: timestamp.nullable().optional(),
   createdAt: timestamp,
   updatedAt: timestamp,
 });

@@ -2,6 +2,7 @@
  * データ層のインターフェース。
  * UI や状態管理はここで定義した型だけを使い、保存先（IndexedDB / 将来のクラウド）を意識しない。
  */
+import type { SnapshotInfo, SnapshotReason } from '../domain/snapshots';
 import type { NewTaskInput, TaskPatch } from '../domain/task';
 import type {
   CalendarEvent,
@@ -252,18 +253,30 @@ export interface CalendarEventInput {
   /** リマインド（省略すると設定の既定） */
   reminders?: number[] | null;
 }
-export type CalendarEventPatch = Partial<Omit<CalendarEvent, 'id' | 'createdAt' | 'updatedAt'>>;
+export type CalendarEventPatch = Partial<
+  Omit<CalendarEvent, 'id' | 'createdAt' | 'updatedAt' | 'deletedAt'>
+>;
 
 export interface CalendarEventRepository {
-  /** 開始の早い順 */
+  /** 開始の早い順（ゴミ箱のものは含まない） */
   list(): Promise<CalendarEvent[]>;
   get(id: ID): Promise<CalendarEvent | undefined>;
   create(input: CalendarEventInput): Promise<CalendarEvent>;
   update(id: ID, patch: CalendarEventPatch): Promise<CalendarEvent>;
+  /** すぐに消す（作った直後の「元に戻す」用。利用者が消すときは softDelete） */
   remove(id: ID): Promise<void>;
-  /** 消した予定を、そのままの中身で戻す（「元に戻す」） */
-  restore(events: readonly CalendarEvent[]): Promise<void>;
+  /** ゴミ箱に入れる（2026-12-25 から）。まとめて 1 回の書き込みで行う */
+  softDelete(ids: readonly ID[]): Promise<void>;
+  /** ゴミ箱から戻す */
+  restore(ids: readonly ID[]): Promise<void>;
   subscribe(listener: Listener<CalendarEvent[]>, onError?: ErrorListener): Unsubscribe;
+  /** ゴミ箱の予定（入れた日時が新しい順） */
+  listDeleted(): Promise<CalendarEvent[]>;
+  subscribeDeleted(listener: Listener<CalendarEvent[]>, onError?: ErrorListener): Unsubscribe;
+  /** ゴミ箱の予定を完全に削除する。消した数を返す */
+  purge(ids: readonly ID[]): Promise<number>;
+  /** この日時より前にゴミ箱に入れた予定を完全に削除する（起動のたび） */
+  purgeDeleted(deletedBefore: Date): Promise<number>;
 }
 
 export interface CalendarListInput {
@@ -314,7 +327,23 @@ export interface BackupRepository {
   replaceAll(data: BackupData): Promise<void>;
 }
 
+/** 自動の控え（別のデータベースに置き、同期はしない。2026-12-25） */
+export interface SnapshotRepository {
+  /** 新しい順 */
+  list(): Promise<SnapshotInfo[]>;
+  /** 今日の分をまだ取っていなければ取る。取ったら true */
+  takeDaily(): Promise<boolean>;
+  /** 今のデータの控えを取る（大きく入れ替わる操作の直前） */
+  take(reason: SnapshotReason): Promise<void>;
+  /** 渡したデータを控えとして残す（初めての同期で、残さなかった方） */
+  keep(reason: SnapshotReason, data: Omit<BackupData, 'localNoteFiles'>): Promise<void>;
+  /** 控えの中身を、今のデータ構造にして取り出す。lostFiles は、もう残っていない写真・PDF の数 */
+  load(id: ID): Promise<{ data: BackupData; lostFiles: number }>;
+  subscribe(listener: Listener<SnapshotInfo[]>, onError?: ErrorListener): Unsubscribe;
+}
+
 export interface Repositories {
+  snapshots: SnapshotRepository;
   backup: BackupRepository;
   tasks: TaskRepository;
   statuses: StatusRepository;

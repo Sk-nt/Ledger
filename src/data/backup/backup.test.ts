@@ -1,14 +1,15 @@
 import { describe, expect, it } from 'vitest';
+import { MAX_SUBTASK_DEPTH, depthOf } from '../../domain/hierarchy';
 import type { StatusDef, Task } from '../../domain/types';
 import { SCHEMA_VERSION } from '../dexie/migrations';
 import type { BackupData } from '../repositories';
 import {
   backupFileName,
-  checkBackupIntegrity,
   createBackupFile,
   parseBackup,
   serializeBackup,
 } from './backup';
+import { repairBackupData } from './repair';
 
 const T = '2026-12-01T09:00:00.000Z';
 
@@ -95,6 +96,7 @@ describe('parseBackup', () => {
     expect(result).toEqual({
       ok: true,
       backup: { format: 'kinari-backup', schemaVersion: SCHEMA_VERSION, exportedAt: T, data },
+      fixes: [],
     });
   });
 
@@ -154,6 +156,15 @@ describe('parseBackup', () => {
     );
   });
 
+  it('つながりが食い違うファイルも、直して読み込み、直した所を返す', () => {
+    const result = parseBackup(fileText(sample({ tasks: [task('a', { projectId: 'x' })] })));
+    if (!result.ok) throw new Error(result.error);
+    expect(result.backup.data.tasks[0]?.projectId).toBeNull();
+    expect(result.fixes).toEqual([
+      'プロジェクトがなくなっていたタスク 1 件を、プロジェクトなしにしました',
+    ]);
+  });
+
   it('形が違えば、場所を添えて返す', () => {
     const broken = sample({ tasks: [task('a', { dueDate: '12/24' })] });
     expect(errorOf(fileText(broken))).toMatch(
@@ -162,38 +173,80 @@ describe('parseBackup', () => {
   });
 });
 
-describe('checkBackupIntegrity', () => {
-  it('正しいデータなら null', () => {
-    expect(checkBackupIntegrity(sample())).toBeNull();
+describe('repairBackupData', () => {
+  it('食い違いがなければ、何も変えない', () => {
+    const data = sample();
+    expect(repairBackupData(data)).toEqual({ data, fixes: [] });
   });
 
-  it('ID の重複を見つける', () => {
-    expect(checkBackupIntegrity(sample({ tasks: [task('a'), task('a')] }))).toBe(
-      'タスクの ID「a」が重複しています',
+  it('なくなったステータス・タグ・プロジェクト・親を指すタスクは、その所だけを直す', () => {
+    const { data, fixes } = repairBackupData(
+      sample({
+        tasks: [
+          task('a', { statusId: 'x', tagIds: ['t1', 'x'], projectId: 'x', parentId: 'x' }),
+          task('b', { statusId: 'x', completedAt: T }),
+        ],
+      }),
     );
+    expect(data.tasks).toEqual([
+      task('a', { tagIds: ['t1'] }),
+      task('b', { statusId: 'done', completedAt: T }),
+    ]);
+    expect(fixes).toEqual([
+      'ステータスがなくなっていたタスク 2 件を、未着手か完了にしました',
+      'タスク 1 件から、なくなっていたタグを外しました',
+      'プロジェクトがなくなっていたタスク 1 件を、プロジェクトなしにしました',
+      '親のタスクがなくなっていたサブタスク 1 件を、ふつうのタスクにしました',
+    ]);
   });
 
-  it('完了のステータスがなければ不正', () => {
-    expect(checkBackupIntegrity(sample({ statuses: [todoStatus] }))).toBe(
-      '種類が「完了」のステータスがありません',
+  it('ID の重なりは先にある方を残し、親子の循環はほどく', () => {
+    const { data, fixes } = repairBackupData(
+      sample({
+        tasks: [
+          task('a', { parentId: 'b' }),
+          task('b', { parentId: 'a' }),
+          task('a', { title: '後の方' }),
+        ],
+      }),
     );
+    expect(data.tasks).toEqual([task('a'), task('b', { parentId: 'a' })]);
+    expect(fixes).toHaveLength(2);
   });
 
-  it('存在しないステータス・タグ・親を指していれば不正', () => {
-    expect(checkBackupIntegrity(sample({ tasks: [task('a', { statusId: 'x' })] }))).toContain(
-      'ステータスが見つかりません',
+  it('深すぎるサブタスクは、上の階層に移す', () => {
+    const last = MAX_SUBTASK_DEPTH + 1;
+    const tasks = Array.from({ length: last + 1 }, (_, depth) =>
+      task(String(depth), { parentId: depth === 0 ? null : String(depth - 1) }),
     );
-    expect(checkBackupIntegrity(sample({ tasks: [task('a', { tagIds: ['x'] })] }))).toContain(
-      'タグが見つかりません',
-    );
-    expect(checkBackupIntegrity(sample({ tasks: [task('a', { parentId: 'x' })] }))).toContain(
-      '親タスクが見つかりません',
-    );
+    const { data } = repairBackupData(sample({ tasks }));
+    expect(data.tasks.at(-1)?.parentId).toBe(String(last - 2));
+    expect(depthOf(String(last), data.tasks)).toBe(MAX_SUBTASK_DEPTH);
   });
 
-  it('親子関係の循環を見つける', () => {
-    const tasks = [task('a', { parentId: 'b' }), task('b', { parentId: 'a' })];
-    expect(checkBackupIntegrity(sample({ tasks }))).toContain('循環');
+  it('ステータスや「完了」がなければ足す', () => {
+    const none = repairBackupData(sample({ statuses: [] }));
+    expect(none.data.statuses.map((status) => status.category)).toContain('done');
+    expect(none.data.tasks[0]?.statusId).toBe(none.data.statuses[0]?.id);
+    const noDone = repairBackupData(sample({ statuses: [todoStatus] }));
+    expect(noDone.data.statuses.map((status) => status.category)).toEqual(['todo', 'done']);
+  });
+
+  it('なくなったフォルダ・親を指すノートも直す', () => {
+    const note = {
+      id: 'n',
+      title: '議事録',
+      body: '',
+      folderId: 'x',
+      parentId: 'x',
+      taskIds: [],
+      createdAt: T,
+      updatedAt: T,
+    };
+    const folder = { id: 'f', name: '仕事', order: 1, parentId: 'x', createdAt: T, updatedAt: T };
+    const { data } = repairBackupData(sample({ notes: [note], noteFolders: [folder] }));
+    expect(data.notes[0]).toMatchObject({ folderId: null, parentId: null });
+    expect(data.noteFolders[0]?.parentId).toBeNull();
   });
 });
 

@@ -244,6 +244,8 @@ export interface CalendarEvent {
    * ないか null なら設定の既定で知らせ、[] なら知らせない
    */
   reminders?: number[] | null;
+  /** ゴミ箱に入れた日時（2026-12-25 に追加。ないか null なら入っていない） */
+  deletedAt?: Timestamp | null;
   createdAt: Timestamp;
   updatedAt: Timestamp;
 }

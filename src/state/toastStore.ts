@@ -7,6 +7,7 @@ export const UNDO_TOAST_DURATION_MS = 8000;
 export const DEFAULT_TOAST_DURATION_MS = 5000;
 /** 同時に表示するトーストの上限。超えたら古いものから消す */
 export const MAX_TOASTS = 3;
+const UNDO_LABEL = '元に戻す';
 
 export interface ToastAction {
   label: string;
@@ -75,11 +76,35 @@ export function dismissToast(id: ID): void {
   toastStore.getState().dismiss(id);
 }
 
+/** 知らせのボタンを押したときの動き。知らせを消してから行い、失敗したら知らせる */
+export function runToastAction(toast: Toast): void {
+  const { action } = toast;
+  if (!action) return;
+  dismissToast(toast.id);
+  // 途中で投げても、待っている間に失敗しても、同じように知らせる
+  void (async () => {
+    try {
+      await action.onAction();
+    } catch (error: unknown) {
+      console.error(error);
+      showToast({ message: '操作に失敗しました。もう一度お試しください', tone: 'error' });
+    }
+  })();
+}
+
+/** 出ている知らせのうち、いちばん新しい「元に戻す」を押す。なければ false（Ctrl＋Z） */
+export function undoLatest(): boolean {
+  const toast = toastStore.getState().toasts.findLast((item) => item.action?.label === UNDO_LABEL);
+  if (!toast) return false;
+  runToastAction(toast);
+  return true;
+}
+
 /** 「元に戻す」ボタン付きのトーストを出す（削除の直後などに使う） */
 export function showUndoToast(message: string, undo: () => void | Promise<void>): ID {
   return showToast({
     message,
-    action: { label: '元に戻す', onAction: undo },
+    action: { label: UNDO_LABEL, onAction: undo },
     durationMs: UNDO_TOAST_DURATION_MS,
   });
 }

@@ -20,6 +20,8 @@ export interface SyncEngineOptions {
   /** 両方にデータがあるとき、どちらを残すかを利用者に聞く */
   chooseInitial: () => Promise<InitialChoice>;
   onPhase: (phase: SyncPhase, error?: unknown) => void;
+  /** 残さなかった方のデータを、置き換える直前に渡す（自動の控えに残す） */
+  keepReplaced?: (side: 'device' | 'cloud', data: SyncSnapshot) => Promise<void>;
   /** 送るのを待つ時間（入力のたびに送らないよう、少しまとめる） */
   flushDelayMs?: number;
   /** クラウドの返事がこれだけないと、つながっていないとみなす */
@@ -177,7 +179,7 @@ export class SyncEngine {
    * 途中でログアウトしたら isCurrent が false になる。そのあとは何も書かない
    */
   async link(isCurrent: () => boolean = () => true): Promise<boolean> {
-    const { db, remote, outbox, chooseInitial } = this.options;
+    const { db, remote, outbox, chooseInitial, keepReplaced } = this.options;
     this.options.onPhase('connecting');
     const [local, cloud] = await Promise.all([readLocal(db), remote.getAll()]);
     if (!isCurrent()) return false;
@@ -192,9 +194,14 @@ export class SyncEngine {
       if (choice === 'cancel' || !isCurrent()) return false;
       if (choice === 'useCloud') {
         // 答えるまでに書いたものは「残さなかった方」に入る。守るのは、答えたあとに書いたものだけ
-        outbox.clear();
+        const answered = outbox.pending();
+        await keepReplaced?.('device', await readLocal(db));
+        if (!isCurrent()) return false;
+        outbox.doneAll(answered);
         await replaceLocal(db, cloud, outbox);
       } else {
+        await keepReplaced?.('cloud', cloud);
+        if (!isCurrent()) return false;
         // 答えるまでに書いたものは、もう送る予定に入っている
         queueAll(outbox, local, cloud);
       }

@@ -2,13 +2,30 @@ import { useId, useState } from 'react';
 import { ADD_CARD_CLASS, AddCardHeader } from '../../../components/ui/AddCard';
 import { Link, useNavigate } from 'react-router';
 import { NoteIcon as Notebook, PlusIcon as Plus, XIcon as X } from '../../../components/icons';
-import { noteTitle, notesForTask, sortNotes } from '../../../domain/notes';
+import {
+  noteTitle,
+  notesForTask,
+  notesOfPreviousRun,
+  sortNotes,
+} from '../../../domain/notes';
 import type { Note, Task } from '../../../domain/types';
 import { cx } from '../../../lib/cx';
-import { useNotes } from '../../../state/liveData';
+import { useNotes, useTasks } from '../../../state/liveData';
 import { useRepositories } from '../../../state/repositoriesContext';
 import { createNoteAndOpen } from '../../notes/noteActions';
 import { reportActionError } from '../taskActions';
+
+const NOTE_LINK_CLASS =
+  'flex min-h-7 min-w-0 flex-1 items-center gap-2 rounded px-1 text-sm text-ink hover:bg-paper-sunken';
+
+function NoteName({ note }: { note: Note }) {
+  return (
+    <>
+      <Notebook aria-hidden="true" className="size-4 shrink-0 text-ink-muted" />
+      <span className="truncate">{noteTitle(note)}</span>
+    </>
+  );
+}
 
 /**
  * 「関連ノート」の欄の形（タスクの追加・編集・見るだけの表示で共通）。
@@ -17,6 +34,7 @@ import { reportActionError } from '../taskActions';
  */
 export function RelatedNotesField({
   related,
+  previous = [],
   others,
   onLink,
   onUnlink,
@@ -25,6 +43,8 @@ export function RelatedNotesField({
   draft = false,
 }: {
   related: readonly Note[];
+  /** 繰り返しの、前の回に紐づけたノート（見るだけ） */
+  previous?: readonly Note[];
   /** まだ紐づけていないノート（「ノートを追加」で出す） */
   others: readonly Note[];
   onLink?: (noteId: string) => void;
@@ -38,7 +58,7 @@ export function RelatedNotesField({
   const headingId = useId();
   const pickerId = useId();
   const [open, setOpen] = useState(false);
-  if (readOnly && related.length === 0) return null;
+  if (readOnly && related.length === 0 && previous.length === 0) return null;
 
   return (
     <section aria-labelledby={headingId} className={ADD_CARD_CLASS}>
@@ -94,24 +114,15 @@ export function RelatedNotesField({
         <ul aria-label="関連ノート" className="divide-y divide-line/60 border-y border-line/60">
           {related.map((note) => {
             const name = noteTitle(note);
-            const content = (
-              <>
-                <Notebook aria-hidden="true" className="size-4 shrink-0 text-ink-muted" />
-                <span className="truncate">{name}</span>
-              </>
-            );
             return (
               <li key={note.id} className="flex items-center gap-2 py-1">
                 {draft ? (
                   <span className="flex min-h-7 min-w-0 flex-1 items-center gap-2 text-sm text-ink">
-                    {content}
+                    <NoteName note={note} />
                   </span>
                 ) : (
-                  <Link
-                    to={`/notes/${note.id}`}
-                    className="flex min-h-7 min-w-0 flex-1 items-center gap-2 rounded px-1 text-sm text-ink hover:bg-paper-sunken"
-                  >
-                    {content}
+                  <Link to={`/notes/${note.id}`} className={NOTE_LINK_CLASS}>
+                    <NoteName note={note} />
                   </Link>
                 )}
                 {!readOnly && (
@@ -131,6 +142,20 @@ export function RelatedNotesField({
           })}
         </ul>
       )}
+      {previous.length > 0 && (
+        <div>
+          <p className="text-xs text-ink-muted">前の回のノート</p>
+          <ul aria-label="前の回のノート" className="divide-y divide-line/60">
+            {previous.map((note) => (
+              <li key={note.id} className="flex items-center py-1">
+                <Link to={`/notes/${note.id}`} className={NOTE_LINK_CLASS}>
+                  <NoteName note={note} />
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
     </section>
   );
 }
@@ -141,10 +166,12 @@ export function RelatedNotesField({
  */
 export function RelatedNotes({ task, readOnly = false }: { task: Task; readOnly?: boolean }) {
   const notes = useNotes();
+  const tasks = useTasks();
   const repositories = useRepositories();
   const navigate = useNavigate();
   const all = notes.status === 'ready' ? notes.data : [];
   const related = notesForTask(all, task.id);
+  const previous = notesOfPreviousRun(all, tasks.status === 'ready' ? tasks.data : [], task);
   const others = sortNotes(all.filter((note) => !note.taskIds.includes(task.id)));
 
   function update(noteId: string, taskIds: (ids: readonly string[]) => string[]) {
@@ -160,6 +187,7 @@ export function RelatedNotes({ task, readOnly = false }: { task: Task; readOnly?
   return (
     <RelatedNotesField
       related={related}
+      previous={previous}
       others={others}
       readOnly={readOnly}
       onLink={(noteId) => {

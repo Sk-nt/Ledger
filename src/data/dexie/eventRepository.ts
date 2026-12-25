@@ -20,7 +20,13 @@ function sortEvents(events: CalendarEvent[]): CalendarEvent[] {
 
 export function createEventRepository(db: KinariDB, deps: RepositoryDeps): CalendarEventRepository {
   async function list(): Promise<CalendarEvent[]> {
-    return sortEvents(await db.events.toArray());
+    return sortEvents((await db.events.toArray()).filter((event) => event.deletedAt == null));
+  }
+
+  async function listDeleted(): Promise<CalendarEvent[]> {
+    return (await db.events.toArray())
+      .filter((event) => event.deletedAt != null)
+      .sort((a, b) => (b.deletedAt ?? '').localeCompare(a.deletedAt ?? ''));
   }
 
   return {
@@ -61,7 +67,7 @@ export function createEventRepository(db: KinariDB, deps: RepositoryDeps): Calen
     update(id, patch) {
       return db.transaction('rw', db.events, async () => {
         const current = await db.events.get(id);
-        if (!current) throw new DomainError('not-found', '予定が見つかりません');
+        if (!current || current.deletedAt != null) throw new DomainError('not-found', '予定が見つかりません');
         const next = mergeDefined<CalendarEvent>(current, patch);
         if (patch.recurrence) next.recurrence = validateRecurrence(patch.recurrence);
         if (patch.dateRule) next.dateRule = validateDateRule(patch.dateRule);
@@ -80,12 +86,43 @@ export function createEventRepository(db: KinariDB, deps: RepositoryDeps): Calen
       await db.events.delete(id);
     },
 
-    async restore(events) {
-      await db.events.bulkPut([...events]);
+    async softDelete(ids) {
+      await db.events
+        .where('id')
+        .anyOf([...ids])
+        .modify({ deletedAt: timestamp(deps) });
+    },
+
+    async restore(ids) {
+      await db.events
+        .where('id')
+        .anyOf([...ids])
+        .modify({ deletedAt: null });
     },
 
     subscribe(listener, onError) {
       return subscribeQuery(list, listener, onError);
+    },
+
+    listDeleted,
+
+    subscribeDeleted(listener, onError) {
+      return subscribeQuery(listDeleted, listener, onError);
+    },
+
+    purge(ids) {
+      return db.events
+        .where('id')
+        .anyOf([...ids])
+        .filter((event) => event.deletedAt != null)
+        .delete();
+    },
+
+    purgeDeleted(deletedBefore) {
+      const before = deletedBefore.toISOString();
+      return db.events
+        .filter((event) => event.deletedAt != null && event.deletedAt < before)
+        .delete();
     },
   };
 }

@@ -1,6 +1,6 @@
 import { DomainError } from '../../domain/errors';
 import { PARENT_CHECK_MESSAGES, checkParent, descendantIds } from '../../domain/hierarchy';
-import { nextOrder, sortByOrder } from '../../domain/order';
+import { ORDER_STEP, nextOrder, sortByOrder } from '../../domain/order';
 import { nextDateRuleDate } from '../../domain/dateRule';
 import { nextDueDate, shiftStartDate } from '../../domain/recurrence';
 import { CALENDAR_SETTINGS_ID, DEFAULT_CALENDAR_SETTINGS } from '../../domain/workdays';
@@ -48,11 +48,18 @@ export function createTaskRepository(db: KinariDB, deps: RepositoryDeps): TaskRe
 
   /**
    * 繰り返しタスクを完了にしたとき：次回分を新しく作り、繰り返しのルールをそちらへ移す
-   * （完了したタスクは履歴として残る）。完了したタスクを返す
+   * （完了したタスクは履歴として残る）。サブタスクは手順として次回分にも写す（2026-12-25）。
+   * copied には写した元の ID を入れる。写した手順の繰り返しは次回分の側にあるので、重ねて作らない。
+   * 完了したタスクを返す
    */
-  async function createNextOccurrence(done: Task, statuses: readonly StatusDef[]): Promise<Task> {
+  async function createNextOccurrence(
+    done: Task,
+    statuses: readonly StatusDef[],
+    copied: Set<ID>,
+  ): Promise<Task> {
+    const finished: Task = { ...done, recurrence: null, dateRule: null };
+    if (copied.has(done.id)) return finished;
     if ((done.recurrence === null && done.dateRule == null) || done.dueDate === null) return done;
-    const tasks = await db.tasks.toArray();
     const today = toDateOnly(deps.now());
     let dueDate: DateOnly | null;
     if (done.dateRule != null) {
@@ -66,48 +73,96 @@ export function createTaskRepository(db: KinariDB, deps: RepositoryDeps): TaskRe
       dueDate = null;
     }
     if (dueDate === null) return done;
-    const following = buildTask(
-      {
-        title: done.title,
-        dueDate,
-        dueTime: done.dueTime,
-        startDate: shiftStartDate(done.startDate, done.dueDate, dueDate),
-        startTime: done.startTime,
-        tagIds: done.tagIds,
-        projectId: done.projectId,
-        parentId: done.parentId,
-        body: done.body,
-        recurrence: done.recurrence,
-        dateRule: done.dateRule ?? null,
-        recurrenceSourceId: done.id,
-        color: done.color,
-        calendarListId: done.calendarListId ?? null,
-        reminders: done.reminders ?? null,
-      },
-      { id: deps.createId(), now: timestamp(deps), order: nextOrder(tasks), statuses },
+    const nextDue = dueDate;
+    const previousDue = done.dueDate;
+    const tasks = await db.tasks.toArray();
+    const now = timestamp(deps);
+    let order = nextOrder(tasks);
+    /** 日付を同じだけずらした、未完了の写し */
+    const carryOver = (task: Task, parentId: ID | null): Task => {
+      const next = buildTask(
+        {
+          title: task.title,
+          dueDate: shiftStartDate(task.dueDate, previousDue, nextDue),
+          dueTime: task.dueTime,
+          startDate: shiftStartDate(task.startDate, previousDue, nextDue),
+          startTime: task.startTime,
+          tagIds: task.tagIds,
+          projectId: task.projectId,
+          parentId,
+          body: task.body,
+          recurrence: task.recurrence,
+          dateRule: task.dateRule ?? null,
+          recurrenceSourceId: task.id,
+          color: task.color,
+          calendarListId: task.calendarListId ?? null,
+          reminders: task.reminders ?? null,
+        },
+        { id: deps.createId(), now, order, statuses },
+      );
+      order += ORDER_STEP;
+      return next;
+    };
+
+    const following = carryOver(done, done.parentId);
+    const active = sortByOrder(tasks.filter((task) => task.deletedAt === null));
+    const byId = new Map(tasks.map((task) => [task.id, task]));
+    // 手順そのものにも繰り返しがあり、もう次の回ができているものは、新しい方だけを写す。
+    // 新しい方をゴミ箱に入れていたら（やめた手順なので）、前の回も写さない
+    const replaced = new Set(
+      tasks
+        .filter(
+          (task) =>
+            task.recurrenceSourceId !== null &&
+            byId.get(task.recurrenceSourceId)?.parentId === task.parentId,
+        )
+        .map((task) => task.recurrenceSourceId),
     );
-    await db.tasks.add(following);
-    return { ...done, recurrence: null, dateRule: null };
+    const newIds = new Map([[done.id, following.id]]);
+    const steps: Task[] = [];
+    // 親が先に来る順なので、写した親の ID がいつも先に決まっている（写さない手順の下も写さない）
+    for (const id of descendantIds(done.id, active)) {
+      const step = byId.get(id);
+      const parentId = step?.parentId == null ? undefined : newIds.get(step.parentId);
+      if (!step || parentId === undefined || replaced.has(id)) continue;
+      const next = carryOver(step, parentId);
+      newIds.set(id, next.id);
+      copied.add(id);
+      steps.push(next);
+    }
+    await db.tasks.bulkAdd([following, ...steps]);
+    return finished;
   }
 
   /**
-   * 完了を取り消したとき：作った次回分がまだ手つかずなら消して、ルールを戻す
-   * （次回分を編集・完了していたら、そちらを残す）
+   * 完了を取り消したとき：作った次回分がまだ手つかずなら、写した手順ごと消して、ルールを戻す。
+   * 次回分か手順のどれかを編集・完了・削除していたり、手順を足していたりしたら、そちらを残す
    */
   async function withdrawNextOccurrence(
     undone: Task,
     statuses: readonly StatusDef[],
   ): Promise<Task> {
     if (undone.recurrence !== null || undone.dateRule != null) return undone;
-    const following = await db.tasks.filter((t) => t.recurrenceSourceId === undone.id).first();
-    if (
-      following?.deletedAt !== null ||
-      following.createdAt !== following.updatedAt ||
-      isTaskDone(following, statuses)
-    ) {
-      return undone;
+    const tasks = await db.tasks.toArray();
+    // 親と一緒に写した手順も、元の ID を recurrenceSourceId に持つ。そちらは親が違うので外れる
+    const following = tasks.find(
+      (task) => task.recurrenceSourceId === undone.id && task.parentId === undone.parentId,
+    );
+    if (!following) return undone;
+    const ids = new Set(descendantIds(following.id, tasks));
+    const steps = tasks.filter((task) => ids.has(task.id));
+    const untouched = (task: Task) =>
+      task.deletedAt === null &&
+      task.createdAt === task.updatedAt &&
+      task.recurrenceSourceId !== null &&
+      !isTaskDone(task, statuses);
+    if (![following, ...steps].every(untouched)) return undone;
+    await db.tasks.bulkDelete([following.id, ...ids]);
+    // 手順の繰り返しも、写した方から元へ戻す
+    for (const { recurrenceSourceId, recurrence, dateRule = null } of steps) {
+      if (recurrenceSourceId === null || (recurrence === null && dateRule === null)) continue;
+      await db.tasks.update(recurrenceSourceId, { recurrence, dateRule });
     }
-    await db.tasks.delete(following.id);
     return {
       ...undone,
       recurrence: following.recurrence,
@@ -119,15 +174,26 @@ export function createTaskRepository(db: KinariDB, deps: RepositoryDeps): TaskRe
    * 親を完了にしたとき：まだ終わっていないサブタスク（孫以下も）を、親と同じ完了のステータスにする。
    * 完了を取り消しても、サブタスクは完了のまま残す（どれを戻すか決められないため）
    */
-  async function completeDescendants(parent: Task, statuses: readonly StatusDef[]): Promise<void> {
+  async function completeDescendants(
+    parent: Task,
+    statuses: readonly StatusDef[],
+    copied: Set<ID>,
+  ): Promise<void> {
     const tasks = await db.tasks.toArray();
     const byId = new Map(tasks.map((task) => [task.id, task]));
     const now = timestamp(deps);
     for (const childId of descendantIds(parent.id, tasks)) {
       const child = byId.get(childId);
-      if (child?.deletedAt !== null || isTaskDone(child, statuses)) continue;
+      if (child?.deletedAt !== null) continue;
+      if (isTaskDone(child, statuses)) {
+        // 前に取り消したときに戻した繰り返しが残っていれば外す（次回分の側に写したので、重ならないように）
+        if (copied.has(childId) && (child.recurrence !== null || child.dateRule != null)) {
+          await db.tasks.put({ ...child, recurrence: null, dateRule: null });
+        }
+        continue;
+      }
       const done = applyTaskPatch(child, { statusId: parent.statusId }, statuses, now);
-      await db.tasks.put(await createNextOccurrence(done, statuses));
+      await db.tasks.put(await createNextOccurrence(done, statuses, copied));
     }
   }
 
@@ -172,8 +238,9 @@ export function createTaskRepository(db: KinariDB, deps: RepositoryDeps): TaskRe
         const wasDone = isTaskDone(task, statuses);
         const isDone = isTaskDone(next, statuses);
         if (!wasDone && isDone) {
-          next = await createNextOccurrence(next, statuses);
-          await completeDescendants(next, statuses);
+          const copied = new Set<ID>();
+          next = await createNextOccurrence(next, statuses, copied);
+          await completeDescendants(next, statuses, copied);
         } else if (wasDone && !isDone) {
           next = await withdrawNextOccurrence(next, statuses);
         }

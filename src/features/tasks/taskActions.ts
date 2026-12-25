@@ -1,10 +1,12 @@
 import type { Repositories } from '../../data/repositories';
 import { isDomainError } from '../../domain/errors';
 import { statusIdForCompletion, unfinishedDescendants } from '../../domain/completion';
+import { descendantIds } from '../../domain/hierarchy';
 import { postponedDueDate } from '../../domain/postpone';
 import { shortDateLabel } from '../../domain/recurrence';
 import { isTaskDone, type TaskPatch } from '../../domain/task';
 import type { DateOnly, StatusDef, Task } from '../../domain/types';
+import { takeSnapshotBefore } from '../../state/snapshots';
 import { showToast, showUndoToast } from '../../state/toastStore';
 
 function displayTitle(task: Task): string {
@@ -60,6 +62,7 @@ export async function deleteDoneTasksWithUndo(
   repositories: Repositories,
   tasks: readonly Task[],
 ): Promise<void> {
+  await takeSnapshotBefore(repositories, 'beforeDelete');
   const ids = await repositories.tasks.softDeleteMany(tasks.map((task) => task.id));
   if (ids.length === 0) return;
   showUndoToast(`完了したタスク ${String(tasks.length)} 件を削除しました`, async () => {
@@ -67,18 +70,21 @@ export async function deleteDoneTasksWithUndo(
   });
 }
 
-/** 繰り返しタスクを完了にして次回分ができたら、その日付を知らせる */
+/** 繰り返しタスクを完了にして次回分ができたら、その日付と、写した手順（サブタスク）の数を知らせる */
 export async function announceNextOccurrence(
   repositories: Repositories,
   updated: Task,
 ): Promise<void> {
   if (updated.completedAt === null) return;
   const completedAt = updated.completedAt;
-  const following = (await repositories.tasks.list()).find(
+  const tasks = await repositories.tasks.list();
+  const following = tasks.find(
     (task) => task.recurrenceSourceId === updated.id && task.createdAt >= completedAt,
   );
   if (following?.dueDate == null) return;
-  showToast({ message: `次回分を作りました（${shortDateLabel(following.dueDate)}）` });
+  const steps = descendantIds(following.id, tasks).length;
+  const suffix = steps > 0 ? `・手順 ${String(steps)} 件` : '';
+  showToast({ message: `次回分を作りました（${shortDateLabel(following.dueDate)}${suffix}）` });
 }
 
 /**

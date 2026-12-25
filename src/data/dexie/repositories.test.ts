@@ -2,6 +2,7 @@ import Dexie from 'dexie';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { DomainError, type DomainErrorCode } from '../../domain/errors';
 import { MAX_SUBTASK_DEPTH } from '../../domain/hierarchy';
+import { DAILY_SNAPSHOTS } from '../../domain/snapshots';
 import type { ID, StatusDef, Task } from '../../domain/types';
 import { createId } from '../../lib/id';
 import type { Repositories } from '../repositories';
@@ -217,6 +218,160 @@ describe('繰り返しタスク', () => {
     const undone = await repos.tasks.update(task.id, { statusId: todo.id });
     expect(undone.recurrence).toBeNull();
     expect(await repos.tasks.list()).toHaveLength(2);
+  });
+});
+
+describe('繰り返しタスクの手順（サブタスク）', () => {
+  const monthly = {
+    frequency: 'monthly' as const,
+    interval: 1,
+    by: 'day' as const,
+    day: 31,
+  };
+  const weekly = { frequency: 'weekly' as const, interval: 1, weekdays: [1 as const] };
+
+  /** 月末の締め（12/31）と、手順（12/28。その中に 12/30）。もう 1 つは期日なしで完了ずみ */
+  async function closing() {
+    const done = await statusByName('完了');
+    const todo = await statusByName('未着手');
+    const parent = await repos.tasks.create({
+      title: '月末の締め',
+      dueDate: '2026-12-31',
+      recurrence: monthly,
+    });
+    const step = await repos.tasks.create({
+      title: '請求書の突き合わせ',
+      parentId: parent.id,
+      dueDate: '2026-12-28',
+      body: '共有フォルダの一覧と比べる',
+    });
+    await repos.tasks.create({ title: '差額を聞く', parentId: step.id, dueDate: '2026-12-30' });
+    const checked = await repos.tasks.create({ title: '仕訳の確認', parentId: parent.id });
+    await repos.tasks.update(checked.id, { statusId: done.id });
+    return { parent, step, done, todo };
+  }
+
+  /** 親の下の手順を、並び順に [題名, 期日] で返す */
+  async function stepsOf(parentId: ID) {
+    return (await repos.tasks.list())
+      .filter((task) => task.parentId === parentId)
+      .map((task) => [task.title, task.dueDate]);
+  }
+
+  async function nextOf(id: ID): Promise<Task> {
+    const found = (await repos.tasks.list()).find((task) => task.recurrenceSourceId === id);
+    if (!found) throw new Error('次回分がありません');
+    return found;
+  }
+
+  it('完了にすると、手順も未完了に戻して次回分に写す（期日は親と同じだけずらす。孫も写す）', async () => {
+    const { parent, step, done } = await closing();
+    await repos.tasks.update(parent.id, { statusId: done.id });
+
+    const following = await nextOf(parent.id);
+    expect(following.dueDate).toBe('2027-01-31');
+    expect(await stepsOf(following.id)).toEqual([
+      ['請求書の突き合わせ', '2027-01-28'],
+      ['仕訳の確認', null],
+    ]);
+    const nextStep = await nextOf(step.id);
+    expect(nextStep.body).toBe('共有フォルダの一覧と比べる');
+    expect(await stepsOf(nextStep.id)).toEqual([['差額を聞く', '2027-01-30']]);
+    const copies = (await repos.tasks.list()).filter((task) => task.dueDate?.startsWith('2027'));
+    expect(copies.every((task) => task.completedAt === null)).toBe(true);
+  });
+
+  it('ゴミ箱に入れた手順は写さない', async () => {
+    const { parent, step, done } = await closing();
+    await repos.tasks.softDelete(step.id);
+    await repos.tasks.update(parent.id, { statusId: done.id });
+    expect(await stepsOf((await nextOf(parent.id)).id)).toEqual([['仕訳の確認', null]]);
+  });
+
+  it('完了を取り消すと、写した手順も一緒に消える', async () => {
+    const { parent, done, todo } = await closing();
+    const before = (await repos.tasks.list()).length;
+    await repos.tasks.update(parent.id, { statusId: done.id });
+    advance(1000);
+    const undone = await repos.tasks.update(parent.id, { statusId: todo.id });
+    expect(undone.recurrence).toEqual(monthly);
+    expect(await db.tasks.count()).toBe(before);
+  });
+
+  it('写した手順に手を付けたか、手順を足していたら、取り消しても残す', async () => {
+    const { parent, step, done, todo } = await closing();
+    await repos.tasks.update(parent.id, { statusId: done.id });
+    const following = await nextOf(parent.id);
+    advance(1000);
+    await repos.tasks.update((await nextOf(step.id)).id, { statusId: done.id });
+    expect((await repos.tasks.update(parent.id, { statusId: todo.id })).recurrence).toBeNull();
+    expect(await stepsOf(following.id)).toHaveLength(2);
+
+    const other = await repos.tasks.create({
+      title: '水やり',
+      dueDate: '2026-12-07',
+      recurrence: weekly,
+    });
+    await repos.tasks.update(other.id, { statusId: done.id });
+    const nextOther = await nextOf(other.id);
+    await repos.tasks.create({ title: '肥料も', parentId: nextOther.id });
+    await repos.tasks.update(other.id, { statusId: todo.id });
+    expect(await stepsOf(nextOther.id)).toEqual([['肥料も', null]]);
+  });
+
+  it('手順にも繰り返しがあるとき、二重に作らず、取り消すと手順の繰り返しも戻る', async () => {
+    const { parent, done, todo } = await closing();
+    const daily = await repos.tasks.create({
+      title: '入金を見る',
+      parentId: parent.id,
+      dueDate: '2026-12-21',
+      recurrence: weekly,
+    });
+    // 1 回終えて、親の中に次の回（12/28）ができている
+    await repos.tasks.update(daily.id, { statusId: done.id });
+    const current = await nextOf(daily.id);
+    expect(current).toMatchObject({ parentId: parent.id, dueDate: '2026-12-28' });
+
+    const before = await db.tasks.count();
+    advance(1000);
+    await repos.tasks.update(parent.id, { statusId: done.id });
+    const all = await repos.tasks.list();
+    expect(all.filter((task) => task.title === '入金を見る')).toHaveLength(3);
+    expect((await repos.tasks.get(current.id))?.recurrence).toBeNull();
+    expect((await nextOf(current.id)).recurrence).toEqual(weekly);
+
+    advance(1000);
+    await repos.tasks.update(parent.id, { statusId: todo.id });
+    expect(await db.tasks.count()).toBe(before);
+    expect((await repos.tasks.get(current.id))?.recurrence).toEqual(weekly);
+
+    // 親だけをもう一度完了にしても、繰り返しは次回分の側だけに残る
+    advance(1000);
+    await repos.tasks.update(parent.id, { statusId: done.id });
+    expect((await repos.tasks.get(current.id))?.recurrence).toBeNull();
+    expect((await nextOf(current.id)).recurrence).toEqual(weekly);
+  });
+
+  it('繰り返しの手順の、いちばん新しい回をゴミ箱に入れていたら、前の回も写さない', async () => {
+    const { parent, done } = await closing();
+    const step = await repos.tasks.create({
+      title: 'やめた手順',
+      parentId: parent.id,
+      dueDate: '2026-12-21',
+      recurrence: weekly,
+    });
+    await repos.tasks.update(step.id, { statusId: done.id });
+    await repos.tasks.softDelete((await nextOf(step.id)).id);
+    await repos.tasks.update(parent.id, { statusId: done.id });
+    expect(await stepsOf((await nextOf(parent.id)).id)).toHaveLength(2);
+  });
+
+  it('前の回の手順だけを未完了に戻しても、次回分の手順は消えない', async () => {
+    const { parent, step, done, todo } = await closing();
+    await repos.tasks.update(parent.id, { statusId: done.id });
+    advance(1000);
+    await repos.tasks.update(step.id, { statusId: todo.id });
+    expect(await stepsOf((await nextOf(parent.id)).id)).toHaveLength(2);
   });
 });
 
@@ -600,13 +755,35 @@ describe('予定', () => {
       repos.events.create({ startDate: '2026-12-14', endDate: '2026-12-13' }),
     ).rejects.toThrow('終了日');
 
-    await repos.events.remove(created.id);
+    await repos.events.softDelete([created.id]);
     expect(await repos.events.list()).toHaveLength(0);
-    await repos.events.restore([moved]);
+    await expectDomainError(repos.events.update(created.id, { title: '変える' }), 'not-found');
+    await repos.events.restore([created.id]);
     expect((await repos.events.list()).map((e) => e.startTime)).toEqual(['13:00']);
 
     const snapshot = await repos.backup.exportAll();
     expect(snapshot.events).toHaveLength(1);
+  });
+
+  it('消すとゴミ箱に入り、30 日の整理か「完全に削除」で消える', async () => {
+    const [old, recent, live] = await Promise.all(
+      ['古い', '新しい', '残す'].map((title) =>
+        repos.events.create({ title, startDate: '2026-12-14' }),
+      ),
+    );
+    if (!old || !recent || !live) throw new Error('予定がありません');
+    await repos.events.softDelete([old.id]);
+    advance(31 * DAY);
+    await repos.events.softDelete([recent.id]);
+    expect((await repos.events.listDeleted()).map((e) => e.title)).toEqual(['新しい', '古い']);
+    // バックアップには、ゴミ箱の予定も入る
+    expect((await repos.backup.exportAll()).events).toHaveLength(3);
+
+    expect(await repos.events.purgeDeleted(new Date(clock - 30 * DAY))).toBe(1);
+    // ゴミ箱に入っていないものは、完全に削除しない
+    expect(await repos.events.purge([recent.id, live.id])).toBe(1);
+    expect((await repos.events.list()).map((e) => e.title)).toEqual(['残す']);
+    expect(await repos.events.listDeleted()).toEqual([]);
   });
 });
 
@@ -869,5 +1046,109 @@ describe('ノートのテンプレート', () => {
     expect(await repos.noteTemplates.list()).toHaveLength(1);
     await repos.noteTemplates.restore(renamed);
     expect(await repos.noteTemplates.list()).toContainEqual(renamed);
+  });
+});
+
+describe('自動の控え', () => {
+  const photo = {
+    name: '写真.png',
+    mime: 'image/png',
+    size: 3,
+    width: 1,
+    height: 1,
+    dataUrl: 'data:image/png;base64,AAAA',
+  };
+
+  it('1 日 1 回だけ取り、何も書いていないうちは取らない', async () => {
+    expect(await repos.snapshots.takeDaily()).toBe(false);
+    await repos.tasks.create({ title: '一つ目' });
+    expect(await repos.snapshots.takeDaily()).toBe(true);
+    expect(await repos.snapshots.takeDaily()).toBe(false);
+    advance(DAY);
+    expect(await repos.snapshots.takeDaily()).toBe(true);
+    const list = await repos.snapshots.list();
+    expect(list.map((info) => [info.reason, info.counts.tasks])).toEqual([
+      ['daily', 1],
+      ['daily', 1],
+    ]);
+  });
+
+  it('取った時点のデータに戻せる（完全に消した写真も戻る）', async () => {
+    const task = await repos.tasks.create({ title: '戻したいタスク' });
+    const note = await repos.notes.create({ title: '写真つき' });
+    const file = await repos.noteFiles.add(note.id, photo, false);
+    const local = await repos.noteFiles.add(note.id, { ...photo, name: '大きい.pdf' }, true);
+    await repos.notes.update(note.id, {
+      body: `<figure data-note-file="${file.id}"></figure><figure data-note-file="${local.id}"></figure>`,
+    });
+    await repos.snapshots.take('beforeDelete');
+    const [info] = await repos.snapshots.list();
+    if (!info) throw new Error('控えがありません');
+    expect(info.counts).toEqual({ tasks: 1, notes: 1, events: 0 });
+
+    await repos.tasks.softDelete(task.id);
+    await repos.tasks.purge([task.id]);
+    await repos.notes.remove(note.id);
+    await repos.notes.purge([note.id]);
+    expect(await repos.noteFiles.get(file.id)).toBeUndefined();
+
+    const { data, lostFiles } = await repos.snapshots.load(info.id);
+    expect(lostFiles).toBe(0);
+    await repos.backup.replaceAll(data);
+    expect((await repos.tasks.list()).map((t) => t.title)).toEqual(['戻したいタスク']);
+    expect(await repos.noteFiles.get(file.id)).toEqual({ file, local: false });
+    expect(await repos.noteFiles.get(local.id)).toEqual({ file: local, local: true });
+  });
+
+  it('残す数を超えた控えは消え、なくなった控えは読めない', async () => {
+    await repos.tasks.create({ title: '一つ目' });
+    await repos.snapshots.takeDaily();
+    const [first] = await repos.snapshots.list();
+    for (let day = 0; day < DAILY_SNAPSHOTS; day += 1) {
+      advance(DAY);
+      await repos.snapshots.takeDaily();
+    }
+    expect(await repos.snapshots.list()).toHaveLength(DAILY_SNAPSHOTS);
+    await expectDomainError(repos.snapshots.load(first?.id ?? ''), 'not-found');
+  });
+
+  it('渡したデータ（クラウドにあったものなど）も控えとして残せる', async () => {
+    await repos.tasks.create({ title: 'クラウドのタスク' });
+    const cloud = await repos.backup.exportAll();
+    await repos.snapshots.keep('syncCloud', cloud);
+    const [info] = await repos.snapshots.list();
+    expect(info?.reason).toBe('syncCloud');
+    expect((await repos.snapshots.load(info?.id ?? '')).data.tasks).toEqual(cloud.tasks);
+  });
+
+  it('初めての同期の控えにも、この端末だけの PDF と、タスクのないデータが入る', async () => {
+    const note = await repos.notes.create({ title: '大きい資料' });
+    const local = await repos.noteFiles.add(note.id, photo, true);
+    await repos.snapshots.keep('syncDevice', await repos.backup.exportAll());
+    const [info] = await repos.snapshots.list();
+    const { data } = await repos.snapshots.load(info?.id ?? '');
+    expect(data.localNoteFiles).toEqual([local]);
+
+    await repos.backup.replaceAll({ ...data, tasks: [], notes: [], localNoteFiles: [] });
+    await repos.projects.create({ name: '経理', color: 'blue', icon: '' });
+    advance(1000);
+    await repos.snapshots.take('beforeImport');
+    expect((await repos.snapshots.list())[0]?.reason).toBe('beforeImport');
+  });
+
+  it('途中で失敗した控えは何も残さず、前の控えを押し出さない', async () => {
+    const note = await repos.notes.create({ title: '写真つき' });
+    await repos.snapshots.take('beforeImport');
+    await repos.noteFiles.add(note.id, photo, false);
+    const failing = vi.spyOn(db.noteFiles, 'get').mockRejectedValue(new Error('読めません'));
+    advance(1000);
+    await expect(repos.snapshots.take('beforeRestore')).rejects.toThrow('読めません');
+    expect((await repos.snapshots.list()).map((info) => info.reason)).toEqual(['beforeImport']);
+
+    // 毎日の控えは、写真を残せなくても文字のデータだけで取る
+    expect(await repos.snapshots.takeDaily()).toBe(true);
+    failing.mockRestore();
+    const [daily] = await repos.snapshots.list();
+    expect((await repos.snapshots.load(daily?.id ?? '')).data.notes).toHaveLength(1);
   });
 });

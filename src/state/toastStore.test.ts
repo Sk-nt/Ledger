@@ -1,5 +1,13 @@
 import { describe, expect, it } from 'vitest';
-import { DEFAULT_TOAST_DURATION_MS, MAX_TOASTS, createToastStore } from './toastStore';
+import {
+  DEFAULT_TOAST_DURATION_MS,
+  MAX_TOASTS,
+  createToastStore,
+  showToast,
+  showUndoToast,
+  toastStore,
+  undoLatest,
+} from './toastStore';
 
 function setup() {
   let counter = 0;
@@ -45,5 +53,25 @@ describe('toastStore', () => {
     store.getState().show({ message: '1' });
     store.getState().clear();
     expect(store.getState().toasts).toEqual([]);
+  });
+});
+
+describe('undoLatest', () => {
+  it('出ている「元に戻す」を、新しいものから 1 つずつ押す', () => {
+    toastStore.getState().clear();
+    const undone: string[] = [];
+    showUndoToast('古い操作', () => {
+      undone.push('古い');
+    });
+    showUndoToast('新しい操作', () => {
+      undone.push('新しい');
+    });
+    showToast({ message: 'ただの知らせ' });
+    expect(undoLatest()).toBe(true);
+    expect(undone).toEqual(['新しい']);
+    expect(undoLatest()).toBe(true);
+    expect(undone).toEqual(['新しい', '古い']);
+    expect(undoLatest()).toBe(false);
+    expect(toastStore.getState().toasts.map((toast) => toast.message)).toEqual(['ただの知らせ']);
   });
 });

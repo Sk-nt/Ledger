@@ -42,6 +42,10 @@ export const SHORTCUT_GROUPS: ShortcutGroup[] = [
       { keys: [['W']], description: 'Inbox を開く（入力欄の外で）' },
       { keys: [[MOD_KEY, '/'], ['?']], description: 'この一覧を開く（? は入力欄の外で）' },
       { keys: [[MOD_KEY, ',']], description: '設定を開く' },
+      {
+        keys: [[MOD_KEY, 'Z']],
+        description: '直前の操作を元に戻す（「元に戻す」の知らせが出ている間。文字の入力中を除く）',
+      },
       { keys: [['Esc']], description: 'ダイアログ・パネル・メニューを閉じる' },
       { keys: [['Tab'], ['Shift', 'Tab']], description: '次／前に移る' },
     ],

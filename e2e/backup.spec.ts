@@ -85,6 +85,38 @@ test('読み込むと確認のうえで置き換わり、「元に戻す」で�
   await expect(card(page, 'あとで足した')).toBeVisible();
 });
 
+test('自動の控えから、取った時点に戻せる', async ({ page }) => {
+  await addTask(page, '残っているはず');
+  // 1 日 1 回の控えは、開いたあとの空いた時間に取る
+  await page.reload();
+  await openSettings(page);
+  await expect(page.getByText('まだ書き出していません')).toBeVisible();
+  const snapshots = page.getByRole('list', { name: '自動の控え' });
+  await expect(snapshots.getByRole('listitem')).toHaveCount(1);
+  await expect(snapshots).toContainText('毎日の控え');
+  await expect(snapshots).toContainText('タスク 1 件');
+
+  await openAllTasks(page);
+  await cardMenu(page, '残っているはず', '削除');
+  await addTask(page, 'あとで足した');
+  await expect(card(page, '残っているはず')).toHaveCount(0);
+
+  await openSettings(page);
+  await snapshots.getByRole('button', { name: /の時点に戻す$/ }).click();
+  const dialog = page.getByRole('alertdialog', { name: 'この時点に戻す' });
+  await expect(dialog).toContainText('置き換わります');
+  await dialog.getByRole('button', { name: 'この時点に戻す' }).click();
+  await expect(dialog).toBeHidden();
+  await expect(page.getByText(/ の時点に戻しました$/)).toBeVisible();
+  // 戻す直前のデータも控えに残る
+  await expect(snapshots.getByRole('listitem')).toHaveCount(2);
+  await expect(snapshots).toContainText('控えに戻す前');
+
+  await openAllTasks(page);
+  await expect(card(page, '残っているはず')).toBeVisible();
+  await expect(card(page, 'あとで足した')).toHaveCount(0);
+});
+
 test('キャンセルすると何も変わらない', async ({ page }) => {
   await addTask(page, 'そのまま');
   await openSettings(page);

@@ -8,6 +8,7 @@ import {
   noteBodyText,
   noteTitle,
   notesForTask,
+  notesOfPreviousRun,
   pagesOf,
   rootNoteOf,
   sortNotes,
@@ -47,6 +48,28 @@ const folders = [
   folder('資料', '仕事', 2),
   folder('週次', '会議', 1),
 ];
+
+describe('前の回のノート', () => {
+  const run = (id: string, recurrenceSourceId: string | null) => ({ id, recurrenceSourceId });
+  const tasks = [run('10月', null), run('11月', '10月'), run('12月', '11月')];
+
+  it('いちばん近い、ノートのある回のものを返す', () => {
+    const notes = [note('手順書', { taskIds: ['10月'] }), note('無関係', { taskIds: ['別'] })];
+    expect(notesOfPreviousRun(notes, tasks, run('12月', '11月')).map((n) => n.id)).toEqual([
+      '手順書',
+    ]);
+    const newer = [...notes, note('11月の記録', { taskIds: ['11月'] })];
+    expect(notesOfPreviousRun(newer, tasks, run('12月', '11月')).map((n) => n.id)).toEqual([
+      '11月の記録',
+    ]);
+  });
+
+  it('今の回にも紐づいているノートと、はじめての回では出さない', () => {
+    const notes = [note('手順書', { taskIds: ['11月', '12月'] })];
+    expect(notesOfPreviousRun(notes, tasks, run('12月', '11月'))).toEqual([]);
+    expect(notesOfPreviousRun(notes, tasks, run('10月', null))).toEqual([]);
+  });
+});
 
 describe('フォルダ', () => {
   it('中のフォルダを孫まで集める', () => {

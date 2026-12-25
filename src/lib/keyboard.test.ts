@@ -3,6 +3,7 @@ import {
   isPaletteShortcut,
   isPlainShortcut,
   isTextEntryTarget,
+  isUndoShortcut,
   type ShortcutKeyEvent,
 } from './keyboard';
 
@@ -63,6 +64,25 @@ describe('isPlainShortcut', () => {
     expect(isPlainShortcut(keyEvent(), 'q', { tagName: 'INPUT', isContentEditable: false })).toBe(
       false,
     );
+  });
+});
+
+describe('isUndoShortcut', () => {
+  const undo = keyEvent({ key: 'z', ctrlKey: true });
+  const input = { tagName: 'INPUT', isContentEditable: false, type: 'text' };
+
+  it('入力欄の外と、空の入力欄で受け付ける', () => {
+    expect(isUndoShortcut(undo, div)).toBe(true);
+    expect(isUndoShortcut(undo, null)).toBe(true);
+    expect(isUndoShortcut(undo, { ...input, value: '' })).toBe(true);
+  });
+
+  it('文字を打っている間・やり直し（Shift 付き）・変換中は受け付けない', () => {
+    expect(isUndoShortcut(undo, { ...input, value: '打ちかけ' })).toBe(false);
+    expect(isUndoShortcut(undo, { tagName: 'DIV', isContentEditable: true })).toBe(false);
+    expect(isUndoShortcut({ ...undo, shiftKey: true }, div)).toBe(false);
+    expect(isUndoShortcut({ ...undo, isComposing: true }, div)).toBe(false);
+    expect(isUndoShortcut(keyEvent({ key: 'z' }), div)).toBe(false);
   });
 });
 

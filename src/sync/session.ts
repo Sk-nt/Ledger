@@ -3,7 +3,7 @@ import { createStore } from 'zustand/vanilla';
 import type { KinariDB } from '../data/dexie/db';
 import { readFirebaseConfig, type FirebaseConfig } from './config';
 import { startConnecting, type Connector } from './connector';
-import type { InitialChoice, SyncEngine, SyncPhase } from './engine';
+import type { InitialChoice, SyncEngine, SyncEngineOptions, SyncPhase } from './engine';
 import type { LocalChange } from './middleware';
 import { createOutbox } from './outbox';
 import { OFFLINE_TEXT, describeProblem } from './problems';
@@ -98,6 +98,7 @@ async function connect(
   config: FirebaseConfig,
   user: SyncUser,
   isCurrent: () => boolean,
+  keepReplaced: SyncEngineOptions['keepReplaced'],
 ): Promise<void> {
   const firebase = await import('./firebase');
   const { SyncEngine } = await import('./engine');
@@ -107,6 +108,7 @@ async function connect(
     remote,
     outbox,
     onPhase: setPhase,
+    keepReplaced,
     chooseInitial: () =>
       new Promise<InitialChoice>((resolve) => {
         answer = resolve;
@@ -151,7 +153,10 @@ export function skipSyncWelcome(): void {
 }
 
 /** 起動時に 1 度呼ぶ。設定がなければ何もしない（同期の機能を出さない） */
-export async function startSync(db: KinariDB): Promise<void> {
+export async function startSync(
+  db: KinariDB,
+  keepReplaced: SyncEngineOptions['keepReplaced'],
+): Promise<void> {
   const config = readFirebaseConfig();
   if (!config) {
     syncStore.setState({ status: 'unavailable' });
@@ -175,7 +180,7 @@ export async function startSync(db: KinariDB): Promise<void> {
     }
     if (user) {
       connector = startConnecting(
-        (isCurrent) => connect(db, config, user, isCurrent),
+        (isCurrent) => connect(db, config, user, isCurrent, keepReplaced),
         (error) => {
           retrying = true;
           setPhase(navigator.onLine ? 'error' : 'offline', error);

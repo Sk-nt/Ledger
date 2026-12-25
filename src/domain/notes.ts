@@ -1,5 +1,5 @@
 import { sortByOrder } from './order';
-import type { ID, Note, NoteFolder } from './types';
+import type { ID, Note, NoteFolder, Task } from './types';
 
 /** 一覧や見出しに出すノートの名前（タイトルが空なら「無題のノート」） */
 export function noteTitle(note: Note): string {
@@ -55,6 +55,27 @@ export function sortNotes(notes: readonly Note[]): Note[] {
 /** そのタスクを紐づけたノート（更新が新しい順） */
 export function notesForTask(notes: readonly Note[], taskId: ID): Note[] {
   return sortNotes(notes.filter((note) => note.taskIds.includes(taskId)));
+}
+
+/**
+ * 繰り返しのタスクの、前の回に紐づけたノート（2026-12-25）。いちばん近い、ノートのある回のもの。
+ * ノートの側は書き換えず、次回分に残っている「元の回の ID」をたどって見つける
+ */
+export function notesOfPreviousRun(
+  notes: readonly Note[],
+  tasks: readonly Pick<Task, 'id' | 'recurrenceSourceId'>[],
+  task: Pick<Task, 'id' | 'recurrenceSourceId'>,
+): Note[] {
+  const sources = new Map(tasks.map((item) => [item.id, item.recurrenceSourceId]));
+  const seen = new Set([task.id]);
+  let source = task.recurrenceSourceId;
+  while (source !== null && !seen.has(source)) {
+    const found = notesForTask(notes, source).filter((note) => !note.taskIds.includes(task.id));
+    if (found.length > 0) return found;
+    seen.add(source);
+    source = sources.get(source) ?? null;
+  }
+  return [];
 }
 
 /**

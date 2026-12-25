@@ -9,6 +9,8 @@ import { createNoteFolderRepository, createNoteRepository } from './noteReposito
 import { createNoteTemplateRepository } from './noteTemplateRepository';
 import { createProjectRepository } from './projectRepository';
 import { defaultRepositoryDeps, type RepositoryDeps } from './shared';
+import { openSnapshotDB } from './snapshotDb';
+import { createSnapshotRepository } from './snapshotRepository';
 import { createStatusRepository } from './statusRepository';
 import { createTagRepository } from './tagRepository';
 import { createTaskRepository } from './taskRepository';
@@ -24,6 +26,7 @@ export function createDexieRepositories(
 ): Repositories {
   return {
     backup: createBackupRepository(db),
+    snapshots: createSnapshotRepository(db, openSnapshotDB(`${db.name}-snapshots`), deps),
     tasks: createTaskRepository(db, deps),
     statuses: createStatusRepository(db, deps),
     tags: createTagRepository(db, deps),

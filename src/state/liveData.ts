@@ -1,5 +1,6 @@
 import { useCallback, useSyncExternalStore } from 'react';
 import type { ErrorListener, Listener, Unsubscribe } from '../data/repositories';
+import type { SnapshotInfo } from '../domain/snapshots';
 import type {
   CalendarEvent,
   CalendarList,
@@ -144,10 +145,22 @@ export function useEvents(): LiveState<CalendarEvent[]> {
   return useSharedLiveData(events, 'all', (l, e) => events.subscribe(l, e));
 }
 
+/** ゴミ箱の予定（入れた日時が新しい順。2026-12-25） */
+export function useDeletedEvents(): LiveState<CalendarEvent[]> {
+  const { events } = useRepositories();
+  return useSharedLiveData(events, 'deleted', (l, e) => events.subscribeDeleted(l, e));
+}
+
 /** ノートのフォルダ（並び順） */
 export function useNoteFolders(): LiveState<NoteFolder[]> {
   const { noteFolders } = useRepositories();
   return useSharedLiveData(noteFolders, 'all', (l, e) => noteFolders.subscribe(l, e));
+}
+
+/** 自動の控え（新しい順。2026-12-25） */
+export function useSnapshots(): LiveState<SnapshotInfo[]> {
+  const { snapshots } = useRepositories();
+  return useSharedLiveData(snapshots, 'all', (l, e) => snapshots.subscribe(l, e));
 }
 
 /** ノートのテンプレート（名前順） */

@@ -183,6 +183,27 @@ describe('初めてつなぐとき', () => {
     expect([...data('projects').keys()]).toEqual(['mine']);
   });
 
+  it('残さなかった方を、置き換える前に渡す（自動の控えに残すため）', async () => {
+    await db.projects.add(project('mine', '端末'));
+    const { remote, external } = memoryRemote();
+    external('projects', [project('theirs', 'クラウド')]);
+    const kept: string[] = [];
+    const options = {
+      db,
+      remote,
+      outbox,
+      onPhase: () => undefined,
+      keepReplaced: async (side: string, data: SyncSnapshot) => {
+        const local = (await readLocal(db)).projects.map((p) => p.id);
+        kept.push(`${side}:${data.projects.map((p) => p.id).join()}（端末は ${local.join()}）`);
+      },
+    };
+    await new SyncEngine({ ...options, chooseInitial: () => Promise.resolve('useDevice') }).link();
+    await new SyncEngine({ ...options, chooseInitial: () => Promise.resolve('useCloud') }).link();
+    expect(kept).toEqual(['cloud:theirs（端末は mine）', 'device:mine（端末は mine）']);
+    expect((await readLocal(db)).projects.map((p) => p.id)).toEqual(['theirs']);
+  });
+
   it('やめるを選ぶと、どちらも変えない', async () => {
     await db.projects.add(project('mine', '端末'));
     const { remote, external, data } = memoryRemote();
