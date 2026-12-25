@@ -1,7 +1,14 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { openKinariDB, type KinariDB } from '../data/dexie';
 import { buildTask } from '../domain/task';
-import { COLOR_TOKENS, type Project, type StatusDef, type Tag } from '../domain/types';
+import {
+  COLOR_TOKENS,
+  type CalendarSettings,
+  type Project,
+  type StatusDef,
+  type Tag,
+} from '../domain/types';
+import { CALENDAR_SETTINGS_ID } from '../domain/workdays';
 import { createId } from '../lib/id';
 import { SyncEngine, hasUserData, readLocal, type InitialChoice } from './engine';
 import { createSyncMiddleware } from './middleware';
@@ -92,7 +99,10 @@ let db: KinariDB;
 let outbox: Outbox;
 let engine: SyncEngine | null;
 
-function setup(remote: RemoteStore, choice: InitialChoice | (() => Promise<InitialChoice>) = 'useCloud') {
+function setup(
+  remote: RemoteStore,
+  choice: InitialChoice | (() => Promise<InitialChoice>) = 'useCloud',
+) {
   engine = new SyncEngine({
     db,
     remote,
@@ -225,6 +235,38 @@ describe('初めてつなぐ途中に書いたもの', () => {
       'cloud-done',
       'cloud-todo',
     ]);
+  });
+
+  it('どの端末でも同じ ID の設定は、途中で変えてもクラウドの内容を残す', async () => {
+    const settings = (name: string): CalendarSettings => ({
+      id: CALENDAR_SETTINGS_ID,
+      offWeekdays: [0, 6],
+      useNationalHolidays: true,
+      holidays: [{ date: '2026-12-29', name }],
+      workdays: [],
+      updatedAt: '2026-12-01T00:00:00.000Z',
+    });
+    const { remote, data, external } = memoryRemote();
+    external('calendarSettings', [settings('クラウドの休み')]);
+    const slow = whileReading(remote, () => db.calendarSettings.put(settings('途中の休み')));
+    await linkAndStart(setup(slow));
+    const kept = { holidays: [{ name: 'クラウドの休み' }] };
+    expect(await db.calendarSettings.get(CALENDAR_SETTINGS_ID)).toMatchObject(kept);
+    expect(data('calendarSettings').get(CALENDAR_SETTINGS_ID)).toMatchObject(kept);
+    expect(outbox.pending()).toEqual([]);
+  });
+
+  it('途中でログアウトしたら、端末にもクラウドにも書かない', async () => {
+    const { remote, data, external } = memoryRemote();
+    external('projects', [project('p9', '家')]);
+    let current = true;
+    const slow = whileReading(remote, async () => {
+      await db.projects.add(project('mine', '途中で書いたもの'));
+      current = false;
+    });
+    expect(await setup(slow).link(() => current)).toBe(false);
+    expect(await projectNames()).toEqual(['途中で書いたもの']);
+    expect([...data('projects').keys()]).toEqual(['p9']);
   });
 
   it('どちらを残すか答える前に書いたものは、「この端末」を選べば残り、「クラウド」を選べば消える', async () => {

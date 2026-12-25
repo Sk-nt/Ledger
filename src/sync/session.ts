@@ -118,11 +118,14 @@ async function connect(
       }),
   });
   if (!isCurrent()) return;
-  if (localStorage.getItem(LINKED_KEY) !== user.uid) {
+  const linkedUid = localStorage.getItem(LINKED_KEY);
+  if (linkedUid !== user.uid) {
+    // 別の人とつないでいたときの控えは送らない。それ以外は、ほかのタブが控えたものかもしれないので消さない
+    if (linkedUid !== null) outbox.clear();
     linking = true;
     let linked: boolean;
     try {
-      linked = await next.link();
+      linked = await next.link(isCurrent);
     } finally {
       if (isCurrent()) linking = false;
     }
@@ -143,6 +146,8 @@ async function connect(
 export function skipSyncWelcome(): void {
   localStorage.setItem(WELCOME_SKIPPED_KEY, '1');
   syncStore.setState({ welcome: false, problem: null });
+  // ログインはできていて、つなぐのに失敗して待っているところなら、あとから裏でつながらないようにやめる
+  if (syncStore.getState().user !== null) void signOutOfSync();
 }
 
 /** 起動時に 1 度呼ぶ。設定がなければ何もしない（同期の機能を出さない） */

@@ -72,7 +72,9 @@ function substituteStatus(
 
 /**
  * 端末のデータをクラウドのデータで置き換える。
- * 送る予定にある記録は、つないでいる途中に書いたものなので、消さず・上書きせずに残す
+ * 送る予定にある記録は、つないでいる途中に書いたものなので、消さずに残す。
+ * ただし、同じ ID の記録がクラウドにあればクラウドの方を使う。営業日の設定やメインのリストはどの端末でも
+ * 同じ ID なので、残すと、新しい端末の初めの値でクラウドの設定を上書きしてしまう
  */
 async function replaceLocal(db: KinariDB, snapshot: SyncSnapshot, outbox: Outbox): Promise<void> {
   const tables = SYNC_TABLES.map((name) => table(db, name));
@@ -80,14 +82,18 @@ async function replaceLocal(db: KinariDB, snapshot: SyncSnapshot, outbox: Outbox
     markRemoteTransaction(tx.idbtrans);
     const oldStatuses = await db.statuses.toArray();
     // この処理の前に確定した変更は、ここまでに送る予定へ入っている
-    const pending = outbox.pending();
+    const pending = outbox.pending().filter((item) => {
+      if (!snapshot[item.table].some((record) => record.id === item.id)) return true;
+      outbox.done(item.table, item.id, item.seq);
+      return false;
+    });
     const pendingOf = (name: SyncTable) =>
       new Set(pending.filter((item) => item.table === name).map((item) => item.id));
     for (const name of SYNC_TABLES) {
       const keep = pendingOf(name);
       const ids = (await table(db, name).toCollection().primaryKeys()).map(String);
       await table(db, name).bulkDelete(ids.filter((id) => !keep.has(id)));
-      await table(db, name).bulkPut(snapshot[name].filter((record) => !keep.has(record.id)));
+      await table(db, name).bulkPut(snapshot[name]);
     }
     // 残したタスクのステータスは、置き換えで消えていることがある（既定のステータスも端末ごとに ID が違う）
     const statuses = await db.statuses.toArray();
@@ -106,13 +112,15 @@ async function replaceLocal(db: KinariDB, snapshot: SyncSnapshot, outbox: Outbox
   });
 }
 
-/** クラウドを端末のデータで置き換える（端末にないものはクラウドから消す） */
+/** クラウドを端末のデータで置き換える（端末にないものはクラウドから消す）。途中でやめたら、残りは書かない */
 async function replaceRemote(
   remote: RemoteStore,
   local: SyncSnapshot,
   cloud: SyncSnapshot,
+  isCurrent: () => boolean,
 ): Promise<void> {
   for (const name of SYNC_TABLES) {
+    if (!isCurrent()) return;
     const keep = new Set(local[name].map((record) => record.id));
     const removeIds = cloud[name].map((record) => record.id).filter((id) => !keep.has(id));
     await remote.write(name, local[name], removeIds);
@@ -139,30 +147,30 @@ export class SyncEngine {
    * 初めてつなぐ端末で、端末とクラウドのどちらを残すかを決めて一度そろえる。
    * cancel を選んだら false（つながない）。
    * この間に書いたものは送る予定に控えてあり、start のあとに送る（ここで消すと、クラウドにないものとして
-   * 端末からも消えてしまう。2026-12-25 に直した）
+   * 端末からも消えてしまう。2026-12-25 に直した）。
+   * 途中でログアウトしたら isCurrent が false になる。そのあとは、端末にもクラウドにも書かない
    */
-  async link(): Promise<boolean> {
+  async link(isCurrent: () => boolean = () => true): Promise<boolean> {
     const { db, remote, outbox, chooseInitial } = this.options;
     this.options.onPhase('connecting');
-    // 前の控えは要らない（端末のデータは、このあと全部読む）
-    outbox.clear();
     const [local, cloud] = await Promise.all([readLocal(db), remote.getAll()]);
+    if (!isCurrent()) return false;
     if (isEmpty(cloud)) {
       // クラウドが空なら、この端末のデータを上げる
-      await replaceRemote(remote, local, cloud);
+      await replaceRemote(remote, local, cloud, isCurrent);
     } else if (!hasUserData(local)) {
       // この端末をまだ使っていなければ、クラウドのデータを受け取る
       await replaceLocal(db, cloud, outbox);
     } else {
       const choice = await chooseInitial();
-      if (choice === 'cancel') return false;
+      if (choice === 'cancel' || !isCurrent()) return false;
       if (choice === 'useCloud') {
         // 答えるまでに書いたものは「残さなかった方」に入る。守るのは、答えたあとに書いたものだけ
         outbox.clear();
         await replaceLocal(db, cloud, outbox);
       } else {
         // 答えるまでに書いたものも上げるので、読み直す
-        await replaceRemote(remote, await readLocal(db), cloud);
+        await replaceRemote(remote, await readLocal(db), cloud, isCurrent);
       }
     }
     return true;
