@@ -485,8 +485,7 @@ export function NotePages({
                                   }}
                                   className={MENU_ITEM_CLASS}
                                 >
-                                  <ArrowUp aria-hidden="true" className="size-4" />
-                                  1 つ上へ
+                                  <ArrowUp aria-hidden="true" className="size-4" />1 つ上へ
                                 </ContextMenu.Item>
                                 <ContextMenu.Item
                                   disabled={index === items.length - 1}
@@ -495,8 +494,7 @@ export function NotePages({
                                   }}
                                   className={MENU_ITEM_CLASS}
                                 >
-                                  <ArrowDown aria-hidden="true" className="size-4" />
-                                  1 つ下へ
+                                  <ArrowDown aria-hidden="true" className="size-4" />1 つ下へ
                                 </ContextMenu.Item>
                                 <ContextMenu.Item
                                   onSelect={() => {
@@ -554,7 +552,9 @@ export function NotePages({
         onOpenChange={(isOpen) => {
           if (!isOpen) setPromoting(null);
         }}
-        title={nextMain === undefined ? '' : `「${pageTitle(nextMain, false)}」をメインページにする`}
+        title={
+          nextMain === undefined ? '' : `「${pageTitle(nextMain, false)}」をメインページにする`
+        }
         description={`いまのメインページ「${pageTitle(root, true)}」は、その中のページになります。フォルダとピン留めは、新しいメインページが引き継ぎます。`}
         confirmLabel="メインページにする"
         onConfirm={async () => {

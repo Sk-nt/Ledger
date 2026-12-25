@@ -170,7 +170,9 @@ describe('ページ', () => {
   });
 
   it('1 件だけ動かしたときは、その 1 件の並び順だけを変える', () => {
-    const [a, b, c] = [1024, 2048, 3072].map((pageOrder, i) => note(`n${String(i)}`, { pageOrder }));
+    const [a, b, c] = [1024, 2048, 3072].map((pageOrder, i) =>
+      note(`n${String(i)}`, { pageOrder }),
+    );
     if (!a || !b || !c) throw new Error('ページがありません');
     expect([...pageOrderChanges([a, b, c])]).toEqual([]);
     expect([...pageOrderChanges([c, a, b])]).toEqual([['n2', 0]]);

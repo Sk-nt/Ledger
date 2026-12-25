@@ -350,7 +350,10 @@ function NoteEditor({
               {path.map((folder) => (
                 <li key={folder.id} className="flex items-center gap-1.5">
                   <span aria-hidden="true">›</span>
-                  <Link to={`/notes/folders/${folder.id}`} className="hover:text-ink hover:underline">
+                  <Link
+                    to={`/notes/folders/${folder.id}`}
+                    className="hover:text-ink hover:underline"
+                  >
                     {folder.name}
                   </Link>
                 </li>
