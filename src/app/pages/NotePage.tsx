@@ -27,6 +27,8 @@ import RichTextEditor, {
   type NoteBodyHandle,
 } from '../../features/notes/RichTextEditor';
 import { toggleNotePinned } from '../../features/notes/noteActions';
+import { keepOtherBody } from '../../features/notes/noteConflictActions';
+import { NoteConflictBar } from '../../features/notes/NoteConflictBar';
 import { prepareNoteFile } from '../../features/notes/noteFiles';
 import { NotePages } from '../../features/notes/NotePages';
 import { dropUnsaved, keepUnsaved } from '../../features/notes/unsavedNotes';
@@ -126,6 +128,8 @@ function NoteEditor({
   const today = useToday();
   const [deleting, setDeleting] = useState(false);
   const bodyRef = useRef<NoteBodyHandle>(null);
+  // 書いている間に別の端末から届いた本文の控え（この画面を開いている間は、1 つにまとめる）
+  const collidedRef = useRef<string | null>(null);
   // ページなら親のノート（親が見つからなければ、このノートをふつうのノートとして扱う）
   const parent = note.parentId == null ? undefined : notes.find((n) => n.id === note.parentId);
   const root = parent ?? note;
@@ -247,6 +251,17 @@ function NoteEditor({
       });
   }
 
+  /** 本文を書いている間に、別の端末で直した本文が届いた。書いている方を残し、届いた方は控えにする */
+  function keepCollided(body: string) {
+    keepOtherBody(repositories, note, collidedRef.current, body)
+      .then((copyId) => {
+        collidedRef.current = copyId;
+      })
+      .catch((error: unknown) => {
+        reportActionError(error, '別の端末で直した内容を、控えに残せませんでした');
+      });
+  }
+
   const focusTitle = (location.state as { focusTitle?: boolean } | null)?.focusTitle === true;
   // 右のパネル（ノートの設定）。広い画面でははじめから出し、狭い画面では押したときだけ上に重ねて出す
   const wideScreen = useMediaQuery(WIDE_QUERY);
@@ -354,10 +369,16 @@ function NoteEditor({
             </li>
           </ol>
         </nav>
+        <NoteConflictBar
+          note={note}
+          notes={notes}
+          onSaveBody={() => bodyRef.current?.saveNow() ?? Promise.resolve(true)}
+        />
         <RichTextEditor
           ref={bodyRef}
-          initial={note.body}
+          stored={note.body}
           label="本文"
+          onCollide={keepCollided}
           onSave={async (body) => {
             keepUnsaved(note.id, 'body', body);
             await repositories.notes.update(note.id, { body });
@@ -559,6 +580,12 @@ function TitleInput({
   onEnter: () => void;
 }) {
   const [draft, setDraft] = useState(note.title);
+  // ほかの場所で題名が変わったら、書き換えていない欄は新しい題名にそろえる（2026-12-25）
+  const [known, setKnown] = useState(note.title);
+  if (note.title !== known) {
+    setKnown(note.title);
+    if (draft === known) setDraft(note.title);
+  }
   const ref = useRef<HTMLInputElement>(null);
   // 書き換えたまま、まだ保存していないか（ほかの場所で変えた名前を、古い文字で上書きしないように）
   const dirtyRef = useRef(false);

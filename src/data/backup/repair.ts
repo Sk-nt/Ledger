@@ -143,6 +143,10 @@ export function repairBackupData(source: BackupData, makeId: () => ID = createId
       note.parentId = null;
       fix('親のノートがなくなっていたページ # 件を、ふつうのノートにしました');
     }
+    if (note.conflictOf != null && !noteIds.has(note.conflictOf)) {
+      note.conflictOf = null;
+      fix('元のノートがなくなっていた控え # 件を、ふつうのノートにしました');
+    }
   }
 
   return { data, fixes: [...counts].map(([text, count]) => text.replace('#', String(count))) };

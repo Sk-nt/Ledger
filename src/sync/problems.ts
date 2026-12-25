@@ -16,10 +16,31 @@ function codeOf(error: unknown): string {
   return typeof error === 'object' && error !== null && 'code' in error ? String(error.code) : '';
 }
 
-/** どの記録を送っても断られる問題（1 件ずつ試しても変わらない） */
+/** どの記録を送っても断られる問題（1 件ずつ試しても変わらない）。resource-exhausted は 1 日の上限 */
 export function isAccountProblem(error: unknown): boolean {
   const code = codeOf(error);
-  return code.includes('permission-denied') || code.includes('unauthenticated');
+  return ['permission-denied', 'unauthenticated', 'resource-exhausted'].some((name) =>
+    code.includes(name),
+  );
+}
+
+/** つながらないだけ。クラウドを読む・確かめながら書く処理は、待たずにこれで失敗する */
+export function isOfflineProblem(error: unknown): boolean {
+  const code = codeOf(error);
+  return code.includes('unavailable') || code.includes('deadline-exceeded');
+}
+
+/** 確かめながら書いている間に、ほかの端末と取り合いになった */
+export function isContention(error: unknown): boolean {
+  const code = codeOf(error);
+  return code.includes('aborted') || code.includes('failed-precondition');
+}
+
+/** 記録に残す文。エラーの文には記録の中身が入ることがあるので、種類だけにする */
+export function logText(error: unknown): string {
+  const code = codeOf(error);
+  if (code !== '') return code;
+  return error instanceof Error ? error.name : typeof error;
 }
 
 export const OFFLINE_TEXT =

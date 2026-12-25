@@ -243,6 +243,22 @@ describe('repairBackupData', () => {
     expect(data.notes[0]).toMatchObject({ folderId: null, parentId: null });
     expect(data.noteFolders[0]?.parentId).toBeNull();
   });
+
+  it('別の端末の控えは元のノートとのつながりを保ち、元のノートがなければふつうのノートにする', () => {
+    const base = { body: '', folderId: null, taskIds: [], createdAt: T, updatedAt: T };
+    const notes = [
+      { ...base, id: 'n', title: '議事録' },
+      { ...base, id: 'copy', title: '議事録（別の端末の控え）', conflictOf: 'n' },
+      { ...base, id: 'lost', title: '見積もり（別の端末の控え）', conflictOf: 'x' },
+    ];
+    const text = serializeBackup(createBackupFile(sample({ notes }), new Date(T)));
+    const result = parseBackup(text);
+    if (!result.ok) throw new Error(result.error);
+    expect(result.backup.data.notes.map((note) => note.conflictOf)).toEqual([undefined, 'n', null]);
+    expect(result.fixes).toEqual([
+      '元のノートがなくなっていた控え 1 件を、ふつうのノートにしました',
+    ]);
+  });
 });
 
 describe('backupFileName', () => {

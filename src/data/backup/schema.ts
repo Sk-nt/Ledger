@@ -140,6 +140,8 @@ const noteSchema = z.object({
   parentId: id.nullable().optional(),
   pinned: z.boolean().optional(),
   deletedAt: timestamp.nullable().optional(),
+  // 2 台で直したときの控えの、元のノート（2026-12-25 に追加。前のバックアップにはない）
+  conflictOf: id.nullable().optional(),
 });
 
 const noteFileSchema = z.object({

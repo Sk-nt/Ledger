@@ -138,6 +138,8 @@ export interface NoteInput {
   taskIds?: ID[];
   /** ページとして作るときの親のノート */
   parentId?: ID | null;
+  /** 2 台で直したときの、もう一方の控えとして作るときの元のノート */
+  conflictOf?: ID | null;
 }
 export type NotePatch = Partial<{
   title: string;
@@ -147,6 +149,8 @@ export type NotePatch = Partial<{
   pinned: boolean;
   /** ページを別のノートへ移す（2026-12-18。親はふつうのノートだけ。ページを持つノートはページにできない） */
   parentId: ID | null;
+  /** 控えを、ふつうのノートにする（null） */
+  conflictOf: ID | null;
 }>;
 
 export interface NoteRepository {
@@ -168,6 +172,11 @@ export interface NoteRepository {
   createMany(inputs: readonly NoteInput[]): Promise<Note[]>;
   /** まとめて変える（移すときなど）。1 件でも失敗したら何も変えない */
   updateMany(changes: readonly NoteChange[]): Promise<Note[]>;
+  /**
+   * 2 つのノートの本文を入れ替える（2026-12-25。控えの内容を使うとき）。今の本文を読むところから保存までを
+   * 1 つのトランザクションで行う。どちらかがないかゴミ箱にあれば、何も変えない
+   */
+  swapBodies(id: ID, otherId: ID): Promise<void>;
   /** まとめてゴミ箱に入れる。1 件でも失敗したら何も入れない。restore で全部戻せる */
   removeMany(ids: readonly ID[]): Promise<RemovedNotes>;
   subscribe(listener: Listener<Note[]>, onError?: ErrorListener): Unsubscribe;
