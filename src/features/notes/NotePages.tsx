@@ -15,7 +15,7 @@ import {
   TrashIcon as Trash2,
 } from '../../components/icons';
 import { ConfirmDialog } from '../../components/ui/ConfirmDialog';
-import { noteTitle, pagesOf } from '../../domain/notes';
+import { noteTitle, pagesOf, withoutTaskIds } from '../../domain/notes';
 import type { Note } from '../../domain/types';
 import { cx } from '../../lib/cx';
 import { useRepositories } from '../../state/repositoriesContext';
@@ -165,7 +165,7 @@ export function NotePages({
       .createMany(
         sources.map((page) => ({
           title: copyTitle(page.title),
-          body: page.body,
+          body: withoutTaskIds(page.body),
           parentId: root.id,
           taskIds: [...page.taskIds],
         })),

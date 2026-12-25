@@ -74,6 +74,7 @@ describe('buildTask', () => {
       recurrenceSourceId: null,
       inbox: false,
       color: null,
+      colorFollows: true,
       calendarListId: null,
     });
   });

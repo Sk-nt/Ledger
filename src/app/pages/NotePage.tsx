@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState, type KeyboardEvent } from 'react';
+import { useCallback, useEffect, useId, useRef, useState, type KeyboardEvent } from 'react';
 import { Link, useLocation, useNavigate, useParams } from 'react-router';
 import {
   ArrowLeftIcon as ArrowLeft,
@@ -18,6 +18,7 @@ import { folderPath, noteTitle, pagesOf } from '../../domain/notes';
 import { isTaskDone } from '../../domain/task';
 import type { Note, NoteFolder, StatusDef, Task } from '../../domain/types';
 import { cx } from '../../lib/cx';
+import { slashDateLabel } from '../../lib/dateLabel';
 import { useBeforeLeave } from '../../lib/useBeforeLeave';
 import { formatUpdatedAt } from '../../features/notes/format';
 import { FolderPicker } from '../../features/notes/FolderPicker';
@@ -30,7 +31,7 @@ import { prepareNoteFile } from '../../features/notes/noteFiles';
 import { NotePages } from '../../features/notes/NotePages';
 import { dropUnsaved, keepUnsaved } from '../../features/notes/unsavedNotes';
 import { reportActionError } from '../../features/tasks/taskActions';
-import { captureEntry, parseCaptureDate } from '../../domain/capture';
+import { captureEntry, parseCaptureDate, taskFromLine } from '../../domain/capture';
 import { useToday } from '../../state/clock';
 import { openQuickAdd } from '../../state/quickAddStore';
 import { useNoteFolders, useNotes, useStatuses, useTasks } from '../../state/liveData';
@@ -38,7 +39,7 @@ import { useMediaQuery } from '../../state/media';
 import { setNotePanelOpen, useNotePanelOpen } from '../../state/notePanel';
 import { useRepositories } from '../../state/repositoriesContext';
 import { useTaskPanel } from '../../state/taskPanel';
-import { showToast } from '../../state/toastStore';
+import { showToast, showUndoToast } from '../../state/toastStore';
 import { HeaderSlot } from '../headerSlot';
 import { PageContainer } from './PageContainer';
 
@@ -170,6 +171,61 @@ function NoteEditor({
       dueDate: parseCaptureDate(text, today),
       draft: { ...entry, noteIds: [note.id] },
     });
+  }
+
+  const { openTask } = useTaskPanel();
+  // 本文の行の右に出す札。期日と完了は、いつもタスクの今の値を見せる
+  const chipOf = useCallback(
+    (taskId: string) => {
+      const task = tasks.find((t) => t.id === taskId);
+      if (task === undefined) return null;
+      const done = isTaskDone(task, statuses);
+      const due = task.dueDate === null ? '' : `・${slashDateLabel(task.dueDate)}`;
+      return { label: done ? 'タスク・完了' : `タスク${due}`, done };
+    },
+    [tasks, statuses],
+  );
+
+  /** このノートの関連タスクを変える（本文の保存と重ならないよう、今の値を読んでから） */
+  async function changeLinks(change: (taskIds: readonly string[]) => string[]) {
+    const current = await repositories.notes.get(note.id);
+    if (current) await repositories.notes.update(note.id, { taskIds: change(current.taskIds) });
+  }
+
+  /** チェックボックスの行を、そのままタスクにする（小窓は出さない。2026-12-25 の依頼） */
+  async function createLineTasks(lines: string[]): Promise<(string | null)[]> {
+    const ids: (string | null)[] = [];
+    const created: Task[] = [];
+    try {
+      for (const line of lines) {
+        const entry = taskFromLine(line, today);
+        // リマインドの既定は「しない」（2026-12-21 の依頼。タスクの追加と同じ）
+        const task = entry && (await repositories.tasks.create({ ...entry, reminders: [] }));
+        ids.push(task?.id ?? null);
+        if (task) created.push(task);
+      }
+    } catch (error: unknown) {
+      reportActionError(error, 'タスクにできなかった行があります。もう一度お試しください');
+    }
+    const [first] = created;
+    if (first !== undefined) {
+      const createdIds = created.map((task) => task.id);
+      try {
+        await changeLinks((taskIds) => [...taskIds, ...createdIds]);
+      } catch (error: unknown) {
+        reportActionError(error, '関連タスクに入れられませんでした');
+      }
+      showUndoToast(
+        created.length === 1
+          ? `「${first.title}」をタスクにしました`
+          : `${String(created.length)} 件をタスクにしました`,
+        async () => {
+          await repositories.tasks.softDeleteMany(createdIds);
+          await changeLinks((taskIds) => taskIds.filter((id) => !createdIds.includes(id)));
+        },
+      );
+    }
+    return ids;
   }
 
   function save(patch: Parameters<typeof repositories.notes.update>[1]) {
@@ -309,6 +365,7 @@ function NoteEditor({
           }}
           onAddFile={addFile}
           onCreateTask={createTaskFrom}
+          lineTasks={{ create: createLineTasks, chipOf, open: openTask }}
         />
         {/* 前後のページへ移るボタン（本文の下の中央。2026-12-18 の依頼）。ページがあるノートだけ */}
         {sequence.length > 1 && (

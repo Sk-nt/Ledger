@@ -5,7 +5,13 @@ import type { ID, Timestamp } from './types';
  * sync… は初めての同期で「残さなかった方」（この端末・クラウド）
  */
 export type SnapshotReason =
-  'daily' | 'beforeImport' | 'beforeRestore' | 'beforeDelete' | 'syncDevice' | 'syncCloud';
+  | 'daily'
+  | 'beforeImport'
+  | 'beforeRestore'
+  | 'beforeDelete'
+  | 'beforeColors'
+  | 'syncDevice'
+  | 'syncCloud';
 
 /** 自動の控え 1 つ分の見出し（中身は別に持つ） */
 export interface SnapshotInfo {

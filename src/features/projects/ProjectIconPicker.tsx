@@ -1,7 +1,7 @@
 import * as Popover from '@radix-ui/react-popover';
 import { useId, useRef, useState } from 'react';
 import { COLOR_TOKENS, type ColorToken } from '../../domain/types';
-import { COLOR_STYLES } from '../../lib/colors';
+import { COLOR_STYLES, fillStyle } from '../../lib/colors';
 import { cx } from '../../lib/cx';
 import { ProjectIcon } from './ProjectIcon';
 import { PROJECT_ICON_GROUPS, lucideIconValue, projectMarkOf } from './projectIcons';
@@ -98,7 +98,8 @@ export function ProjectIconPicker({
                 />
                 <span
                   aria-hidden="true"
-                  className={cx('absolute inset-0 rounded-full', COLOR_STYLES[token].bar)}
+                  style={fillStyle(token)}
+                  className="absolute inset-0 rounded-full"
                 />
                 <span className={SWATCH_MARK} />
               </label>

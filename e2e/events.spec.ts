@@ -506,8 +506,8 @@ test('リスト：仕事のリストを作って予定を入れ、チェック�
   await dialog(page)
     .getByLabel('カレンダーリスト', { exact: true })
     .selectOption({ label: '仕事' });
-  // 色はタイトルの左の丸。作る時点で自動の色が決まっていて、その色の名前で読み上げる（2026-12-21）
-  await expect(dialog(page).getByRole('button', { name: /^色：.+/ })).toBeVisible();
+  // 色はタイトルの左の丸。はじめは、選んだカレンダーのリストの色（2026-12-25）
+  await expect(dialog(page).getByRole('button', { name: '色：グリーン' })).toBeVisible();
   await expect(dialog(page).getByRole('button', { name: /自動/ })).toHaveCount(0);
   await expectAccessible(page, '予定の小窓（リスト）');
   await dialog(page).getByRole('button', { name: '保存' }).click();

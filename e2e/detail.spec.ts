@@ -1,5 +1,6 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
+import { openSettings } from './menu';
 import { card, closeTask, column, expectTaskShown, openTask } from './taskBoard';
 
 // 小窓がフェードで出る途中の位置や色の濃さを測らないよう、動きを止める
@@ -159,16 +160,16 @@ test('存在しないタスクの URL ではその旨を表示する', async ({ 
   await expect(panel(page).getByRole('heading', { name: 'タスクが見つかりません' })).toBeVisible();
 });
 
-test('帯の色は最初は自動で、タイトルの左の丸から選び直せ、スライダーで細かく決められる', async ({
+test('帯の色は最初はプロジェクトの色で、タイトルの左の丸から選び直せ、スライダーで細かく決められる', async ({
   page,
 }) => {
   await addTask(page, '色のタスク');
   await openPanel(page, '色のタスク');
   const trigger = panel(page).getByRole('button', { name: /^色：/ });
-  await expect(trigger).toHaveAccessibleName(/^色：.+$/);
+  await expect(trigger).toHaveAccessibleName('色：グレー');
   await trigger.click();
   const colors = page.getByRole('radiogroup', { name: '色' });
-  // 色の丸だけの一覧：11 色とレインボー。「自動」の丸はなく、自動の色が選ばれた形で出る（2026-12-21）
+  // 色の丸だけの一覧：11 色とレインボー。「自動」の丸はなく、プロジェクトの色（なしは灰色）が選ばれた形で出る
   await expect(colors.getByRole('radio')).toHaveCount(11);
   await expect(colors.getByRole('radio', { checked: true })).toHaveCount(1);
   await expect(colors.getByRole('radio', { name: /自動/ })).toHaveCount(0);
@@ -260,4 +261,27 @@ test('編集は追加と同じ並び（タグ → サブタスク → 関連ノ�
   const created = await p.getByText('作成', { exact: true }).boundingBox();
   expect(Math.abs((created?.y ?? 0) - (remove?.y ?? 0))).toBeLessThan(40);
   expect(created?.x ?? 0).toBeGreaterThan((remove?.x ?? 0) + (remove?.width ?? 0));
+});
+
+test('今ある色を、プロジェクトの色にまとめてそろえ、元にも戻せる', async ({ page }) => {
+  await addTask(page, '色のタスク');
+  await openPanel(page, '色のタスク');
+  await panel(page).getByRole('button', { name: /^色：/ }).click();
+  await page.getByRole('radiogroup', { name: '色' }).getByTitle('ピンク').click();
+  await closeTask(page);
+
+  await openSettings(page, '表示テーマ');
+  const colors = page.getByRole('region', { name: '予定とタスクの色' });
+  const follow = colors.getByRole('button', { name: '今ある色をそろえる' });
+  await follow.click();
+  await expect(colors.getByText('色をそろえました。')).toBeVisible();
+  await expectAccessible(page, '色をそろえたあとの設定');
+  // 戻すと、選んだ色があるので、またボタンが出る
+  await colors.getByRole('button', { name: '元に戻す' }).click();
+  await follow.click();
+  await expect(colors.getByRole('button', { name: '元に戻す' })).toBeVisible();
+
+  await page.goto('./#/');
+  await openPanel(page, '色のタスク');
+  await expect(panel(page).getByRole('button', { name: '色：グレー' })).toBeVisible();
 });

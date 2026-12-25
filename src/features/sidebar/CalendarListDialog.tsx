@@ -4,8 +4,7 @@ import { Button } from '../../components/ui/Button';
 import { MAIN_LIST_ID } from '../../domain/calendarLists';
 import { isDomainError } from '../../domain/errors';
 import { COLOR_TOKENS, type CalendarList, type ColorToken } from '../../domain/types';
-import { COLOR_STYLES } from '../../lib/colors';
-import { cx } from '../../lib/cx';
+import { COLOR_STYLES, fillStyle } from '../../lib/colors';
 import { useRepositories } from '../../state/repositoriesContext';
 
 /** カレンダーのリストを作る・変える小窓。list が null なら新しく作る */
@@ -120,10 +119,8 @@ function ListForm({
                 className="peer sr-only"
               />
               <span
-                className={cx(
-                  'block size-6 rounded-full ring-1 ring-line ring-offset-2 ring-offset-paper peer-checked:ring-2 peer-checked:ring-ink peer-focus-visible:outline-2 peer-focus-visible:outline-ai',
-                  COLOR_STYLES[token].bar,
-                )}
+                style={fillStyle(token)}
+                className="block size-6 rounded-full ring-1 ring-line ring-offset-2 ring-offset-paper peer-checked:ring-2 peer-checked:ring-ink peer-focus-visible:outline-2 peer-focus-visible:outline-ai"
               />
             </label>
           ))}

@@ -12,7 +12,7 @@ import { ErrorState, LoadingState } from '../../../components/ui/States';
 import { Toaster } from '../../../components/ui/Toaster';
 import type { TaskPatch } from '../../../domain/task';
 import type { StatusDef, Tag, Task } from '../../../domain/types';
-import { useStatuses, useTags, useTasks } from '../../../state/liveData';
+import { useProjects, useStatuses, useTags, useTasks } from '../../../state/liveData';
 import { useRepositories } from '../../../state/repositoriesContext';
 import {
   clearEditRequest,
@@ -30,7 +30,7 @@ import { SubtaskSection } from './SubtaskSection';
 import { TaskProperties } from './TaskProperties';
 import { TaskView } from './TaskView';
 import { ColorPicker } from '../../../components/ColorPicker';
-import { autoColorOf } from '../../../domain/taskColor';
+import { ownColor, projectColor } from '../../../domain/taskColor';
 
 /**
  * タスクの詳細（小窓。予定の小窓と同じ形、2026-12-17 の依頼）。まず見るだけの表示で開き、
@@ -118,6 +118,7 @@ function TaskDetail({
   onDirtyChange: (dirty: boolean) => void;
 }) {
   const repositories = useRepositories();
+  const projects = useProjects();
   const [patch, setPatch] = useState<TaskPatch>({});
   const [title, setTitle] = useState(task.title);
   const [error, setError] = useState<string | null>(null);
@@ -185,8 +186,8 @@ function TaskDetail({
         {/* タイトルの欄は予定の小窓と同じ形。色はタイトルの左の丸から選ぶ（2026-12-21 の依頼） */}
         <div className="flex items-end gap-2">
           <ColorPicker
-            value={view.color}
-            autoColor={autoColorOf(task.id)}
+            value={patch.color === undefined ? ownColor(task) : patch.color}
+            placeColor={projectColor(view.projectId, projects.status === 'ready' ? projects.data : [])}
             onChange={(color) => {
               change({ color });
             }}

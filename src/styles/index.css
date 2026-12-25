@@ -163,6 +163,26 @@ html.dark {
 
 /* Markdown メモのプレビュー（react-markdown が出力する要素の見た目） */
 @layer components {
+  /* タスク・予定の帯（2026-12-25）：薄い塗りと左の線。--bar-color は lib/colors.ts の barStyle が入れる */
+  .color-bar {
+    background:
+      linear-gradient(var(--bar-color), var(--bar-color)) left / 3px 100% no-repeat,
+      color-mix(in oklab, var(--bar-color) 15%, var(--color-paper-raised));
+    color: var(--color-ink);
+  }
+  html.dark .color-bar {
+    background-color: color-mix(in oklab, var(--bar-color) 32%, var(--color-paper-raised));
+  }
+  /* 完了したもの：さらに薄い塗りと灰色の文字（どの色でも 4.5:1 以上） */
+  .color-bar-done {
+    background-color: color-mix(in oklab, var(--bar-color) 7%, var(--color-paper-raised));
+    color: var(--color-ink-muted);
+    text-decoration-line: line-through;
+  }
+  html.dark .color-bar-done {
+    background-color: color-mix(in oklab, var(--bar-color) 12%, var(--color-paper-raised));
+  }
+
   .markdown {
     font-size: 0.9375rem;
     line-height: 1.8;
@@ -309,9 +329,90 @@ html.dark {
     min-width: 0;
     padding-top: calc((1.5rem - 1.2em) / 2);
   }
-  .rich-text ul[data-type='taskList'] > li[data-checked='true'] > div > p:first-child {
+  .rich-text ul[data-type='taskList'] > li[data-checked='true'] > div > p:first-of-type {
     color: var(--color-ink-muted);
     text-decoration: line-through;
+  }
+  /* 宿題をタスクに：行の右のボタンと札、リストの右上のまとめて押すボタン（editor/noteTasks.ts） */
+  .rich-text .note-task,
+  .rich-text .note-tasks-button {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.3125rem;
+    border-radius: 0.375rem;
+    font-size: 0.75rem;
+    line-height: 1.5;
+    white-space: nowrap;
+    cursor: pointer;
+    user-select: none;
+  }
+  .rich-text .note-task svg,
+  .rich-text .note-tasks-button svg {
+    width: 0.875rem;
+    height: 0.875rem;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 2;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+  .rich-text .note-task {
+    float: right;
+    min-width: 1.5rem;
+    min-height: 1.5rem;
+    justify-content: center;
+    /* 行の文字は四角と高さをそろえるため下げてあるので、その分だけ上げる */
+    margin-top: -0.15rem;
+    margin-left: 0.5rem;
+    padding-inline: 0.5rem;
+  }
+  .rich-text .note-task-chip,
+  .rich-text .note-tasks-button {
+    background: var(--color-paper-raised);
+    box-shadow: inset 0 0 0 1px var(--color-line);
+    color: var(--color-ink);
+  }
+  .rich-text .note-task-chip:hover,
+  .rich-text .note-tasks-button:hover,
+  .rich-text .note-task-create:hover {
+    background: var(--color-paper-sunken);
+  }
+  .rich-text .note-task-chip.is-done {
+    color: var(--color-ink-muted);
+  }
+  .rich-text .note-task-create {
+    color: var(--color-ink-muted);
+    opacity: 0;
+  }
+  .rich-text .note-task-create:hover {
+    color: var(--color-ink);
+  }
+  /* マウスを乗せた行（字下げした行なら、その行だけ）に出す */
+  .rich-text li:hover:not(:has(li:hover)) > div > .note-task-create,
+  .rich-text .note-task-create:focus-visible {
+    opacity: 1;
+  }
+  .rich-text .note-tasks-all {
+    display: flex;
+    justify-content: flex-end;
+  }
+  .rich-text .note-tasks-all + ul {
+    margin-top: 0.25rem;
+  }
+  .rich-text .note-tasks-button {
+    min-height: 2rem;
+    padding-inline: 0.75rem;
+    font-weight: 500;
+  }
+  /* 狭い画面と指の操作では、アイコンだけにして、いつも出す */
+  @media (width < 640px), (pointer: coarse) {
+    .rich-text .note-task-create {
+      padding-inline: 0.25rem;
+      opacity: 1;
+    }
+    .rich-text .note-task-create span {
+      display: none;
+    }
   }
   /* ▶ で開く欄 */
   .rich-text [data-type='details'] {

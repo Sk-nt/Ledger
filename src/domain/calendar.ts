@@ -67,9 +67,14 @@ export interface WeekSegment {
 
 /**
  * 1 週分の帯を並べる。重ならないように段を割り当てる。
- * 早く始まるもの → 長いもの → 並び順の順に、空いている一番上の段に置く
+ * 早く始まるもの → 長いもの → 並び順の順に、空いている一番上の段に置く。
+ * nameColumns は、名前を帯の右の外に出すときに、名前がふさぐ列の数（出さなければ 0）
  */
-export function layoutWeek(week: readonly DateOnly[], tasks: readonly Task[]): WeekSegment[] {
+export function layoutWeek(
+  week: readonly DateOnly[],
+  tasks: readonly Task[],
+  nameColumns: (task: Task) => number = () => 0,
+): WeekSegment[] {
   const first = week[0];
   const last = week[week.length - 1];
   if (first === undefined || last === undefined) return [];
@@ -93,12 +98,13 @@ export function layoutWeek(week: readonly DateOnly[], tasks: readonly Task[]): W
     const end = span.end > last ? last : span.end;
     const startColumn = week.indexOf(start);
     const endColumn = week.indexOf(end);
+    const usedTo = endColumn + nameColumns(task);
     let lane = lanes.findIndex((used) => used < startColumn);
     if (lane === -1) {
       lane = lanes.length;
-      lanes.push(endColumn);
+      lanes.push(usedTo);
     } else {
-      lanes[lane] = endColumn;
+      lanes[lane] = usedTo;
     }
     return {
       task,

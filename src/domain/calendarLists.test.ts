@@ -21,14 +21,15 @@ describe('カレンダーのリスト', () => {
     expect(eventListId({ listId: 'work' })).toBe('work');
   });
 
-  it('予定の色は、予定ごとの色があればそれ、なければ予定ごとに決まった自動の色', () => {
-    expect(eventColor({ id: 'a', color: 'red' })).toBe('red');
-    expect(eventColor({ id: 'a', color: null })).toBe(autoColorOf('a'));
-    // 自動の色は ID ごとにばらばら（同じ ID なら同じ色）
-    const colors = new Set(
-      ['e1', 'e2', 'e3', 'e4', 'e5', 'e6'].map((id) => eventColor({ id, color: null })),
-    );
-    expect(colors.size).toBeGreaterThan(1);
+  it('予定の色は、選んだ色があればそれ、なければリストの色', () => {
+    const event = { id: 'a', color: null, colorFollows: true };
+    expect(eventColor({ ...event, color: 'red' }, lists)).toBe('red');
+    expect(eventColor({ ...event, listId: 'work' }, lists)).toBe('green');
+    // 決めていない・消えたリストは、メインの色
+    expect(eventColor(event, lists)).toBe('blue');
+    expect(eventColor({ ...event, listId: 'gone' }, lists)).toBe('blue');
+    // 前からある色なしの予定は、ID ごとの色のまま
+    expect(eventColor({ id: 'a', color: null, listId: 'work' }, lists)).toBe(autoColorOf('a'));
   });
 
   it('消えたリストはメインとして扱う', () => {

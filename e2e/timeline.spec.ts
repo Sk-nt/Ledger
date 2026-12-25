@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import { menu } from './menu';
-import { closeTask, editTask, expectTaskShown } from './taskBoard';
+import { card, closeTask, editTask, expectTaskShown } from './taskBoard';
 
 test.use({ viewport: { width: 1280, height: 800 } });
 
@@ -279,4 +279,54 @@ test('マウスで帯を動かす間、離したあとの位置と日付をゴ�
   await page.mouse.move(one.x, 5);
   await page.mouse.up();
   await expect(bar).toHaveAccessibleName(new RegExp(`${dayLabel(0)}から${dayLabel(2)}まで`));
+});
+
+test('短い帯の名前は右に出て、次の帯に重ならない。長い帯の名前は横にずらしても見える', async ({
+  page,
+}) => {
+  const title = '備品の発注と受け取りの確認をまとめてする';
+  await addTask(page, title, iso(1));
+  await addTask(page, '次の日の用事', iso(2));
+  await page.getByRole('button', { name: '1か月', exact: true }).click();
+  const none = row(page, 'プロジェクトなし');
+  const bar = none.getByRole('button', { name: new RegExp(`^${title}`) });
+  const name = bar.getByText(title);
+  const boxOf = async (target: typeof name) => {
+    const box = await target.boundingBox();
+    if (box === null) throw new Error('位置がわかりません');
+    return box;
+  };
+  // 省略されずに、帯の右に出る
+  expect((await boxOf(name)).x).toBeGreaterThan((await boxOf(bar)).x + (await boxOf(bar)).width);
+  expect(await name.evaluate((node) => node.scrollWidth <= node.clientWidth)).toBe(true);
+  const next = none.getByRole('button', { name: /^次の日の用事/ });
+  expect((await boxOf(next)).y).toBeGreaterThan((await boxOf(name)).y + 20);
+
+  // 期間を伸ばした帯は、左端が隠れるまでずらしても、名前が見えている所に付いてくる
+  await bar.click();
+  const panel = page.getByRole('dialog');
+  await expectTaskShown(page, title);
+  await editTask(page);
+  await panel.getByLabel('開始日', { exact: true }).fill(iso(0));
+  await panel.getByLabel('期日', { exact: true }).fill(iso(20));
+  await panel.getByRole('button', { name: '保存', exact: true }).click();
+  await expect(panel).toBeHidden();
+  await expect(bar).toHaveAccessibleName(new RegExp(`${dayLabel(20)}まで`));
+  const start = await boxOf(name);
+  await bar.hover();
+  await page.mouse.wheel(300, 0);
+  await expect.poll(async () => (await boxOf(bar)).x).toBeLessThan(start.x - 200);
+  expect((await boxOf(name)).x).toBeGreaterThan(start.x - 20);
+});
+
+test('ボードのカードに、プロジェクトの名前が出る（そのプロジェクトのページでは出さない）', async ({
+  page,
+}) => {
+  await page.getByRole('button', { name: 'ボード', exact: true }).click();
+  await expect(card(page, '見積もり')).toContainText('📦 引っ越し');
+  await (await menu(page)).getByRole('link', { name: /引っ越し/ }).click();
+  await expect(page.getByRole('heading', { level: 1, name: '📦 引っ越し' })).toBeVisible();
+  await page.getByRole('button', { name: 'ボード', exact: true }).click();
+  await expect(card(page, '見積もり')).toBeVisible();
+  await expect(card(page, '見積もり')).not.toContainText('引っ越し');
 });

@@ -2,80 +2,79 @@ import type { CSSProperties } from 'react';
 import type { ColorToken, ColorValue, CustomColor } from '../domain/types';
 
 /**
- * 色トークンを実際の見た目（Tailwind の class）に変換する。
+ * 色トークンを実際の見た目に変換する。
  * Tailwind は文字列をそのまま探すので、class 名は省略せずに書く。
- * bar はカレンダー・タイムラインの帯。2026-12-21 の依頼で、くすんだ色をやめて基本の色にした。
- * 文字は、白と黒のうちコントラスト比が 4.5 以上になる方（ダークモードでも同じ色）
+ * hex はタスク・予定の色（丸い印と帯）。2026-12-21 の依頼で、くすんだ色をやめて基本の色にした
  */
 export const COLOR_STYLES: Record<
   ColorToken,
-  { label: string; chip: string; dot: string; bar: string }
+  { label: string; chip: string; dot: string; hex: CustomColor }
 > = {
   red: {
     label: 'レッド',
     chip: 'bg-red-100 text-red-800',
     dot: 'bg-red-600',
-    bar: 'bg-[#dc2626] text-white',
+    hex: '#dc2626',
   },
   orange: {
     label: 'オレンジ',
     chip: 'bg-orange-100 text-orange-800',
     dot: 'bg-orange-500',
-    bar: 'bg-[#f97316] text-[#18181b]',
+    hex: '#f97316',
   },
   yellow: {
     label: 'イエロー',
     chip: 'bg-yellow-100 text-yellow-800',
     dot: 'bg-yellow-400',
-    bar: 'bg-[#facc15] text-[#18181b]',
+    hex: '#facc15',
   },
   green: {
     label: 'グリーン',
     chip: 'bg-green-100 text-green-800',
     dot: 'bg-green-600',
-    bar: 'bg-[#16a34a] text-[#18181b]',
+    hex: '#16a34a',
   },
   cyan: {
     label: 'シアン',
     chip: 'bg-cyan-100 text-cyan-800',
     dot: 'bg-cyan-500',
-    bar: 'bg-[#06b6d4] text-[#18181b]',
+    hex: '#06b6d4',
   },
   blue: {
     label: 'ブルー',
     chip: 'bg-blue-100 text-blue-800',
     dot: 'bg-blue-600',
-    bar: 'bg-[#2563eb] text-white',
+    hex: '#2563eb',
   },
   purple: {
     label: 'パープル',
     chip: 'bg-purple-100 text-purple-800',
     dot: 'bg-purple-600',
-    bar: 'bg-[#9333ea] text-white',
+    hex: '#9333ea',
   },
   pink: {
     label: 'ピンク',
     chip: 'bg-pink-100 text-pink-800',
     dot: 'bg-pink-500',
-    bar: 'bg-[#ec4899] text-[#18181b]',
+    hex: '#ec4899',
   },
   brown: {
     label: 'ブラウン',
     chip: 'bg-amber-100 text-amber-900',
     dot: 'bg-amber-800',
-    bar: 'bg-[#92400e] text-white',
+    hex: '#92400e',
   },
   black: {
     label: 'ブラック',
     chip: 'bg-zinc-200 text-zinc-900',
     dot: 'bg-zinc-800',
-    bar: 'bg-[#27272a] text-white',
+    hex: '#27272a',
   },
   gray: {
     label: 'グレー',
     chip: 'bg-stone-200/70 text-stone-700',
     dot: 'bg-stone-500',
-    bar: 'bg-[#6b7280] text-white',
+    hex: '#6b7280',
   },
 };
 
@@ -90,38 +89,18 @@ function channel(hex: string, index: number): number {
   return Number.parseInt(hex.slice(1 + index * 2, 3 + index * 2), 16) / 255;
 }
 
-/** WCAG の相対輝度 */
-function luminance(hex: string): number {
-  const [r, g, b] = [0, 1, 2].map((i) => {
-    const c = channel(hex, i);
-    return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
-  });
-  return 0.2126 * (r ?? 0) + 0.7152 * (g ?? 0) + 0.0722 * (b ?? 0);
+function hexOf(color: ColorValue): CustomColor {
+  return isCustomColor(color) ? color : COLOR_STYLES[color].hex;
 }
 
-const DARK_TEXT = '#18181b';
-const LIGHT_TEXT = '#ffffff';
-
-/** 背景の色の上で読みやすい文字の色（白と黒のうち、コントラスト比が高い方） */
-export function readableTextColor(background: CustomColor): string {
-  const bg = luminance(background);
-  const withWhite = 1.05 / (bg + 0.05);
-  const withDark = (bg + 0.05) / (luminance(DARK_TEXT) + 0.05);
-  return withWhite >= withDark ? LIGHT_TEXT : DARK_TEXT;
+/** 丸い印・細い印・色の見本を、その色で塗る */
+export function fillStyle(color: ColorValue): CSSProperties {
+  return { backgroundColor: hexOf(color) };
 }
 
-/**
- * 帯の見た目。名前の色は class、細かく決めた色は style で出す
- * （Tailwind は実行時に作った class 名を拾えないため）
- */
-export function barProps(color: ColorValue): { className: string; style?: CSSProperties } {
-  if (isCustomColor(color)) {
-    return {
-      className: '',
-      style: { backgroundColor: color, color: readableTextColor(color) },
-    };
-  }
-  return { className: COLOR_STYLES[color].bar };
+/** 帯の色。class の color-bar と一緒に使う（薄い塗りと左の線。値は styles/index.css） */
+export function barStyle(color: ColorValue): CSSProperties {
+  return { '--bar-color': hexOf(color) } as CSSProperties;
 }
 
 /** 色の読み上げの名前 */

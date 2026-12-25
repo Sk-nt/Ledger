@@ -8,6 +8,7 @@ import {
   parseCaptureDate,
   splitCaptureLines,
   splitUndecided,
+  taskFromLine,
 } from './capture';
 import type { Task } from './types';
 
@@ -157,5 +158,28 @@ describe('mondayInstead', () => {
     expect(mondayInstead('明後日 返信', '2026-12-27')).toBe('2026-12-28');
     expect(mondayInstead('土曜 買い物', '2026-12-26')).toBeNull();
     expect(mondayInstead('請求書を送る 明日', '2026-12-25')).toBeNull();
+  });
+});
+
+describe('taskFromLine', () => {
+  it.each([
+    // 文の終わりの日付は期日にして、題名から外す
+    ['見積もりを 2 社から取る 12/25', '見積もりを 2 社から取る', '2026-12-25'],
+    ['会議室を予約する １月８日（金）', '会議室を予約する', '2027-01-08'],
+    ['請求書を送る 金曜まで', '請求書を送る', '2026-12-25'],
+    ['発注する 〆12/28', '発注する', '2026-12-28'],
+    // 途中の日付や、空白のない日付は残す
+    ['12/25 までに送る', '12/25 までに送る', '2026-12-25'],
+    ['請求書を送る12/25', '請求書を送る12/25', '2026-12-25'],
+    // 日付が 2 つあるものは決めない。日付だけの行はそのまま題名にする
+    ['12/25 か 12/28', '12/25 か 12/28', null],
+    ['12/25', '12/25', '2026-12-25'],
+    ['田中さんに席の数を確認する', '田中さんに席の数を確認する', null],
+  ])('%s', (line, title, dueDate) => {
+    expect(taskFromLine(line, TODAY)).toEqual({ title, body: '', dueDate });
+  });
+
+  it('空の行はタスクにしない', () => {
+    expect(taskFromLine('  ', TODAY)).toBeNull();
   });
 });

@@ -11,7 +11,7 @@ import { ConfirmDialog } from '../../components/ui/ConfirmDialog';
 import { MAIN_LIST_ID, nextListColor } from '../../domain/calendarLists';
 import { useRepositories } from '../../state/repositoriesContext';
 import type { CalendarList } from '../../domain/types';
-import { COLOR_STYLES } from '../../lib/colors';
+import { fillStyle } from '../../lib/colors';
 import { cx } from '../../lib/cx';
 import { toggleListHidden, useHiddenListIds } from '../../state/hiddenLists';
 import { useCalendarLists } from '../../state/liveData';
@@ -68,7 +68,8 @@ export function CalendarListPanel({ headingClassName }: { headingClassName: stri
                   />
                   <span
                     aria-hidden="true"
-                    className={cx('size-2.5 shrink-0 rounded-full', COLOR_STYLES[list.color].bar)}
+                    style={fillStyle(list.color)}
+                    className="size-2.5 shrink-0 rounded-full"
                   />
                   <span className="truncate">{list.name}</span>
                 </label>

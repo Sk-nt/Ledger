@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { matchesTerms, normalizeForSearch, searchTasks, searchTerms } from './search';
+import {
+  highlightParts,
+  matchesTerms,
+  normalizeForSearch,
+  searchTasks,
+  searchTerms,
+} from './search';
 import type { Task } from './types';
 
 function task(id: string, title: string, body = '', updatedAt = '2026-12-01T00:00:00.000Z'): Task {
@@ -50,22 +56,38 @@ describe('searchTasks', () => {
   ];
 
   it('タイトルで見つかるものを先に、更新の新しい順に並べる', () => {
-    expect(searchTasks(tasks, '請求書').map((h) => h.task.id)).toEqual(['3', '1', '2']);
+    expect(searchTasks(tasks, ['請求書']).map((h) => h.task.id)).toEqual(['3', '1', '2']);
   });
 
   it('メモで見つかったときは、前後の文を添える（Markdown の記号は落とす）', () => {
-    const hit = searchTasks(tasks, 'ぱすぽーと')[0];
+    const hit = searchTasks(tasks, ['ぱすぽーと'])[0];
     expect(hit?.task.id).toBe('2');
     expect(hit?.snippet).toContain('パスポート');
     expect(hit?.snippet).not.toContain('[ ]');
   });
 
-  it('語はタイトルとメモにまたがってもよい。空の入力では何も返さない', () => {
-    expect(searchTasks(tasks, '旅行 控え').map((h) => h.task.id)).toEqual(['2']);
-    expect(searchTasks(tasks, '   ')).toEqual([]);
+  it('語はタイトルとメモにまたがってもよい。語がなければ、更新の新しい順にすべて返す', () => {
+    expect(searchTasks(tasks, ['旅行', '控え']).map((h) => h.task.id)).toEqual(['2']);
+    expect(searchTasks(tasks, []).map((h) => h.task.id)).toEqual(['3', '1', '2', '4']);
   });
 
   it('件数を絞れる', () => {
-    expect(searchTasks(tasks, '請求書', 1)).toHaveLength(1);
+    expect(searchTasks(tasks, ['請求書'], 1)).toHaveLength(1);
+  });
+});
+
+describe('highlightParts', () => {
+  it('当たった所を、元の文字のまま分ける', () => {
+    expect(highlightParts('明日のカイギの資料', ['かいぎ'])).toEqual([
+      { text: '明日の', hit: false },
+      { text: 'カイギ', hit: true },
+      { text: 'の資料', hit: false },
+    ]);
+    expect(highlightParts('㈱見積もり', ['見積'])).toEqual([
+      { text: '㈱', hit: false },
+      { text: '見積', hit: true },
+      { text: 'もり', hit: false },
+    ]);
+    expect(highlightParts('資料', [])).toEqual([{ text: '資料', hit: false }]);
   });
 });

@@ -7,9 +7,8 @@ import {
 } from '../../../components/icons';
 import { isOverdue, statusIdForCompletion } from '../../../domain/completion';
 import { isTaskDone } from '../../../domain/task';
-import { taskColor } from '../../../domain/taskColor';
 import type { StatusDef, Tag, Task } from '../../../domain/types';
-import { COLOR_STYLES, barProps } from '../../../lib/colors';
+import { COLOR_STYLES, fillStyle } from '../../../lib/colors';
 import { cx } from '../../../lib/cx';
 import { formatDue } from '../../../lib/date';
 import { reportActionError, saveTaskPatch, setTaskDone } from '../../tasks/taskActions';
@@ -17,6 +16,10 @@ import { RecurrenceBadge } from '../../tasks/RecurrenceBadge';
 import { TaskContextMenu } from '../../tasks/TaskContextMenu';
 import { useRepositories } from '../../../state/repositoriesContext';
 import { useNow } from '../../../state/clock';
+import { projectLabel } from '../../../domain/projects';
+import { useTaskColor } from '../../../state/itemColors';
+import { useProjects } from '../../../state/liveData';
+import { useQuickAddProjectId } from '../../../state/quickAddStore';
 import { toggleCollapsed, useCollapsedIds } from '../../../state/collapsedTasks';
 import { ProgressBadge } from '../tree/TreeControls';
 import { preventDoubleClickSelection } from '../../../lib/preventDoubleClickSelection';
@@ -67,6 +70,14 @@ function DueLabel({
 
 const CardBody = memo(function CardBody({ task, statuses, tags }: CardContentProps) {
   const done = isTaskDone(task, statuses);
+  const color = useTaskColor()(task);
+  // プロジェクトの名前（色だけに頼らないように）。そのプロジェクトのページでは、どれも同じなので出さない
+  const projects = useProjects();
+  const openProjectId = useQuickAddProjectId();
+  const project =
+    projects.status === 'ready' && task.projectId !== openProjectId
+      ? projects.data.find((p) => p.id === task.projectId)
+      : undefined;
   const assigned = task.tagIds
     .map((id) => tags.find((tag) => tag.id === id))
     .filter((tag): tag is Tag => tag !== undefined);
@@ -82,19 +93,17 @@ const CardBody = memo(function CardBody({ task, statuses, tags }: CardContentPro
       >
         {/* タスクの色（タイムライン・カレンダーの帯と同じ色）。名前はタイトルのままにするので見た目だけ */}
         <span
-          style={barProps(taskColor(task)).style}
+          style={fillStyle(color)}
           aria-hidden="true"
-          className={cx(
-            // 色を選ぶ画面と同じ色。縁は付けない（2026-12-21 の依頼：枠不要）
-            'mt-1 size-2.5 shrink-0 rounded-full',
-            barProps(taskColor(task)).className,
-          )}
+          // 色を選ぶ画面と同じ色。縁は付けない（2026-12-21 の依頼：枠不要）
+          className="mt-1 size-2.5 shrink-0 rounded-full"
         />
         <span className="min-w-0">{displayTitle(task)}</span>
       </p>
       {(task.dueDate !== null ||
         task.recurrence !== null ||
         task.dateRule != null ||
+        project !== undefined ||
         assigned.length > 0) && (
         <div className="flex flex-wrap items-center gap-1.5">
           {/* 未分類（仕分け）の印は出さない。仕分けの機能はなくした（2026-12-17） */}
@@ -102,6 +111,11 @@ const CardBody = memo(function CardBody({ task, statuses, tags }: CardContentPro
             <DueLabel task={task} dueDate={task.dueDate} statuses={statuses} />
           )}
           <RecurrenceBadge recurrence={task.recurrence} dateRule={task.dateRule ?? null} />
+          {project !== undefined && (
+            <span className="max-w-full truncate text-xs text-ink-muted">
+              {projectLabel(project)}
+            </span>
+          )}
           {assigned.map((tag) => (
             <span
               key={tag.id}

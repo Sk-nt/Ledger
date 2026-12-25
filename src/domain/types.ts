@@ -103,8 +103,13 @@ export interface Task {
   askOn?: DateOnly | null;
   /** 以前の仕分けの機能の印（2026-12-17 に機能をなくした。データの互換のために残し、画面では使わない） */
   inbox: boolean;
-  /** カレンダー・タイムラインの帯の色。null は自動（タスクごとに決まった色） */
+  /** タスクだけの色。null は、置き場所（プロジェクト）の色 */
   color: ColorValue | null;
+  /**
+   * 色を置き場所（プロジェクト）の色に合わせる印（2026-12-25 に追加）。
+   * 色が null で、これもないものは、前からある「自動」の色（ID ごとの色）のまま
+   */
+  colorFollows?: boolean;
   /** カレンダーのリスト（2026-12-16 に追加。ないか null ならメイン） */
   calendarListId?: ID | null;
   /**
@@ -219,8 +224,13 @@ export interface CalendarEvent {
   startTime: TimeOfDay;
   endDate: DateOnly;
   endTime: TimeOfDay;
-  /** 予定ごとの色。null は自動（予定の ID で決まる色。2026-12-17 まではリストの色だった） */
+  /** 予定だけの色。null は、置き場所（カレンダーのリスト）の色 */
   color: ColorValue | null;
+  /**
+   * 色を置き場所（カレンダーのリスト）の色に合わせる印（2026-12-25 に追加）。
+   * 色が null で、これもないものは、前からある「自動」の色（ID ごとの色）のまま
+   */
+  colorFollows?: boolean;
   /** カレンダーのリスト（2026-12-16 に追加。ないか null ならメイン） */
   listId?: ID | null;
   location: string;

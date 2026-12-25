@@ -134,3 +134,10 @@ export function rootNoteOf(note: Note, notes: readonly Note[]): Note | undefined
   if (note.parentId == null) return note;
   return notes.find((other) => other.id === note.parentId);
 }
+
+/**
+ * 本文から、どのタスクにした行かの印を外す（複製やテンプレートに、前のタスクの札が付かないように）
+ */
+export function withoutTaskIds(body: string): string {
+  return body.replace(/ data-task-id="[^"]*"/g, '');
+}

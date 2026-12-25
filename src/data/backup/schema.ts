@@ -84,6 +84,8 @@ export const taskSchema = z.object({
   recurrenceSourceId: id.nullable(),
   inbox: z.boolean(),
   color: colorValue.nullable(),
+  // 置き場所の色に合わせる印（2026-12-25 に追加。前のバックアップにはない）
+  colorFollows: z.boolean().optional(),
   calendarListId: id.nullable().optional(),
   // リマインド（2026-12-21 に追加。前のバックアップにはない）
   reminders: z.array(z.number().int().min(0).max(43_200)).nullable().optional(),
@@ -170,6 +172,8 @@ const eventSchema = z.object({
   endDate: dateOnly,
   endTime: timeOfDay,
   color: colorValue.nullable(),
+  // 置き場所の色に合わせる印（2026-12-25 に追加。前のバックアップにはない）
+  colorFollows: z.boolean().optional(),
   listId: id.nullable().optional(),
   location: z.string(),
   // URL・リマインド（2026-12-21 に追加。前のバックアップにはない）

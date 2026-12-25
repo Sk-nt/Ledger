@@ -8,7 +8,7 @@ import { LoadingState } from '../../components/ui/States';
 import { isDomainError } from '../../domain/errors';
 import { applyTaskPatch, buildTask, type TaskPatch } from '../../domain/task';
 import type { Task } from '../../domain/types';
-import { useNotes, useStatuses, useTags } from '../../state/liveData';
+import { useNotes, useProjects, useStatuses, useTags } from '../../state/liveData';
 import { useRepositories } from '../../state/repositoriesContext';
 import {
   setQuickAddOpen,
@@ -26,7 +26,7 @@ import { sortNotes } from '../../domain/notes';
 import { ColorPicker } from '../../components/ColorPicker';
 import { EDIT_DIALOG_NAME_INPUT_CLASS } from '../../components/ui/dialogClasses';
 import { reportActionError } from './taskActions';
-import { pickAutoColor } from '../../domain/taskColor';
+import { projectColor } from '../../domain/taskColor';
 
 /** 下書きの仮の値（画面には出さない。保存するときは使わない） */
 const DRAFT_ID = 'draft';
@@ -134,7 +134,7 @@ function QuickAddForm() {
   const [edited, setEdited] = useState<Task | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
-  const [autoColor] = useState(pickAutoColor);
+  const projects = useProjects();
 
   // 項目の初期値（既定のステータス・カレンダーで選んだ日・開いているプロジェクト）
   const initial = useMemo(
@@ -184,8 +184,8 @@ function QuickAddForm() {
         recurrence: draft.recurrence,
         dateRule: draft.dateRule ?? null,
         reminders: draft.reminders ?? null,
-        // 選んでいなければ、開いたときに決めた色（追加の時点で色を見せる。2026-12-21）
-        color: draft.color ?? autoColor,
+        // 選んでいなければ、プロジェクトの色（2026-12-25）
+        color: draft.color,
       });
     } catch (caught: unknown) {
       setError(
@@ -236,7 +236,10 @@ function QuickAddForm() {
           <div className="flex items-end gap-2">
             <ColorPicker
               value={draft?.color ?? null}
-              autoColor={autoColor}
+              placeColor={projectColor(
+                draft?.projectId ?? null,
+                projects.status === 'ready' ? projects.data : [],
+              )}
               onChange={(color) => {
                 change({ color });
               }}

@@ -3,7 +3,7 @@ import { ja } from 'date-fns/locale/ja';
 import { useEffect, useRef } from 'react';
 import { CalendarDotsIcon as CalendarDots } from '../../components/icons';
 import { EmptyState } from '../../components/ui/States';
-import { eventColor } from '../../domain/calendarLists';
+import { useEventColor } from '../../state/itemColors';
 import {
   eventTimeLabel,
   eventTitle,
@@ -11,7 +11,7 @@ import {
   type EventOccurrence,
 } from '../../domain/events';
 import type { CalendarEvent, CalendarSettings, DateOnly } from '../../domain/types';
-import { barProps } from '../../lib/colors';
+import { fillStyle } from '../../lib/colors';
 import { cx } from '../../lib/cx';
 import { parseDateOnly, toDateOnly } from '../../lib/date';
 import { EventContextMenu } from './EventContextMenu';
@@ -34,6 +34,7 @@ function rangeLabel(occurrence: EventOccurrence): string | null {
 
 function EventRow({ occurrence }: { occurrence: EventOccurrence }) {
   const { event } = occurrence;
+  const color = useEventColor()(event);
   const range = rangeLabel(occurrence);
   const time = eventTimeLabel(event);
   return (
@@ -47,9 +48,9 @@ function EventRow({ occurrence }: { occurrence: EventOccurrence }) {
           className="flex min-h-10 w-full min-w-0 items-center gap-3 rounded-md px-3 py-1.5 text-left text-sm hover:bg-paper-sunken"
         >
           <span
-            style={barProps(eventColor(event)).style}
+            style={fillStyle(color)}
             aria-hidden="true"
-            className={cx('size-2.5 shrink-0 rounded-full', barProps(eventColor(event)).className)}
+            className="size-2.5 shrink-0 rounded-full"
           />
           <span className="w-28 shrink-0 text-xs text-ink-muted tabular-nums">
             {range === null ? time : `${range} ${event.allDay ? '' : time}`.trim()}

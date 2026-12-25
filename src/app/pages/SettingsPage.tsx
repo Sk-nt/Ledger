@@ -9,6 +9,7 @@ import { settingsSectionOf, type SettingsSectionId } from '../../features/settin
 import { StatusSettings } from '../../features/settings/StatusSettings';
 import { SyncSettings } from '../../features/settings/SyncSettings';
 import { TagSettings } from '../../features/settings/TagSettings';
+import { ColorSettings } from '../../features/settings/ColorSettings';
 import { ThemeSettings } from '../../features/settings/ThemeSettings';
 import { NotificationSettings } from '../../features/settings/NotificationSettings';
 import { TrashSettings } from '../../features/settings/TrashSettings';
@@ -16,7 +17,12 @@ import { PageContainer } from './PageContainer';
 
 const BODIES: Record<SettingsSectionId, () => ReactNode> = {
   account: () => <SyncSettings />,
-  theme: () => <ThemeSettings />,
+  theme: () => (
+    <div className="space-y-8">
+      <ThemeSettings />
+      <ColorSettings />
+    </div>
+  ),
   statuses: () => <StatusSettings />,
   tags: () => <TagSettings />,
   projects: () => <ProjectSettings />,

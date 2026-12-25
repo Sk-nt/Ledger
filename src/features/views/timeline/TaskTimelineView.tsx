@@ -55,12 +55,13 @@ import {
   shiftTimeline,
   type TimelineRange,
 } from '../../../domain/timeline';
-import { taskColor } from '../../../domain/taskColor';
 import type { DateOnly, Project, StatusDef, Task } from '../../../domain/types';
-import { barProps } from '../../../lib/colors';
+import { barStyle } from '../../../lib/colors';
 import { cx } from '../../../lib/cx';
 import { parseDateOnly, toDateOnly } from '../../../lib/date';
+import { textWidth } from '../../../lib/textWidth';
 import { useNow, useToday } from '../../../state/clock';
+import { useTaskColor } from '../../../state/itemColors';
 import { useRepositories } from '../../../state/repositoriesContext';
 import { useTaskPanel } from '../../../state/taskPanel';
 import { saveTaskPatch } from '../../tasks/taskActions';
@@ -75,6 +76,13 @@ const RANGE_LABELS: Record<TimelineRange, string> = {
   month: '1か月',
 };
 const LABEL_WIDTH = 10;
+/** 名前を帯の右に出す帯の、いちばん長い日数。これより長い帯は、名前を中に入れて省略する */
+const OUTSIDE_NAME_MAX_DAYS = 2;
+/** 右に出す名前の、いちばん広い幅（px）と、帯との間・次の帯との間を合わせた幅（px） */
+const OUTSIDE_NAME_MAX_PX = 320;
+const OUTSIDE_NAME_GAP_PX = 14;
+/** 帯の中の、名前の左右の余白と帯どうしのすき間（px） */
+const BAR_PADDING_PX = 20;
 
 type DragKind = 'move' | 'start' | 'end';
 
@@ -133,12 +141,26 @@ const collisionDetection: CollisionDetection = (args) => {
   return hits.length > 0 ? hits : closestCenter(args);
 };
 
-/** 帯の見た目。色はタスクごと（選んだ色か、自動の色） */
+/**
+ * 名前が帯に入らない短い帯なら、右の外に出す名前がふさぐ列の数。帯の中に入るなら 0
+ * （2026-12-25 の依頼：短い帯の名前が読めるように）
+ */
+function outsideNameColumns(task: Task, dayPx: number): number {
+  const span = taskSpan(task);
+  if (span === null) return 0;
+  const length =
+    differenceInCalendarDays(parseDateOnly(span.end), parseDateOnly(span.start)) + 1;
+  if (length > OUTSIDE_NAME_MAX_DAYS) return 0;
+  const name = textWidth(displayTitle(task), '500 12px');
+  if (name + BAR_PADDING_PX <= length * dayPx) return 0;
+  return Math.ceil((Math.min(name, OUTSIDE_NAME_MAX_PX) + OUTSIDE_NAME_GAP_PX) / dayPx);
+}
+
+/** 帯の見た目。色は barStyle で入れる */
 function barClass(task: Task, statuses: readonly StatusDef[]) {
   return cx(
-    'flex h-6 min-w-0 items-center truncate rounded px-1.5 text-left text-xs font-medium',
-    barProps(taskColor(task)).className,
-    isTaskDone(task, statuses) && 'line-through opacity-60',
+    'color-bar flex h-6 min-w-0 items-center rounded px-2 text-left text-xs font-medium',
+    isTaskDone(task, statuses) && 'color-bar-done',
   );
 }
 
@@ -180,6 +202,7 @@ function GhostBar({
   segments: readonly WeekSegment[];
   statuses: readonly StatusDef[];
 }) {
+  const color = useTaskColor()(ghost.task);
   const [segment] = layoutWeek(days, [ghost.task]);
   if (segment === undefined) return null;
   const lane = ghostLane(segments, ghost.task.id, segment.startColumn, segment.endColumn);
@@ -188,7 +211,7 @@ function GhostBar({
       aria-hidden="true"
       data-timeline-ghost=""
       style={{
-        ...barProps(taskColor(ghost.task)).style,
+        ...barStyle(color),
         gridColumn: `${String(segment.startColumn + 2)} / ${String(segment.endColumn + 3)}`,
         gridRow: lane + 1,
       }}
@@ -283,6 +306,7 @@ function ResizeHandle({
 
 function TaskBar({
   segment,
+  nameOutside,
   dimmed,
   statuses,
   hintId,
@@ -291,6 +315,8 @@ function TaskBar({
   onStepRow,
 }: {
   segment: WeekSegment;
+  /** 名前が帯に入らないので、帯の右に出す */
+  nameOutside: boolean;
   /** 動かしている間は、元の帯を薄くする（端のつまみのときも） */
   dimmed: boolean;
   statuses: readonly StatusDef[];
@@ -301,6 +327,7 @@ function TaskBar({
   onStepRow: (task: Task, step: number) => void;
 }) {
   const { task } = segment;
+  const color = useTaskColor()(task);
   const { setNodeRef, attributes, listeners, isDragging } = useDraggable({
     id: `move:${task.id}`,
     attributes: { roleDescription: '移動できる予定' },
@@ -334,7 +361,7 @@ function TaskBar({
       >
         <div
           ref={setNodeRef}
-          style={barProps(taskColor(task)).style}
+          style={barStyle(color)}
           data-task-opener={task.id}
           title={displayTitle(task)}
           {...attributes}
@@ -345,13 +372,30 @@ function TaskBar({
           }}
           className={cx(
             barClass(task, statuses),
-            'cursor-grab hover:brightness-95 active:cursor-grabbing',
+            'relative cursor-grab hover:brightness-95 active:cursor-grabbing',
+            // 切り抜くだけにする（hidden にすると、名前が見えている左端に付いてこない）
+            !nameOutside && 'overflow-clip',
             segment.continuesBefore && 'rounded-l-none',
             segment.continuesAfter && 'rounded-r-none',
             (isDragging || dimmed) && 'opacity-40',
           )}
         >
-          <span className="truncate">{displayTitle(task)}</span>
+          {nameOutside ? (
+            <span
+              style={{ maxWidth: OUTSIDE_NAME_MAX_PX }}
+              className="absolute top-0 left-full ml-1.5 w-max truncate leading-6 [text-decoration-line:inherit]"
+            >
+              {displayTitle(task)}
+            </span>
+          ) : (
+            // 長い帯の名前は、横にスクロールしても、見えている左端に付いてくる
+            <span
+              style={{ left: `calc(${String(LABEL_WIDTH)}rem + 0.5rem)` }}
+              className="sticky max-w-full truncate"
+            >
+              {displayTitle(task)}
+            </span>
+          )}
           <span className="sr-only">（{spanLabel(task)}）</span>
         </div>
         {!segment.continuesBefore && <ResizeHandle task={task} edge="start" onNudge={onNudge} />}
@@ -612,6 +656,7 @@ function ScrollTimeline({
 }) {
   const repositories = useRepositories();
   const { openTask } = useTaskPanel();
+  const colorOf = useTaskColor();
   const today = useToday();
   const hintId = useId();
   const [activeTaskId, setActiveTaskId] = useState<string | null>(null);
@@ -774,9 +819,29 @@ function ScrollTimeline({
     return map;
   }, [tasks, rows, projectId]);
 
+  // 帯の右に出す名前がふさぐ列の数（タスクの id ごと。出さないものは入れない）
+  const nameColumns = useMemo(() => {
+    const map = new Map<string, number>();
+    for (const task of tasks) {
+      const columns = outsideNameColumns(task, dayPx);
+      if (columns > 0) map.set(task.id, columns);
+    }
+    return map;
+  }, [tasks, dayPx]);
+  // 名前が次の帯に重なるときは、次の帯を下の段に置く
   const layouts = useMemo(
-    () => new Map(rows.map((row) => [row.key, layoutWeek(days, tasksByRow.get(row.key) ?? [])])),
-    [rows, days, tasksByRow],
+    () =>
+      new Map(
+        rows.map((row) => [
+          row.key,
+          layoutWeek(
+            days,
+            tasksByRow.get(row.key) ?? [],
+            (task) => nameColumns.get(task.id) ?? 0,
+          ),
+        ]),
+      ),
+    [rows, days, tasksByRow, nameColumns],
   );
 
   const sensors = useSensors(
@@ -965,6 +1030,8 @@ function ScrollTimeline({
         >
           <div
             style={{ width: `calc(${String(LABEL_WIDTH)}rem + ${String(days.length * dayPx)}px)` }}
+            // 右に出した名前で、横のスクロールの幅が伸びないようにする
+            className="overflow-x-clip"
           >
             <div
               aria-hidden="true"
@@ -1052,6 +1119,7 @@ function ScrollTimeline({
                     <TaskBar
                       key={segment.task.id}
                       segment={segment}
+                      nameOutside={nameColumns.has(segment.task.id)}
                       dimmed={ghost?.task.id === segment.task.id}
                       statuses={statuses}
                       hintId={hintId}
@@ -1072,8 +1140,8 @@ function ScrollTimeline({
         <DragOverlay dropAnimation={null}>
           {activeTask && (
             <div
-              style={barProps(taskColor(activeTask)).style}
-              className={cx(barClass(activeTask, statuses), 'shadow-lg ring-1 ring-ai/40')}
+              style={barStyle(colorOf(activeTask))}
+              className={cx(barClass(activeTask, statuses), 'truncate shadow-lg ring-1 ring-ai/40')}
             >
               {displayTitle(activeTask)}
             </div>

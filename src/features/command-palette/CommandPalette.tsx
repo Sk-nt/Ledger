@@ -13,6 +13,7 @@ import {
   CalendarBlankIcon as CalendarBlank,
   NoteIcon as Notebook,
   GearSixIcon as Settings,
+  TrashIcon as Trash,
 } from '../../components/icons';
 import {
   useEffect,
@@ -25,13 +26,32 @@ import {
 } from 'react';
 import { useNavigate } from 'react-router';
 import { activeProjects } from '../../domain/projects';
-import { matchesTerms, searchTasks, searchTerms } from '../../domain/search';
-import { isTaskDone } from '../../domain/task';
-import type { CalendarEvent, Note, Task } from '../../domain/types';
-import { cx } from '../../lib/cx';
-import { useToday } from '../../state/clock';
 import {
+  highlightParts,
+  matchesTerms,
+  searchTasks,
+  searchTerms,
+  snippetOf,
+} from '../../domain/search';
+import {
+  inPeriod,
+  SEARCH_PERIODS,
+  takePeriod,
+  withoutPeriod,
+  type SearchPeriod,
+} from '../../domain/searchPeriod';
+import { isTaskDone } from '../../domain/task';
+import { daysUntilPurge } from '../../domain/trash';
+import type { CalendarEvent, ID, Note, Task, Timestamp } from '../../domain/types';
+import { cx } from '../../lib/cx';
+import { shortDayLabel } from '../../lib/dateLabel';
+import { useNow, useToday } from '../../state/clock';
+import {
+  useDeletedEvents,
+  useDeletedNotes,
+  useDeletedTasks,
   useEvents,
+  useNoteFolders,
   useNotes,
   useProjects,
   useStatuses,
@@ -40,17 +60,19 @@ import {
 } from '../../state/liveData';
 import { eventTimeLabel, eventTitle } from '../../domain/events';
 import { openEvent } from '../../state/eventDialog';
-import { noteBodyText, noteTitle } from '../../domain/notes';
+import { folderLabel, noteBodyText, noteTitle, rootNoteOf } from '../../domain/notes';
 import { useRepositories } from '../../state/repositoriesContext';
 import { createNoteAndOpen } from '../notes/noteActions';
 import { setPaletteOpen, usePaletteOpen } from '../../state/paletteStore';
 import { openShortcuts } from '../../state/shortcutsStore';
 import { openQuickAdd } from '../../state/quickAddStore';
 import { useTaskPanel } from '../../state/taskPanel';
+import { showToast } from '../../state/toastStore';
 import { newestByUpdatedAt } from './recent';
 import { projectLabel } from '../projects/projectIcons';
+import { reportActionError } from '../tasks/taskActions';
 
-type Section = '最近' | '操作' | '移動' | 'タスク' | 'ノート' | '予定';
+type Section = '最近' | '操作' | '移動' | 'タスク' | 'ノート' | '予定' | 'ゴミ箱' | 'Inbox';
 
 interface PaletteItem {
   id: string;
@@ -58,8 +80,8 @@ interface PaletteItem {
   label: string;
   /** 右側に小さく出す補足（メモの抜粋など） */
   detail?: string | null;
-  /** 右端に小さく出す、しまってある所（Inbox だけ） */
-  badge?: string;
+  /** 右端に小さく出す、置き場所と直した日（「経理・昨日」） */
+  place?: string;
   /** 検索に使う別の言い方 */
   keywords?: string;
   icon: ReactNode;
@@ -67,11 +89,35 @@ interface PaletteItem {
   run: () => void;
 }
 
-const SECTION_ORDER: Section[] = ['最近', 'タスク', 'ノート', '予定', '操作', '移動'];
+const SECTION_ORDER: Section[] = [
+  '最近',
+  'タスク',
+  'ノート',
+  '予定',
+  '操作',
+  '移動',
+  'ゴミ箱',
+  'Inbox',
+];
 const RECENT_COUNT = 6;
+const HIT_COUNT = 20;
+const TRASH_COUNT = 10;
 
 function displayTitle(task: Task): string {
   return task.title === '' ? '無題' : task.title;
+}
+
+/** 当たった所に色を付けた文 */
+function Highlighted({ text, terms }: { text: string; terms: readonly string[] }) {
+  return highlightParts(text, terms).map((part, index) =>
+    part.hit ? (
+      <mark key={index} className="rounded-xs bg-yellow-100 text-ink">
+        {part.text}
+      </mark>
+    ) : (
+      part.text
+    ),
+  );
 }
 
 function PaletteBody({ onRun }: { onRun: (run: () => void) => void }) {
@@ -83,12 +129,22 @@ function PaletteBody({ onRun }: { onRun: (run: () => void) => void }) {
   const projects = useProjects();
   const notes = useNotes();
   const events = useEvents();
+  const folders = useNoteFolders();
+  const deletedTasks = useDeletedTasks();
+  const deletedNotes = useDeletedNotes();
+  const deletedEvents = useDeletedEvents();
   const repositories = useRepositories();
   const today = useToday();
+  const now = useNow();
   const listId = useId();
   // 上部の検索窓から開いたときは、打った文字を入れておく
   const [query, setQuery] = useState('');
   const [active, setActive] = useState(0);
+  // ボタンで選んだ期間。「先週」のように打った期間があれば、そちらを使う
+  const [chosenPeriod, setChosenPeriod] = useState<SearchPeriod | null>(null);
+  const typed = useMemo(() => takePeriod(searchTerms(query)), [query]);
+  const { terms } = typed;
+  const period = typed.period ?? chosenPeriod;
   const listRef = useRef<HTMLDivElement>(null);
 
   const commands = useMemo<PaletteItem[]>(() => {
@@ -201,17 +257,32 @@ function PaletteBody({ onRun }: { onRun: (run: () => void) => void }) {
     return items;
   }, [navigate, today, projects, repositories]);
 
-  // ノートの検索に使う文字（タイトルと本文）。文字を打つたびに本文を作り直さないよう、ノートが変わったときだけ作る
-  const noteSearchText = useMemo(() => {
-    const map = new Map<string, string>();
-    if (notes.status === 'ready') {
-      for (const note of notes.data) map.set(note.id, `${note.title} ${noteBodyText(note.body)}`);
+  // ノートの検索に使う本文の文字。文字を打つたびに作り直さないよう、ノートが変わったときだけ作る
+  const noteTexts = useMemo(() => {
+    const map = new Map<ID, string>();
+    for (const list of [notes, deletedNotes]) {
+      if (list.status !== 'ready') continue;
+      for (const note of list.data) map.set(note.id, noteBodyText(note.body));
     }
     return map;
-  }, [notes]);
+  }, [notes, deletedNotes]);
 
   const items = useMemo<PaletteItem[]>(() => {
-    const terms = searchTerms(query);
+    const projectNames = new Map(
+      projects.status === 'ready'
+        ? projects.data.map((project) => [project.id, projectLabel(project)])
+        : [],
+    );
+    const allNotes = notes.status === 'ready' ? notes.data : [];
+    const allFolders = folders.status === 'ready' ? folders.data : [];
+    const placeOf = (place: string | undefined, updatedAt: Timestamp) =>
+      [place, shortDayLabel(updatedAt, today)].filter((part) => part).join('・');
+    /** ノートのフォルダ。サブページは親のノートの名前 */
+    const notePlace = (note: Note): string | undefined => {
+      const root = rootNoteOf(note, allNotes);
+      if (root !== undefined && root.id !== note.id) return noteTitle(root);
+      return note.folderId === null ? undefined : folderLabel(note.folderId, allFolders);
+    };
     const doneOf = (task: Task) =>
       statuses.status === 'ready' ? isTaskDone(task, statuses.data) : false;
     const taskItem = (section: Section, task: Task, detail: string | null): PaletteItem => ({
@@ -219,6 +290,10 @@ function PaletteBody({ onRun }: { onRun: (run: () => void) => void }) {
       section,
       label: displayTitle(task),
       detail,
+      place: placeOf(
+        task.projectId === null ? undefined : projectNames.get(task.projectId),
+        task.updatedAt,
+      ),
       // 見つかったものの印は、左のアイコンの列とそろえる（2026-12-24 の依頼）
       icon: <CheckSquare />,
       done: doneOf(task),
@@ -232,16 +307,18 @@ function PaletteBody({ onRun }: { onRun: (run: () => void) => void }) {
       section: 'タスク',
       label: displayTitle(task),
       detail,
-      badge: 'Inbox',
+      place: placeOf('Inbox', task.updatedAt),
       icon: <CheckSquare />,
       run: () => {
         void navigate('/inbox', { state: { editId: task.id } });
       },
     });
-    const noteItem = (section: Section, note: Note): PaletteItem => ({
+    const noteItem = (section: Section, note: Note, detail: string | null): PaletteItem => ({
       id: `note-${note.id}`,
       section,
       label: noteTitle(note),
+      detail,
+      place: placeOf(notePlace(note), note.updatedAt),
       icon: <Notebook />,
       run: () => {
         void navigate(`/notes/${note.id}`);
@@ -259,10 +336,9 @@ function PaletteBody({ onRun }: { onRun: (run: () => void) => void }) {
       },
     });
     const all = tasks.status === 'ready' ? tasks.data : [];
-    const allNotes = notes.status === 'ready' ? notes.data : [];
     const allEvents = events.status === 'ready' ? events.data : [];
 
-    if (terms.length === 0) {
+    if (terms.length === 0 && period === null) {
       // 最近：タスク・ノート・予定を、変えた順にまとめて（それぞれ新しいものだけを取り出してから並べる）
       const recent = [
         ...newestByUpdatedAt(all, RECENT_COUNT).map((task) => ({
@@ -271,7 +347,7 @@ function PaletteBody({ onRun }: { onRun: (run: () => void) => void }) {
         })),
         ...newestByUpdatedAt(allNotes, RECENT_COUNT).map((note) => ({
           at: note.updatedAt,
-          item: noteItem('最近', note),
+          item: noteItem('最近', note, null),
         })),
         ...newestByUpdatedAt(allEvents, RECENT_COUNT).map((event) => ({
           at: event.updatedAt,
@@ -283,35 +359,102 @@ function PaletteBody({ onRun }: { onRun: (run: () => void) => void }) {
         .map(({ item }) => item);
       return [...recent, ...commands];
     }
-    const matched = commands.filter((item) =>
-      matchesTerms(`${item.label} ${item.keywords ?? ''}`, terms),
-    );
+    const within = (item: { updatedAt: Timestamp }) => inPeriod(item.updatedAt, period, today);
+    const matched =
+      terms.length === 0
+        ? []
+        : commands.filter((item) => matchesTerms(`${item.label} ${item.keywords ?? ''}`, terms));
     // Inbox に書いたままのものも、ここから見つけられるようにする（2026-12-25）
     const inbox = undecided.status === 'ready' ? undecided.data : [];
-    const found = searchTasks([...all, ...inbox], query).map(({ task, snippet }) =>
+    const found = searchTasks([...all, ...inbox].filter(within), terms, HIT_COUNT).map(({ task, snippet }) =>
       task.undecidedAt == null ? taskItem('タスク', task, snippet) : inboxItem(task, snippet),
     );
     // ノートはタイトルと本文から探す
+    const noteMatches = (note: Note) =>
+      within(note) && matchesTerms(`${note.title} ${noteTexts.get(note.id) ?? ''}`, terms);
     const noteHits = allNotes
-      .filter((note) => matchesTerms(noteSearchText.get(note.id) ?? note.title, terms))
-      .slice(0, 20)
-      .map((note) => noteItem('ノート', note));
+      .filter(noteMatches)
+      .slice(0, HIT_COUNT)
+      .map((note) => noteItem('ノート', note, snippetOf(noteTexts.get(note.id) ?? '', terms)));
     // 予定はタイトル・場所・メモから探す
+    const eventMatches = (event: CalendarEvent) =>
+      within(event) && matchesTerms(`${event.title} ${event.location} ${event.memo}`, terms);
     const eventHits = allEvents
-      .filter((event) => matchesTerms(`${event.title} ${event.location} ${event.memo}`, terms))
+      .filter(eventMatches)
       .sort((a, b) => b.startDate.localeCompare(a.startDate))
-      .slice(0, 20)
+      .slice(0, HIT_COUNT)
       .map((event) => eventItem('予定', event));
-    return [...found, ...noteHits, ...eventHits, ...matched];
+
+    // ゴミ箱の中。選ぶと設定のゴミ箱を開く（そこで元に戻せる）
+    const trashItem = (
+      kind: string,
+      item: { id: ID; deletedAt?: Timestamp | null },
+      label: string,
+    ): PaletteItem => ({
+      id: `trash-${item.id}`,
+      section: 'ゴミ箱',
+      label,
+      place: `${kind}・あと ${String(daysUntilPurge(item.deletedAt ?? now.toISOString(), now))} 日で削除`,
+      icon: <Trash />,
+      run: () => {
+        void navigate('/settings/trash');
+      },
+    });
+    // 親と一緒に消したサブタスクも、名前で見つかるようにする
+    const trashedTasks = deletedTasks.status === 'ready' ? deletedTasks.data : [];
+    const trash = [
+      ...searchTasks(trashedTasks.filter(within), terms).map(({ task }) =>
+        trashItem('タスク', task, displayTitle(task)),
+      ),
+      ...(deletedNotes.status === 'ready' ? deletedNotes.data : [])
+        .filter(noteMatches)
+        .map((note) => trashItem('ノート', note, noteTitle(note))),
+      ...(deletedEvents.status === 'ready' ? deletedEvents.data : [])
+        .filter(eventMatches)
+        .map((event) => trashItem('予定', event, eventTitle(event))),
+    ].slice(0, TRASH_COUNT);
+
+    const hits = [...found, ...noteHits, ...eventHits, ...matched, ...trash];
+    const text = withoutPeriod(query).trim();
+    if (hits.length > 0 || text === '') return hits;
+    // 見つからなければ、打った文字をそのまま Inbox に書いておける
+    return [
+      {
+        id: 'write-to-inbox',
+        section: 'Inbox',
+        label: `「${text}」を Inbox に書いておく`,
+        icon: <Plus />,
+        run: () => {
+          repositories.tasks
+            .create({ title: text, undecidedAt: new Date().toISOString() })
+            .then(() => {
+              showToast({ message: `「${text}」を Inbox に書きました` });
+            })
+            .catch((error: unknown) => {
+              reportActionError(error, '保存できませんでした。もう一度お試しください');
+            });
+        },
+      },
+    ];
   }, [
     commands,
     query,
+    terms,
+    period,
+    today,
+    now,
     tasks,
     undecided,
     statuses,
+    projects,
     notes,
-    noteSearchText,
+    folders,
+    noteTexts,
     events,
+    deletedTasks,
+    deletedNotes,
+    deletedEvents,
+    repositories,
     openTask,
     navigate,
   ]);
@@ -349,7 +492,7 @@ function PaletteBody({ onRun }: { onRun: (run: () => void) => void }) {
 
   return (
     <>
-      <div className="flex items-center gap-2 border-b border-line px-4">
+      <div className="flex items-center gap-2 px-4">
         <Search aria-hidden="true" className="size-4 shrink-0 text-ink-muted" />
         <input
           role="combobox"
@@ -376,11 +519,45 @@ function PaletteBody({ onRun }: { onRun: (run: () => void) => void }) {
           className="min-h-12 min-w-0 flex-1 bg-transparent text-base text-ink placeholder:text-ink-muted focus:outline-none"
         />
       </div>
-      {sections.length === 0 ? (
-        <p role="status" className="px-3 py-8 text-center text-sm text-ink-muted">
+      <div
+        role="group"
+        aria-label="直した日で絞る"
+        className="flex flex-wrap items-center gap-1.5 border-b border-line px-4 pb-2.5 text-xs"
+      >
+        <span aria-hidden="true" className="mr-1 text-ink-muted">
+          直した日
+        </span>
+        {SEARCH_PERIODS.map((word) => (
+          <button
+            key={word}
+            type="button"
+            aria-pressed={period === word}
+            onMouseDown={(event) => {
+              // 入力欄のフォーカスを外さない
+              event.preventDefault();
+            }}
+            onClick={() => {
+              setChosenPeriod(period === word ? null : word);
+              if (typed.period !== null) setQuery(withoutPeriod(query));
+              setActive(0);
+            }}
+            className={cx(
+              'min-h-7 rounded-full px-3 ring-1 transition-colors ring-inset',
+              period === word
+                ? 'bg-ink text-paper ring-ink'
+                : 'text-ink ring-line hover:bg-paper-sunken',
+            )}
+          >
+            {word}
+          </button>
+        ))}
+      </div>
+      {(sections.length === 0 || items[0]?.section === 'Inbox') && (
+        <p role="status" className="px-3 pt-6 pb-4 text-center text-sm text-ink-muted">
           見つかりませんでした
         </p>
-      ) : (
+      )}
+      {sections.length > 0 && (
         <div
           ref={listRef}
           id={listId}
@@ -425,17 +602,25 @@ function PaletteBody({ onRun }: { onRun: (run: () => void) => void }) {
                     <span
                       className={cx('block truncate', item.done && 'text-ink-muted line-through')}
                     >
-                      {item.label}
+                      {item.section === 'Inbox' ? (
+                        item.label
+                      ) : (
+                        <Highlighted text={item.label} terms={terms} />
+                      )}
                     </span>
                     {item.detail && item.section !== '移動' && (
-                      <span className="block truncate text-xs text-ink-muted">{item.detail}</span>
+                      <span className="block truncate text-xs text-ink-muted">
+                        <Highlighted text={item.detail} terms={terms} />
+                      </span>
                     )}
                   </span>
                   {item.detail && item.section === '移動' && (
                     <span className="shrink-0 text-xs text-ink-muted">{item.detail}</span>
                   )}
-                  {item.badge !== undefined && (
-                    <span className="shrink-0 text-xs text-ink-muted">{item.badge}</span>
+                  {item.place !== undefined && (
+                    <span className="max-w-[45%] shrink-0 truncate text-xs text-ink-muted">
+                      {item.place}
+                    </span>
                   )}
                 </div>
               ))}

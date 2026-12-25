@@ -1,6 +1,6 @@
 import * as ContextMenu from '@radix-ui/react-context-menu';
 import * as Popover from '@radix-ui/react-popover';
-import { TaskItem, TaskList } from '@tiptap/extension-list';
+import { TaskList } from '@tiptap/extension-list';
 import { TableKit } from '@tiptap/extension-table';
 import TextAlign from '@tiptap/extension-text-align';
 import { Color, TextStyle } from '@tiptap/extension-text-style';
@@ -42,8 +42,9 @@ import {
   TextStrikethroughIcon as TextStrikethrough,
   TextUnderlineIcon as TextUnderline,
 } from '../../components/icons';
-import { isHtmlBody } from '../../domain/notes';
+import { isHtmlBody, withoutTaskIds } from '../../domain/notes';
 import { suggestTemplateName } from '../../domain/noteTemplates';
+import type { ID } from '../../domain/types';
 import { ACCENT_ROUND_BUTTON_CLASS } from '../../components/ui/accentButton';
 import { cx } from '../../lib/cx';
 import { useBeforeLeave } from '../../lib/useBeforeLeave';
@@ -60,6 +61,14 @@ import { NoteLinkNode } from './editor/noteLink';
 import { NoteRange, selectCardByMouse, selectedLinkHref } from './editor/noteRange';
 import { NoteSearch } from './editor/noteSearch';
 import { NoteSearchBar } from './editor/NoteSearchBar';
+import {
+  connectNoteTasks,
+  createTasksFromLines,
+  NoteTaskItem,
+  NoteTasks,
+  setTaskChips,
+  type ChipOf,
+} from './editor/noteTasks';
 import { OverflowToolbar, type ToolbarItem } from './editor/OverflowToolbar';
 import { listenRangeDrag } from './editor/rangeDrag';
 import { selectedHtml, selectedText } from './editor/selection';
@@ -109,6 +118,15 @@ export interface AddedFile {
 }
 type AddFile = (file: File) => Promise<AddedFile | null>;
 
+/** チェックボックスの行とタスクのつながり */
+export interface LineTasks {
+  /** 行の文字からタスクを作り、同じ順に ID を返す（作れなかったものは null） */
+  create: (lines: string[]) => Promise<(ID | null)[]>;
+  /** 行の右に出す札 */
+  chipOf: ChipOf;
+  open: (taskId: ID) => void;
+}
+
 /** 本文の外からの操作 */
 export interface NoteBodyHandle {
   /** 本文の 1 行目の頭へ移る */
@@ -125,6 +143,7 @@ export default function RichTextEditor({
   onSave,
   onAddFile,
   onCreateTask,
+  lineTasks,
   ref,
 }: {
   initial: string;
@@ -134,6 +153,7 @@ export default function RichTextEditor({
   onAddFile?: AddFile;
   /** 選んだ文字からタスクを作る（追加の小窓を開く） */
   onCreateTask: (text: string) => void;
+  lineTasks: LineTasks;
   ref?: Ref<NoteBodyHandle>;
 }) {
   // 開いたときの本文だけを使う（あとから本文が変わっても作り直さない）
@@ -169,6 +189,7 @@ export default function RichTextEditor({
       onSave={onSave}
       onAddFile={onAddFile}
       onCreateTask={onCreateTask}
+      lineTasks={lineTasks}
       ref={ref}
     />
   );
@@ -181,6 +202,7 @@ function EditorBody({
   onSave,
   onAddFile,
   onCreateTask,
+  lineTasks,
   ref,
 }: {
   content: string;
@@ -188,6 +210,7 @@ function EditorBody({
   onSave: (body: string) => Promise<unknown>;
   onAddFile: AddFile | undefined;
   onCreateTask: (text: string) => void;
+  lineTasks: LineTasks;
   ref: Ref<NoteBodyHandle> | undefined;
 }) {
   const repositories = useRepositories();
@@ -198,9 +221,11 @@ function EditorBody({
   // 保存の関数は描画のたびに変わりうるので、最新のものを覚えておいて使う
   const saveRef = useRef(onSave);
   const addFileRef = useRef(onAddFile);
+  const lineTasksRef = useRef(lineTasks);
   useEffect(() => {
     saveRef.current = onSave;
     addFileRef.current = onAddFile;
+    lineTasksRef.current = lineTasks;
   });
   const editorRef = useRef<Editor | null>(null);
   // 本文を下へスクロールしたら、右下に「先頭へ戻る」を出す（2026-12-17 の依頼）
@@ -259,7 +284,7 @@ function EditorBody({
       // 2026-12-24 の依頼：蛍光ペン・チェックボックス・表・▶ で開く欄・本文の中の検索
       NoteHighlight,
       TaskList,
-      TaskItem.configure({
+      NoteTaskItem.configure({
         nested: true,
         a11y: {
           checkboxLabel: (node) => (node.textContent === '' ? '空の項目' : node.textContent),
@@ -267,6 +292,7 @@ function EditorBody({
       }),
       TableKit.configure({ table: { resizable: false } }),
       ...NOTE_DETAILS_EXTENSIONS,
+      NoteTasks,
       NoteSearch,
       NoteRange,
     ],
@@ -324,6 +350,23 @@ function EditorBody({
     editorRef.current = editor;
   }, [editor]);
 
+  useEffect(() => {
+    connectNoteTasks(editor, {
+      onCreate: (positions) => {
+        void createTasksFromLines(editor, positions, (lines) => lineTasksRef.current.create(lines));
+      },
+      onOpen: (taskId) => {
+        lineTasksRef.current.open(taskId);
+      },
+    });
+  }, [editor]);
+
+  // タスクの期日・完了・削除を、行の右の札に写す
+  const { chipOf } = lineTasks;
+  useEffect(() => {
+    setTaskChips(editor, chipOf);
+  }, [editor, chipOf]);
+
   // 本文の外や余白からも、ドラッグでまとめて選べるようにする
   useEffect(() => {
     const scroller = scrollRef.current;
@@ -359,7 +402,7 @@ function EditorBody({
   function startTemplate() {
     setTemplate({
       name: suggestTemplateName(selectedText(editor.state)),
-      body: selectedHtml(editor.state),
+      body: withoutTaskIds(selectedHtml(editor.state)),
     });
   }
 

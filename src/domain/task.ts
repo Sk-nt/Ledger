@@ -64,7 +64,7 @@ export interface NewTaskInput {
   recurrenceSourceId?: ID | null;
   /** Inbox に入れる（まだ仕分けていない） */
   inbox?: boolean;
-  /** 帯の色（省略すると自動） */
+  /** タスクだけの色（省略するとプロジェクトの色） */
   color?: ColorValue | null;
   /** カレンダーのリスト（省略するとメイン） */
   calendarListId?: ID | null;
@@ -188,6 +188,7 @@ export function buildTask(input: NewTaskInput, context: BuildTaskContext): Task 
   return {
     id: context.id,
     ...fields,
+    colorFollows: fields.color === null,
     createdAt: context.now,
     updatedAt: context.now,
     completedAt: status.category === 'done' ? context.now : null,
@@ -233,6 +234,8 @@ export function applyTaskPatch(
   return {
     ...task,
     ...fields,
+    // 色を選ばない形に戻したら、プロジェクトの色に合わせる
+    ...(patch.color === undefined ? {} : { colorFollows: patch.color === null }),
     completedAt: resolveCompletedAt(task.completedAt, previousCategory, nextStatus.category, now),
     updatedAt: now,
   };

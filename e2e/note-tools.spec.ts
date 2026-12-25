@@ -1,5 +1,6 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
+import { card, expectTaskShown } from './taskBoard';
 
 test.use({ viewport: { width: 1280, height: 800 }, reducedMotion: 'reduce' });
 
@@ -509,6 +510,69 @@ test('1つ戻す・1つ進むのボタンで、書いたことを戻したり進
   await redo.click();
   await expect(body).toContainText('あいう');
   await expect(redo).toBeDisabled();
+});
+
+test('宿題の行をそのままタスクにでき、期日と完了が行の右に出る', async ({ page }) => {
+  await newNote(page, '部長打ち合わせ');
+  const body = bodyOf(page);
+  await toolbarOf(page).getByRole('button', { name: 'チェックボックス' }).click();
+  await page.keyboard.type('見積もりを取る 1/8');
+  await page.keyboard.press('Enter');
+  await page.keyboard.type('田中さんに確認する');
+  await expectAccessible(page, 'タスクにする前の宿題');
+
+  // まとめてタスクにする。小窓は出ない
+  const all = body.getByRole('button', { name: '2 件ともタスクにする' });
+  await all.click();
+  const toasts = page.getByRole('region', { name: '通知' });
+  await expect(toasts.getByText('2 件をタスクにしました')).toBeVisible();
+  const estimate = body.getByRole('button', {
+    name: /^タスク・1\/8\(.\)「見積もりを取る 1\/8」を開く$/,
+  });
+  const ask = body.getByRole('button', { name: 'タスク「田中さんに確認する」を開く' });
+  await expect(estimate).toBeVisible();
+  await expect(ask).toBeVisible();
+  await expect(all).toHaveCount(0);
+  await expectAccessible(page, 'タスクにした宿題');
+
+  // 元に戻すと、また押せるようになる。1 行だけでもタスクにできる
+  await toasts.getByRole('button', { name: '元に戻す' }).click();
+  await expect(all).toBeVisible();
+  await expect(ask).toHaveCount(0);
+  const line = body.getByRole('listitem').filter({ hasText: '田中さんに確認する' });
+  await line.hover();
+  await line.getByRole('button', { name: '「田中さんに確認する」をタスクにする' }).click();
+  await expect(ask).toBeVisible();
+
+  // 行の頭で改行しても、札は文字のある行に残る。次の行には付いていかない
+  await body.getByText('田中さんに確認する', { exact: true }).click();
+  await page.keyboard.press('Home');
+  await page.keyboard.press('Enter');
+  await expect(body.getByRole('checkbox')).toHaveCount(3);
+  await expect(ask).toBeVisible();
+  await page.keyboard.press('End');
+  await page.keyboard.press('Enter');
+  await page.keyboard.type('議事録を送る');
+  await expect(body.getByRole('button', { name: /を開く$/ })).toHaveCount(1);
+
+  // 札を押すとタスクが開く
+  await ask.click();
+  await expectTaskShown(page, '田中さんに確認する');
+  await expect(page.getByRole('dialog')).toContainText('部長打ち合わせ');
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('dialog')).toBeHidden();
+
+  // タスクを完了にすると、開き直したノートの札にも出る（チェックは付かない）
+  const url = page.url();
+  await page.goto('./#/');
+  await card(page, '田中さんに確認する')
+    .getByRole('checkbox', { name: '「田中さんに確認する」を完了にする' })
+    .click();
+  await page.goto(url);
+  await expect(
+    body.getByRole('button', { name: 'タスク・完了「田中さんに確認する」を開く' }),
+  ).toBeVisible();
+  await expect(body.getByRole('checkbox', { name: '田中さんに確認する' })).not.toBeChecked();
 });
 
 test.describe('狭い画面', () => {

@@ -43,8 +43,8 @@ function plainBody(body: string): string {
     .trim();
 }
 
-function snippetOf(body: string, terms: readonly string[]): string | null {
-  const plain = plainBody(body);
+/** 語が最初に出てくるあたりの文。どの語もなければ null。plain は記号を落とした 1 行の文 */
+export function snippetOf(plain: string, terms: readonly string[]): string | null {
   const normalized = normalizeForSearch(plain);
   // NFKC で長さが変わる文字もあるので、見つからなければ先頭を出す
   const index = Math.min(
@@ -57,19 +57,53 @@ function snippetOf(body: string, terms: readonly string[]): string | null {
   return `${start > 0 ? '…' : ''}${text}${start + SNIPPET_LENGTH < plain.length ? '…' : ''}`;
 }
 
+/** 文を、語に当たった所とそうでない所に分ける（当たった所に色を付けて見せるため） */
+export function highlightParts(
+  text: string,
+  terms: readonly string[],
+): { text: string; hit: boolean }[] {
+  // そろえると文字の数が変わることがあるので、1 文字ずつそろえて、元の位置を覚えておく
+  const chars = [...text];
+  let normalized = '';
+  const origin: number[] = [];
+  chars.forEach((char, index) => {
+    const converted = normalizeForSearch(char);
+    normalized += converted;
+    for (let i = 0; i < converted.length; i += 1) origin.push(index);
+  });
+  const hits = new Set<number>();
+  for (const term of terms) {
+    if (term === '') continue;
+    for (let at = normalized.indexOf(term); at >= 0; at = normalized.indexOf(term, at + 1)) {
+      for (const index of origin.slice(at, at + term.length)) hits.add(index);
+    }
+  }
+  const parts: { text: string; hit: boolean }[] = [];
+  chars.forEach((char, index) => {
+    const hit = hits.has(index);
+    const last = parts.at(-1);
+    if (last?.hit === hit) last.text += char;
+    else parts.push({ text: char, hit });
+  });
+  return parts;
+}
+
 /**
  * タイトルとメモから探す。語はすべて含むもの（タイトルとメモにまたがってもよい）。
- * タイトルだけで見つかるものを先に、その中では更新の新しい順に並べる
+ * タイトルだけで見つかるものを先に、その中では更新の新しい順に並べる。
+ * 語がなければ、渡したものを更新の新しい順に返す（期間だけで絞ったとき）
  */
-export function searchTasks(tasks: readonly Task[], query: string, limit = 20): TaskSearchHit[] {
-  const terms = searchTerms(query);
-  if (terms.length === 0) return [];
+export function searchTasks(
+  tasks: readonly Task[],
+  terms: readonly string[],
+  limit = 20,
+): TaskSearchHit[] {
   const hits: { hit: TaskSearchHit; titleOnly: boolean }[] = [];
   for (const task of tasks) {
     if (!matchesTerms(`${task.title}\n${task.body}`, terms)) continue;
     const titleOnly = matchesTerms(task.title, terms);
     hits.push({
-      hit: { task, snippet: titleOnly ? null : snippetOf(task.body, terms) },
+      hit: { task, snippet: titleOnly ? null : snippetOf(plainBody(task.body), terms) },
       titleOnly,
     });
   }

@@ -1,5 +1,6 @@
+import { differenceInCalendarDays } from 'date-fns';
 import { WEEKDAY_LABELS } from '../domain/recurrence';
-import type { DateOnly, TimeOfDay } from '../domain/types';
+import type { DateOnly, TimeOfDay, Timestamp } from '../domain/types';
 import { parseDateOnly } from './date';
 
 /** 「2026年12月18日（金）」。年が今年なら年を省く */
@@ -38,4 +39,23 @@ export function eventRangeLabel(
   return sameDay
     ? `${dateLabel(event.startDate, now)} ${event.startTime}〜${event.endTime}`
     : `${dateLabel(event.startDate, now)} ${event.startTime} 〜 ${dateLabel(event.endDate, now)} ${event.endTime}`;
+}
+
+/** 直した日などを短く：「今日」「昨日」「12/17」（今年でなければ「2025/12/17」） */
+export function shortDayLabel(at: Timestamp, today: DateOnly): string {
+  const day = new Date(at);
+  const base = parseDateOnly(today);
+  const days = differenceInCalendarDays(base, day);
+  if (days === 0) return '今日';
+  if (days === 1) return '昨日';
+  const label = `${String(day.getMonth() + 1)}/${String(day.getDate())}`;
+  return day.getFullYear() === base.getFullYear()
+    ? label
+    : `${String(day.getFullYear())}/${label}`;
+}
+
+/** 狭い所に出す期日：「1/8(金)」 */
+export function slashDateLabel(date: DateOnly): string {
+  const day = parseDateOnly(date);
+  return `${String(day.getMonth() + 1)}/${String(day.getDate())}(${WEEKDAY_LABELS[day.getDay()] ?? ''})`;
 }

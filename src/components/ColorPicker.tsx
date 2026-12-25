@@ -3,8 +3,8 @@ import { useId, useRef, useState } from 'react';
 import { COLOR_TOKENS, type ColorToken, type ColorValue } from '../domain/types';
 import {
   COLOR_STYLES,
-  barProps,
   colorLabel,
+  fillStyle,
   hexToHsl,
   hslToHex,
   isCustomColor,
@@ -28,20 +28,21 @@ const DEFAULT_CUSTOM = { hue: 210, saturation: 80, lightness: 50 };
 /**
  * タスク・予定・プロジェクトの色を選ぶ丸いボタン（タイトルの左に置く。2026-12-21 の依頼）。
  * ボタンはいまの色で塗った丸だけ（破線・影・枠は付けない）。押すと色の丸だけの一覧（11 色・レインボー）を出す。
- * 色を選んでいなければ（null）、自動で決まった色を一覧の中で選んだ形で見せる（「自動」の丸は置かない）。
+ * 色を選んでいなければ（null）、置き場所（プロジェクト・リスト）の色を一覧の中で選んだ形で見せる。
+ * 置き場所と同じ色を選ぶと null に戻り、また置き場所の色に合わせる（「自動」の丸は置かない）。
  * レインボーを押すと、色相・彩度・輝度のスライダーで色を細かく決められる
  */
 export function ColorPicker({
   value,
-  autoColor,
+  placeColor,
   onChange,
   allowCustom = true,
 }: {
-  /** null は自動（autoColor の色） */
+  /** null は置き場所の色（placeColor） */
   value: ColorValue | null;
-  /** 自動で決まる色 */
-  autoColor: ColorToken;
-  onChange: (value: ColorValue) => void;
+  /** 置き場所（プロジェクト・カレンダーのリスト）の色 */
+  placeColor: ColorToken;
+  onChange: (value: ColorValue | null) => void;
   /** レインボー（細かく決める色）を出すか（プロジェクトは名前の色だけ） */
   allowCustom?: boolean;
 }) {
@@ -52,8 +53,7 @@ export function ColorPicker({
   const pointerRef = useRef(false);
   const [custom, setCustom] = useState(false);
   const name = useId();
-  const shown: ColorValue = value ?? autoColor;
-  const bar = barProps(shown);
+  const shown: ColorValue = value ?? placeColor;
   const hsl = isCustomColor(shown) ? hexToHsl(shown) : DEFAULT_CUSTOM;
 
   return (
@@ -73,11 +73,7 @@ export function ColorPicker({
           title={`色：${colorLabel(shown)}`}
           className="inline-flex size-9 shrink-0 items-center justify-center rounded-full hover:bg-paper-sunken"
         >
-          <span
-            aria-hidden="true"
-            style={bar.style}
-            className={cx('size-5 rounded-full', bar.className)}
-          />
+          <span aria-hidden="true" style={fillStyle(shown)} className="size-5 rounded-full" />
         </button>
       </Popover.Trigger>
       <Popover.Portal>
@@ -109,14 +105,21 @@ export function ColorPicker({
                   checked={shown === token}
                   aria-label={COLOR_STYLES[token].label}
                   onChange={() => {
-                    onChange(token);
+                    onChange(token === placeColor ? null : token);
+                    setOpen(false);
+                  }}
+                  onClick={() => {
+                    // もう選ばれている丸を押したときは onChange が起きないので、ここで受ける
+                    if (shown !== token) return;
+                    if (value !== null && token === placeColor) onChange(null);
                     setOpen(false);
                   }}
                   className={SWATCH_INPUT}
                 />
                 <span
                   aria-hidden="true"
-                  className={cx('absolute inset-0 rounded-full', COLOR_STYLES[token].bar)}
+                  style={fillStyle(token)}
+                  className="absolute inset-0 rounded-full"
                 />
                 <span className={SWATCH_MARK} />
               </label>

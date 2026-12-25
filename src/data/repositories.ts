@@ -327,6 +327,21 @@ export interface BackupRepository {
   replaceAll(data: BackupData): Promise<void>;
 }
 
+/** 色をそろえる前の、1 件分の色 */
+export interface SavedColor {
+  table: 'tasks' | 'events';
+  id: ID;
+  color: ColorValue | null;
+  colorFollows: boolean;
+}
+
+export interface ColorRepository {
+  /** 今あるタスク・予定をすべて、置き場所（プロジェクト・リスト）の色に合わせる。変えたものの前の色を返す */
+  followAll(): Promise<SavedColor[]>;
+  /** followAll の前の色に戻す（そのあとに選び直した色は残す） */
+  restore(colors: readonly SavedColor[]): Promise<void>;
+}
+
 /** 自動の控え（別のデータベースに置き、同期はしない。2026-12-25） */
 export interface SnapshotRepository {
   /** 新しい順 */
@@ -345,6 +360,7 @@ export interface SnapshotRepository {
 export interface Repositories {
   snapshots: SnapshotRepository;
   backup: BackupRepository;
+  colors: ColorRepository;
   tasks: TaskRepository;
   statuses: StatusRepository;
   tags: TagRepository;

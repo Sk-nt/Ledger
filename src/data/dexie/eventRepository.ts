@@ -47,6 +47,7 @@ export function createEventRepository(db: KinariDB, deps: RepositoryDeps): Calen
         endDate: input.endDate ?? input.startDate,
         endTime: input.endTime ?? '10:00',
         color: input.color ?? null,
+        colorFollows: input.color == null,
         listId: input.listId ?? null,
         location: input.location?.trim() ?? '',
         url: input.url?.trim() ?? '',
@@ -73,6 +74,7 @@ export function createEventRepository(db: KinariDB, deps: RepositoryDeps): Calen
         if (patch.recurrence) next.recurrence = validateRecurrence(patch.recurrence);
         if (patch.dateRule) next.dateRule = validateDateRule(patch.dateRule);
         // mergeDefined は null を残すので、ルールを外したときもそのまま null になる
+        if (patch.color !== undefined) next.colorFollows = patch.color === null;
         if (patch.title !== undefined) next.title = patch.title.trim();
         if (patch.url !== undefined) next.url = patch.url.trim();
         if (patch.reminders !== undefined) next.reminders = normalizeReminders(patch.reminders);

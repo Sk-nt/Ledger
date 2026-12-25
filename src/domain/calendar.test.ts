@@ -131,6 +131,19 @@ describe('layoutWeek', () => {
       ['来週まで', 5, 6, 0, false, true],
     ]);
   });
+
+  it('名前が帯の右にはみ出す分だけ、次の帯を下の段に置く', () => {
+    const tasks = [
+      task('火曜', { dueDate: '2026-12-08' }),
+      task('水曜', { dueDate: '2026-12-09' }),
+      task('金曜', { dueDate: '2026-12-11' }),
+    ];
+    const lanes = (columns: number) =>
+      layoutWeek(week, tasks, (t) => (t.id === '火曜' ? columns : 0)).map((s) => s.lane);
+    expect(lanes(0)).toEqual([0, 0, 0]);
+    // 火曜の名前が水曜・木曜の列をふさぐ。金曜は同じ段のまま
+    expect(lanes(2)).toEqual([0, 1, 0]);
+  });
 });
 
 describe('moveTaskDates', () => {

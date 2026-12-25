@@ -1,12 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import {
-  barProps,
-  colorLabel,
-  hexToHsl,
-  hslToHex,
-  isCustomColor,
-  readableTextColor,
-} from './colors';
+import { barStyle, colorLabel, fillStyle, hexToHsl, hslToHex, isCustomColor } from './colors';
 
 describe('細かく決めた色', () => {
   it('色相・彩度・輝度と #rrggbb を行き来できる', () => {
@@ -24,17 +17,9 @@ describe('細かく決めた色', () => {
     expect(isCustomColor('#123')).toBe(false);
   });
 
-  it('文字の色は、明るい背景なら黒、暗い背景なら白', () => {
-    expect(readableTextColor('#ffff00')).toBe('#18181b');
-    expect(readableTextColor('#000080')).toBe('#ffffff');
-  });
-
-  it('帯は、名前の色なら class、細かく決めた色なら style', () => {
-    expect(barProps('blue')).toEqual({ className: 'bg-[#2563eb] text-white' });
-    expect(barProps('#ffff00')).toEqual({
-      className: '',
-      style: { backgroundColor: '#ffff00', color: '#18181b' },
-    });
+  it('印は塗り、帯は CSS の変数で色を渡す', () => {
+    expect(fillStyle('blue')).toEqual({ backgroundColor: '#2563eb' });
+    expect(barStyle('#ffff00')).toEqual({ '--bar-color': '#ffff00' });
     expect(colorLabel('cyan')).toBe('シアン');
     expect(colorLabel('#ffff00')).toBe('カスタム（#ffff00）');
   });

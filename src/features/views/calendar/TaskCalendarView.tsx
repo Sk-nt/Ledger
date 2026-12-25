@@ -34,12 +34,12 @@ import {
   type WeekSegment,
 } from '../../../domain/calendar';
 import { isTaskDone } from '../../../domain/task';
-import { taskColor } from '../../../domain/taskColor';
 import type { DateOnly, StatusDef, Task } from '../../../domain/types';
-import { barProps } from '../../../lib/colors';
+import { barStyle } from '../../../lib/colors';
 import { cx } from '../../../lib/cx';
 import { parseDateOnly } from '../../../lib/date';
 import { useToday } from '../../../state/clock';
+import { useTaskColor } from '../../../state/itemColors';
 import { openQuickAdd } from '../../../state/quickAddStore';
 import { useRepositories } from '../../../state/repositoriesContext';
 import { useTaskPanel } from '../../../state/taskPanel';
@@ -149,9 +149,8 @@ function DayCell({
 
 function barClass(task: Task, statuses: readonly StatusDef[]) {
   return cx(
-    'flex h-6 min-w-0 items-center truncate rounded px-1.5 text-left text-xs font-medium',
-    barProps(taskColor(task)).className,
-    isTaskDone(task, statuses) && 'line-through opacity-60',
+    'color-bar flex h-6 min-w-0 items-center truncate rounded px-2 text-left text-xs font-medium',
+    isTaskDone(task, statuses) && 'color-bar-done',
   );
 }
 
@@ -169,6 +168,7 @@ function TaskBar({
   onOpen: (id: string, mode?: 'view' | 'edit') => void;
 }) {
   const { task } = segment;
+  const color = useTaskColor()(task);
   const { setNodeRef, attributes, listeners, isDragging } = useDraggable({
     id: `${task.id}@${String(weekIndex)}`,
     data: { taskId: task.id },
@@ -198,7 +198,7 @@ function TaskBar({
       >
         <div
           ref={setNodeRef}
-          style={barProps(taskColor(task)).style}
+          style={barStyle(color)}
           data-task-opener={task.id}
           {...attributes}
           {...listeners}
@@ -235,6 +235,7 @@ export function TaskCalendarView({
 }: TaskCalendarViewProps) {
   const repositories = useRepositories();
   const { openTask } = useTaskPanel();
+  const colorOf = useTaskColor();
   // 要るのは日付だけ（時刻が進むたびには描き直さない。2026-12-21）
   const today = useToday();
   // はじめは月（なければ先頭の範囲）
@@ -469,7 +470,7 @@ export function TaskCalendarView({
         <DragOverlay>
           {activeTask && (
             <div
-              style={barProps(taskColor(activeTask)).style}
+              style={barStyle(colorOf(activeTask))}
               className={cx(barClass(activeTask, statuses), 'shadow-lg ring-1 ring-ai/40')}
             >
               {displayTitle(activeTask)}

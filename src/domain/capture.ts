@@ -80,6 +80,28 @@ export function parseCaptureDate(text: string, today: DateOnly): DateOnly | null
   return found.size === 1 && first !== undefined ? first : null;
 }
 
+/** 文の終わりに書いた日付（「1/8」「1月8日(金)」「金曜まで」など） */
+const DATE_AT_END =
+  /^[(（]?(?:〆切?|締切?|期限)?:?(?:\d{1,2}\/\d{1,2}|\d{1,2}月\d{1,2}日|\d{1,2}日|今日|明日|明後日|来週(?:の?[日月火水木金土]曜日?)?|[日月火水木金土]曜日?)(?:\([日月火水木金土]\))?(?:まで(?:に)?|〆切?|締切?)?[)）]?$/;
+
+/**
+ * ノートの宿題の 1 行を、タスクの題名と期日にする（2026-12-25）。
+ * 文の終わりに空白を空けて書いた日付は、期日にして題名から外す。途中の日付は、期日にするだけで残す
+ */
+export function taskFromLine(
+  text: string,
+  today: DateOnly,
+): (CaptureEntry & { dueDate: DateOnly | null }) | null {
+  const entry = captureEntry('', text);
+  if (entry === null) return null;
+  const dueDate = parseCaptureDate(text, today);
+  const [, head, tail] = /^(.*\S)\s+(\S+)$/.exec(entry.title) ?? [];
+  if (dueDate === null || head === undefined || tail === undefined) return { ...entry, dueDate };
+  return DATE_AT_END.test(tail.normalize('NFKC'))
+    ? { ...entry, title: head, dueDate }
+    : { ...entry, dueDate };
+}
+
 /** 貼り付けた文章を 1 行 1 件に分ける。空の行と、行の頭の箇条書きの印は除く */
 export function splitCaptureLines(text: string): string[] {
   return text

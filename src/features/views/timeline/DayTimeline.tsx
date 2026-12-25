@@ -3,12 +3,12 @@ import { ja } from 'date-fns/locale/ja';
 import { useEffectEvent, useLayoutEffect, useRef } from 'react';
 import { taskSpan } from '../../../domain/calendar';
 import { isTaskDone } from '../../../domain/task';
-import { taskColor } from '../../../domain/taskColor';
 import type { DateOnly, StatusDef, Task } from '../../../domain/types';
-import { barProps } from '../../../lib/colors';
+import { barStyle } from '../../../lib/colors';
 import { cx } from '../../../lib/cx';
 import { parseDateOnly, toDateOnly } from '../../../lib/date';
 import { useNow } from '../../../state/clock';
+import { useTaskColor } from '../../../state/itemColors';
 import { TaskContextMenu } from '../../tasks/TaskContextMenu';
 import { openTaskOnClick } from '../../tasks/taskClick';
 
@@ -104,6 +104,7 @@ export function DayTimeline({
 }) {
   // 1 日の表示は小さいので、時計に合わせてそのまま描き直す
   const now = useNow();
+  const colorOf = useTaskColor();
   const onDay = tasks.filter((task) => {
     const span = taskSpan(task);
     return span !== null && span.start <= date && date <= span.end;
@@ -146,16 +147,15 @@ export function DayTimeline({
             <li key={task.id} className="min-w-0 max-w-full">
               <TaskContextMenu task={task}>
                 <button
-                  style={barProps(taskColor(task)).style}
+                  style={barStyle(colorOf(task))}
                   type="button"
                   data-task-opener={task.id}
                   onClick={(event) => {
                     openTaskOnClick(event, task.id, onOpen);
                   }}
                   className={cx(
-                    'flex h-6 max-w-full items-center truncate rounded px-2 text-xs font-medium',
-                    barProps(taskColor(task)).className,
-                    isTaskDone(task, statuses) && 'line-through opacity-60',
+                    'color-bar flex h-6 max-w-full items-center truncate rounded px-2 text-xs font-medium',
+                    isTaskDone(task, statuses) && 'color-bar-done',
                   )}
                 >
                   {displayTitle(task)}
@@ -212,7 +212,7 @@ export function DayTimeline({
                   >
                     <TaskContextMenu task={block.task}>
                       <button
-                        style={barProps(taskColor(block.task)).style}
+                        style={barStyle(colorOf(block.task))}
                         type="button"
                         data-task-opener={block.task.id}
                         // 名前は中身の文字から決める（見えている文字と食い違わないよう aria-label は付けない）
@@ -221,9 +221,8 @@ export function DayTimeline({
                           openTaskOnClick(event, block.task.id, onOpen);
                         }}
                         className={cx(
-                          'flex size-full min-w-0 flex-col items-start overflow-hidden rounded px-2 py-0.5 text-left text-xs',
-                          barProps(taskColor(block.task)).className,
-                          isTaskDone(block.task, statuses) && 'line-through opacity-60',
+                          'color-bar flex size-full min-w-0 flex-col items-start overflow-hidden rounded px-2 py-0.5 text-left text-xs',
+                          isTaskDone(block.task, statuses) && 'color-bar-done',
                         )}
                       >
                         <span className="block h-4 w-full min-w-0 shrink-0 truncate font-medium">
@@ -234,7 +233,7 @@ export function DayTimeline({
                         <span
                           className={
                             height >= 36
-                              ? 'h-4 w-full min-w-0 shrink-0 truncate tabular-nums opacity-80'
+                              ? 'h-4 w-full min-w-0 shrink-0 truncate tabular-nums'
                               : 'sr-only'
                           }
                         >

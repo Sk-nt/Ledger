@@ -1,14 +1,15 @@
 import { format } from 'date-fns';
 import { useMemo } from 'react';
-import { eventColor, shownEvents } from '../../domain/calendarLists';
+import { shownEvents } from '../../domain/calendarLists';
 import { eventTitle, occurrencesBetween } from '../../domain/events';
 import { todayEvents } from '../../domain/todayList';
 import type { DateOnly } from '../../domain/types';
 import { DEFAULT_CALENDAR_SETTINGS } from '../../domain/workdays';
-import { barProps } from '../../lib/colors';
+import { fillStyle } from '../../lib/colors';
 import { cx } from '../../lib/cx';
 import { useNow } from '../../state/clock';
 import { useHiddenListIds } from '../../state/hiddenLists';
+import { useEventColor } from '../../state/itemColors';
 import { useCalendarLists, useCalendarSettings, useEvents } from '../../state/liveData';
 import { EventContextMenu } from '../calendar/EventContextMenu';
 import { openEventOnClick } from '../calendar/eventClick';
@@ -20,6 +21,7 @@ export function TodayEventsCard({ today }: { today: DateOnly }) {
   const lists = useCalendarLists();
   const settings = useCalendarSettings();
   const hidden = useHiddenListIds();
+  const colorOf = useEventColor();
   const now = format(useNow(), 'HH:mm');
   const all = events.status === 'ready' ? events.data : undefined;
   const listData = lists.status === 'ready' ? lists.data : undefined;
@@ -38,7 +40,6 @@ export function TodayEventsCard({ today }: { today: DateOnly }) {
       <ul aria-label="今日の予定">
         {rows.map(({ occurrence, time, past }) => {
           const { event } = occurrence;
-          const bar = barProps(eventColor(event));
           // 前の日から続いて今日終わる予定は、終わりの時刻を出す
           const endsToday = !event.allDay && occurrence.endDate === today;
           return (
@@ -59,12 +60,8 @@ export function TodayEventsCard({ today }: { today: DateOnly }) {
                   </span>
                   <span
                     aria-hidden="true"
-                    style={bar.style}
-                    className={cx(
-                      'h-5 w-1 shrink-0 rounded-full',
-                      bar.className,
-                      past && 'opacity-50',
-                    )}
+                    style={fillStyle(colorOf(event))}
+                    className={cx('h-5 w-1 shrink-0 rounded-full', past && 'opacity-50')}
                   />
                   <span className={cx('min-w-0 truncate', past ? 'text-ink-muted' : 'text-ink')}>
                     {eventTitle(event)}

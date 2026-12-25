@@ -18,6 +18,7 @@ const REASON_LABELS: Record<SnapshotReason, string> = {
   beforeImport: 'バックアップを読み込む前',
   beforeRestore: '控えに戻す前',
   beforeDelete: 'まとめて削除する前',
+  beforeColors: '色をそろえる前',
   syncDevice: '同期を始める前の、この端末のデータ',
   syncCloud: '同期を始める前の、クラウドのデータ',
 };

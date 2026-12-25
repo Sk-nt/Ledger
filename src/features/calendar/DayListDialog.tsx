@@ -1,16 +1,14 @@
 import * as Dialog from '@radix-ui/react-dialog';
 import { PlusIcon as Plus, XIcon as X } from '../../components/icons';
 import { ACCENT_ROUND_BUTTON_CLASS } from '../../components/ui/accentButton';
-import { eventColor } from '../../domain/calendarLists';
 import { eventTitle, type EventOccurrence } from '../../domain/events';
 import { dayAgenda, dayEvents, mergeAgenda } from '../../domain/quickCalendar';
 import { WEEKDAY_LABELS } from '../../domain/recurrence';
-import { taskColor } from '../../domain/taskColor';
 import type { DateOnly, Task } from '../../domain/types';
-import { barProps } from '../../lib/colors';
-import { cx } from '../../lib/cx';
+import { fillStyle } from '../../lib/colors';
 import { parseDateOnly } from '../../lib/date';
 import { openEvent, openNewEvent } from '../../state/eventDialog';
+import { useEventColor, useTaskColor } from '../../state/itemColors';
 import { TaskContextMenu } from '../tasks/TaskContextMenu';
 import { EventContextMenu } from './EventContextMenu';
 
@@ -35,6 +33,8 @@ export function DayListDialog({
   onOpenTask: (id: string, mode?: 'view' | 'edit') => void;
   onClose: () => void;
 }) {
+  const colorOfEvent = useEventColor();
+  const colorOfTask = useTaskColor();
   const day = date === null ? null : parseDateOnly(date);
   const rows =
     date === null ? [] : mergeAgenda(dayEvents(occurrences, date), dayAgenda(tasks, date));
@@ -116,12 +116,9 @@ export function DayListDialog({
                               {row.time ?? '終日'}
                             </span>
                             <span
-                              style={barProps(eventColor(event)).style}
+                              style={fillStyle(colorOfEvent(event))}
                               aria-hidden="true"
-                              className={cx(
-                                'size-2.5 shrink-0 self-center rounded-full',
-                                barProps(eventColor(event)).className,
-                              )}
+                              className="size-2.5 shrink-0 self-center rounded-full"
                             />
                             <span className="min-w-0 flex-1 break-words text-ink">
                               {eventTitle(event)}
@@ -148,12 +145,9 @@ export function DayListDialog({
                             {time ?? '終日'}
                           </span>
                           <span
-                            style={barProps(taskColor(task)).style}
+                            style={fillStyle(colorOfTask(task))}
                             aria-hidden="true"
-                            className={cx(
-                              'h-3 w-1 shrink-0 self-center rounded-full',
-                              barProps(taskColor(task)).className,
-                            )}
+                            className="h-3 w-1 shrink-0 self-center rounded-full"
                           />
                           <span className="min-w-0 flex-1 break-words text-ink">
                             {task.title === '' ? '無題' : task.title}

@@ -1,5 +1,6 @@
 import type { Repositories } from '../repositories';
 import { createBackupRepository } from './backupRepository';
+import { createColorRepository } from './colorRepository';
 import type { KinariDB } from './db';
 import { createCalendarListRepository } from './calendarListRepository';
 import { createNoteFileRepository } from './noteFileRepository';
@@ -26,6 +27,7 @@ export function createDexieRepositories(
 ): Repositories {
   return {
     backup: createBackupRepository(db),
+    colors: createColorRepository(db),
     snapshots: createSnapshotRepository(db, openSnapshotDB(`${db.name}-snapshots`), deps),
     tasks: createTaskRepository(db, deps),
     statuses: createStatusRepository(db, deps),

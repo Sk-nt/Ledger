@@ -41,7 +41,7 @@ import {
 } from '../../components/icons';
 import { Button } from '../../components/ui/Button';
 import { ConfirmDialog } from '../../components/ui/ConfirmDialog';
-import { folderLabel, noteTitle } from '../../domain/notes';
+import { folderLabel, noteTitle, withoutTaskIds } from '../../domain/notes';
 import type { ID, Note, NoteFolder } from '../../domain/types';
 import { cx } from '../../lib/cx';
 import { useMediaQuery } from '../../state/media';
@@ -405,7 +405,7 @@ export function NoteBoard({
       .createMany(
         sources.map((note) => ({
           title: copyTitle(note.title),
-          body: note.body,
+          body: withoutTaskIds(note.body),
           folderId,
           taskIds: [...note.taskIds],
         })),

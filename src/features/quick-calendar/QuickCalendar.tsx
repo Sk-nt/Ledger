@@ -14,9 +14,8 @@ import {
   mergeAgenda,
 } from '../../domain/quickCalendar';
 import { eventTitle, occurrencesBetween } from '../../domain/events';
-import { taskColor } from '../../domain/taskColor';
 import { DEFAULT_CALENDAR_SETTINGS } from '../../domain/workdays';
-import { barProps } from '../../lib/colors';
+import { fillStyle } from '../../lib/colors';
 import { openEventOnClick } from '../calendar/eventClick';
 import { openTaskOnClick } from '../tasks/taskClick';
 import { isTaskDone } from '../../domain/task';
@@ -32,7 +31,8 @@ import {
   useTasks,
 } from '../../state/liveData';
 import { useHiddenListIds } from '../../state/hiddenLists';
-import { eventColor, shownEvents, shownTasks } from '../../domain/calendarLists';
+import { useEventColor, useTaskColor } from '../../state/itemColors';
+import { shownEvents, shownTasks } from '../../domain/calendarLists';
 import { useTaskPanel } from '../../state/taskPanel';
 import { EventContextMenu } from '../calendar/EventContextMenu';
 
@@ -44,6 +44,8 @@ const EMPTY: readonly Task[] = [];
 const EMPTY_EVENTS: readonly CalendarEvent[] = [];
 
 export function QuickCalendar() {
+  const colorOfEvent = useEventColor();
+  const colorOfTask = useTaskColor();
   const today = useToday();
   const [selected, setSelected] = useState<DateOnly>(today);
   const tasks = useTasks();
@@ -201,12 +203,9 @@ export function QuickCalendar() {
                           {row.time ?? '終日'}
                         </span>
                         <span
-                          style={barProps(eventColor(event)).style}
+                          style={fillStyle(colorOfEvent(event))}
                           aria-hidden="true"
-                          className={cx(
-                            'size-2.5 shrink-0 self-center rounded-full',
-                            barProps(eventColor(event)).className,
-                          )}
+                          className="size-2.5 shrink-0 self-center rounded-full"
                         />
                         <span className="min-w-0 flex-1 break-words text-ink">
                           {eventTitle(event)}
@@ -233,12 +232,9 @@ export function QuickCalendar() {
                       {time ?? '終日'}
                     </span>
                     <span
-                      style={barProps(taskColor(task)).style}
+                      style={fillStyle(colorOfTask(task))}
                       aria-hidden="true"
-                      className={cx(
-                        'h-3 w-1 shrink-0 self-center rounded-full',
-                        barProps(taskColor(task)).className,
-                      )}
+                      className="h-3 w-1 shrink-0 self-center rounded-full"
                     />
                     <span
                       className={cx(

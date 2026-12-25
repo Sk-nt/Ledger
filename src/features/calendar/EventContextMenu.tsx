@@ -8,10 +8,11 @@ import {
   PencilSimpleIcon as Pencil,
   TrashIcon as Trash2,
 } from '../../components/icons';
-import { autoColorOf } from '../../domain/taskColor';
+import { listColor } from '../../domain/calendarLists';
+import { ownColor } from '../../domain/taskColor';
 import { eventTitle } from '../../domain/events';
 import { COLOR_TOKENS, type CalendarEvent, type ColorToken } from '../../domain/types';
-import { COLOR_STYLES, barProps } from '../../lib/colors';
+import { COLOR_STYLES, fillStyle } from '../../lib/colors';
 import { cx } from '../../lib/cx';
 import { openEvent } from '../../state/eventDialog';
 import { useMediaQuery } from '../../state/media';
@@ -20,7 +21,7 @@ import { showToast } from '../../state/toastStore';
 import { reportActionError } from '../tasks/taskActions';
 import { eventClipboard } from './eventCopy';
 import { requestRemoveEvent } from './eventDelete';
-import { useEvents } from '../../state/liveData';
+import { useCalendarLists, useEvents } from '../../state/liveData';
 import {
   blockKeyboardContextMenu,
   blockKeyboardContextMenuKey,
@@ -35,7 +36,9 @@ function MenuItems({ event }: { event: CalendarEvent }) {
   const repositories = useRepositories();
   const events = useEvents();
   const title = eventTitle(event);
-  const autoColor = autoColorOf(event.id);
+  const lists = useCalendarLists();
+  const own = ownColor(event);
+  const placeColor = listColor(event.listId, lists.status === 'ready' ? lists.data : []);
 
   function setColor(color: ColorToken | null) {
     repositories.events.update(event.id, { color }).catch((error: unknown) => {
@@ -52,7 +55,7 @@ function MenuItems({ event }: { event: CalendarEvent }) {
         startTime: event.startTime,
         endDate: event.endDate,
         endTime: event.endTime,
-        color: event.color,
+        color: own,
         listId: event.listId ?? null,
         location: event.location,
         memo: event.memo,
@@ -80,22 +83,23 @@ function MenuItems({ event }: { event: CalendarEvent }) {
   }
 
   const colorItem = (value: ColorToken | null, label: string) => {
-    const color = value ?? autoColor;
     return (
       <ContextMenu.Item
         key={value ?? 'auto'}
         onSelect={() => {
-          setColor(value);
+          // リストと同じ色なら、リストの色に合わせる（小窓の色の一覧と同じ）
+          setColor(value === placeColor ? null : value);
         }}
         className={ITEM_CLASS}
       >
         <span
           aria-hidden="true"
-          className={cx('size-3.5 shrink-0 rounded-full', COLOR_STYLES[color].bar)}
+          style={fillStyle(value ?? placeColor)}
+          className="size-3.5 shrink-0 rounded-full"
         />
         <span className="flex-1">{label}</span>
-        {event.color === value && <Check aria-hidden="true" className="size-4" />}
-        {event.color === value && <span className="sr-only">（選択中）</span>}
+        {own === value && <Check aria-hidden="true" className="size-4" />}
+        {own === value && <span className="sr-only">（選択中）</span>}
       </ContextMenu.Item>
     );
   };
@@ -131,11 +135,8 @@ function MenuItems({ event }: { event: CalendarEvent }) {
         <ContextMenu.SubTrigger className={ITEM_CLASS}>
           <span
             aria-hidden="true"
-            style={barProps(event.color ?? autoColor).style}
-            className={cx(
-              'size-4 shrink-0 rounded-full',
-              barProps(event.color ?? autoColor).className,
-            )}
+            style={fillStyle(own ?? placeColor)}
+            className="size-4 shrink-0 rounded-full"
           />
           <span className="flex-1">色</span>
           <ChevronRight aria-hidden="true" className="size-4" />
@@ -145,7 +146,7 @@ function MenuItems({ event }: { event: CalendarEvent }) {
             collisionPadding={8}
             className={cx(CONTENT_CLASS, 'max-h-80 overflow-y-auto')}
           >
-            {colorItem(null, '自動')}
+            {colorItem(null, 'リストの色')}
             {COLOR_TOKENS.map((token) => colorItem(token, COLOR_STYLES[token].label))}
           </ContextMenu.SubContent>
         </ContextMenu.Portal>

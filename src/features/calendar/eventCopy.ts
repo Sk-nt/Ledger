@@ -1,6 +1,7 @@
 import { addDays, differenceInCalendarDays } from 'date-fns';
 import { createStore } from 'zustand/vanilla';
 import type { CalendarEventInput } from '../../data/repositories';
+import { ownColor } from '../../domain/taskColor';
 import type { CalendarEvent, DateOnly } from '../../domain/types';
 import { parseDateOnly, toDateOnly } from '../../lib/date';
 
@@ -27,7 +28,7 @@ export function copyInput(event: CalendarEvent, startDate: DateOnly): CalendarEv
     startTime: event.startTime,
     endDate: shiftDate(startDate, length),
     endTime: event.endTime,
-    color: event.color,
+    color: ownColor(event),
     listId: event.listId ?? null,
     location: event.location,
     memo: event.memo,

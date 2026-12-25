@@ -1152,3 +1152,50 @@ describe('自動の控え', () => {
     expect((await repos.snapshots.load(daily?.id ?? '')).data.notes).toHaveLength(1);
   });
 });
+
+describe('色をそろえる', () => {
+  it('新しいものは、色を選ばなければ置き場所の色に合わせる', async () => {
+    const plain = await repos.tasks.create({ title: '選ばない' });
+    expect(plain).toMatchObject({ color: null, colorFollows: true });
+    const picked = await repos.tasks.create({ title: '選ぶ', color: 'pink' });
+    expect(picked).toMatchObject({ color: 'pink', colorFollows: false });
+    // 選んだ色をやめると、また合わせる
+    expect(await repos.tasks.update(picked.id, { color: null })).toMatchObject({
+      color: null,
+      colorFollows: true,
+    });
+    expect(
+      await repos.events.create({ title: '予定', startDate: '2026-12-14' }),
+    ).toMatchObject({ color: null, colorFollows: true });
+  });
+
+  it('前の自動の色も選んだ色もそろえ、直した日は変えない。元に戻せる', async () => {
+    const old = await repos.tasks.create({ title: '前のもの' });
+    // 2026-12-25 より前のものには、合わせる印がない
+    await db.tasks.update(old.id, { colorFollows: undefined });
+    const picked = await repos.tasks.create({ title: '選んだもの', color: 'pink' });
+    const event = await repos.events.create({
+      title: '予定',
+      startDate: '2026-12-14',
+      color: 'red',
+    });
+    advance(DAY);
+
+    const before = await repos.colors.followAll();
+    expect(before).toHaveLength(3);
+    expect(await repos.tasks.get(picked.id)).toMatchObject({
+      color: null,
+      colorFollows: true,
+      updatedAt: picked.updatedAt,
+    });
+    // もうそろっているので、2 回目は何も変えない
+    expect(await repos.colors.followAll()).toEqual([]);
+
+    // そろえたあとに選んだ色は、元に戻しても残る
+    await repos.events.update(event.id, { color: 'green' });
+    await repos.colors.restore(before);
+    expect((await repos.tasks.get(old.id))?.colorFollows).toBe(false);
+    expect((await repos.tasks.get(picked.id))?.color).toBe('pink');
+    expect((await repos.events.get(event.id))?.color).toBe('green');
+  });
+});
