@@ -180,12 +180,9 @@ test('選んだ文字を右クリックでタスクにでき、期日とノー�
   await expect(dialog.getByText('定例の議事録')).toBeVisible();
   await dialog.getByRole('button', { name: '追加する' }).click();
   await expect(dialog).toBeHidden();
-  await expect(
-    page
-      .getByRole('complementary', { name: 'ノートの設定' })
-      .getByText('明日までに見積もりを送る')
-      .first(),
-  ).toBeVisible();
+  const settings = page.getByRole('complementary', { name: 'ノートの設定' });
+  await settings.getByRole('button', { name: '関連タスク 1 件' }).click();
+  await expect(settings.getByText('明日までに見積もりを送る').first()).toBeVisible();
   // 本文はそのまま残る
   await expect(body).toContainText('明日までに見積もりを送る');
 });

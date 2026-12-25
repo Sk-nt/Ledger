@@ -31,6 +31,7 @@ import { keepOtherBody } from '../../features/notes/noteConflictActions';
 import { NoteConflictBar } from '../../features/notes/NoteConflictBar';
 import { prepareNoteFile } from '../../features/notes/noteFiles';
 import { NotePages } from '../../features/notes/NotePages';
+import { PanelFold } from '../../features/notes/PanelFold';
 import { dropUnsaved, keepUnsaved } from '../../features/notes/unsavedNotes';
 import { reportActionError } from '../../features/tasks/taskActions';
 import { captureEntry, parseCaptureDate, taskFromLine } from '../../domain/capture';
@@ -452,7 +453,7 @@ function NoteEditor({
         )}
       >
         {/* 上の設定。ふだんはスクロールしないが、画面が低くて入りきらないときだけこの中でスクロールする */}
-        <div className="max-h-[60%] shrink-0 space-y-6 overflow-y-auto">
+        <div className="-mx-2 max-h-[60%] shrink-0 space-y-1 overflow-y-auto px-2">
           {!wideScreen && (
             <div className="flex justify-end">
               <Button
@@ -467,12 +468,11 @@ function NoteEditor({
               </Button>
             </div>
           )}
-          <section aria-labelledby="note-place-heading" className="space-y-2">
-            <div className="flex items-center justify-between gap-2">
-              <h2 id="note-place-heading" className="text-sm font-medium text-ink">
-                フォルダ
-              </h2>
-            </div>
+          <PanelFold
+            name="folder"
+            title="フォルダ"
+            summary={path.map((folder) => folder.name).join(' / ') || 'なし'}
+          >
             <nav aria-label="ノートの場所" className="text-xs text-ink-muted">
               <ol className="flex flex-wrap items-center gap-1">
                 <li className="flex items-center gap-1">
@@ -513,7 +513,7 @@ function NoteEditor({
                 }}
               />
             )}
-          </section>
+          </PanelFold>
 
           <LinkedTasks
             note={note}
@@ -678,10 +678,7 @@ function LinkedTasks({
           .slice(0, 8);
 
   return (
-    <section aria-labelledby="note-linked-tasks" className="space-y-2">
-      <h2 id="note-linked-tasks" className="text-sm font-medium text-ink">
-        関連タスク
-      </h2>
+    <PanelFold name="tasks" title="関連タスク" summary={`${String(linked.length)} 件`}>
       {linked.length > 0 && (
         <ul aria-label="関連タスク" className="divide-y divide-line/60 border-y border-line/60">
           {linked.map((task) => {
@@ -754,6 +751,6 @@ function LinkedTasks({
           </ul>
         )}
       </div>
-    </section>
+    </PanelFold>
   );
 }

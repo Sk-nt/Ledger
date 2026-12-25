@@ -113,7 +113,9 @@ test('フォルダの中にフォルダを作り、ノートを書いてタス�
   );
   await expect(body.locator('p', { hasText: '予算' })).toHaveCSS('text-align', 'center');
 
-  // タスクを名前で探して紐づける
+  // タスクを名前で探して紐づける（フォルダと関連タスクは、はじめは折りたたんである）
+  await expect(page.getByRole('searchbox', { name: '紐づけるタスクを探す' })).toHaveCount(0);
+  await page.getByRole('button', { name: '関連タスク 0 件' }).click();
   await page.getByRole('searchbox', { name: '紐づけるタスクを探す' }).fill('見積');
   await page.getByRole('button', { name: '「見積もり」を紐づける' }).click();
   const linked = page.getByRole('list', { name: '関連タスク' });
@@ -123,6 +125,7 @@ test('フォルダの中にフォルダを作り、ノートを書いてタス�
   // リロードしても残る
   await page.reload();
   await expect(title).toHaveValue('定例の議事録');
+  await page.getByRole('button', { name: '関連タスク 1 件' }).click();
   await expect(linked.getByRole('button', { name: '見積もり', exact: true })).toBeVisible();
   await expect(body.getByRole('heading', { name: '議題' })).toBeVisible();
   await expect(body.locator('strong')).toHaveText('予算');
@@ -135,7 +138,8 @@ test('フォルダの中にフォルダを作り、ノートを書いてタス�
   const settings = page.getByRole('complementary', { name: 'ノートの設定' });
   await expect(settings.getByRole('list', { name: '関連タスク' })).toBeVisible();
 
-  // フォルダは名前で探して選べる
+  // フォルダは名前で探して選べる。閉じていても、今のフォルダは見出しの右で分かる
+  await settings.getByRole('button', { name: 'フォルダ 仕事 / 会議' }).click();
   const picker = settings.getByRole('combobox', { name: 'フォルダ', exact: true });
   await expect(picker).toHaveValue('仕事 / 会議');
   await picker.click();
@@ -200,6 +204,7 @@ test('タスクの詳細パネルから、紐づいたノートを作れる', as
   await expect(page.getByRole('textbox', { name: 'ノートのタイトル' })).toBeFocused();
   await page.keyboard.type('持ち物リスト');
   await page.keyboard.press('Enter');
+  await page.getByRole('button', { name: '関連タスク 1 件' }).click();
   await expect(
     page
       .getByRole('list', { name: '関連タスク' })
