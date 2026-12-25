@@ -1,12 +1,14 @@
 import type { Auth } from 'firebase/auth';
 import { createStore } from 'zustand/vanilla';
 import type { KinariDB } from '../data/dexie/db';
+import { reportNoteConflict } from '../state/syncConflicts';
+import { openBaseStore, type BaseStore } from './baseStore';
 import { readFirebaseConfig, type FirebaseConfig } from './config';
 import { startConnecting, type Connector } from './connector';
 import type { InitialChoice, SyncEngine, SyncEngineOptions, SyncPhase } from './engine';
 import type { LocalChange } from './middleware';
 import { createOutbox } from './outbox';
-import { OFFLINE_TEXT, describeProblem } from './problems';
+import { OFFLINE_TEXT, describeProblem, logText } from './problems';
 import type { SyncUser } from './firebase';
 
 /** この端末がどのアカウントのクラウドとつながっているか（つないだあとの変更だけを送る） */
@@ -40,6 +42,8 @@ export const syncStore = createStore<SyncState>()(() => ({
 }));
 
 const outbox = createOutbox(localStorage, OUTBOX_KEY);
+/** 最後にクラウドとそろっていた中身の控え。アカウントごとに分け、つなぎ直しても同じものを使う */
+let bases: { name: string; store: BaseStore } | null = null;
 let engine: SyncEngine | null = null;
 let connector: Connector | null = null;
 /** 初めてつないでいる途中。この間に書いたものも、つなぎ終わったら送る */
@@ -57,7 +61,7 @@ function setPhase(phase: SyncPhase, error?: unknown) {
     phase === 'offline' ? OFFLINE_TEXT : phase === 'error' ? describeProblem(error) : null;
   if (phase === status && problem === shown) return;
   syncStore.setState({ status: phase, problem });
-  if (error !== undefined) console.error('同期の問題', error);
+  if (error !== undefined) console.error('同期の問題', logText(error));
 }
 
 /** この端末を、ほかの端末と同期するようにつないであるか（つながっている最中かどうかは問わない） */
@@ -93,6 +97,14 @@ function disconnect(): void {
   syncStore.setState({ asking: false });
 }
 
+const baseName = (db: KinariDB, uid: string) => `${db.name}-sync-base-${uid}`;
+
+function basesOf(db: KinariDB, uid: string): BaseStore {
+  const name = baseName(db, uid);
+  if (bases?.name !== name) bases = { name, store: openBaseStore(name) };
+  return bases.store;
+}
+
 async function connect(
   db: KinariDB,
   config: FirebaseConfig,
@@ -102,24 +114,29 @@ async function connect(
 ): Promise<void> {
   const firebase = await import('./firebase');
   const { SyncEngine } = await import('./engine');
+  if (!isCurrent()) return;
   const remote = firebase.createFirestoreRemote(firebase.getFirebase(config).firestore, user.uid);
   const next = new SyncEngine({
     db,
     remote,
     outbox,
+    bases: basesOf(db, user.uid),
     onPhase: setPhase,
     keepReplaced,
+    onNoteConflict: reportNoteConflict,
     chooseInitial: () =>
       new Promise<InitialChoice>((resolve) => {
         answer = resolve;
         syncStore.setState({ asking: true });
       }),
   });
-  if (!isCurrent()) return;
   const linkedUid = localStorage.getItem(LINKED_KEY);
   if (linkedUid !== user.uid) {
     // 別の人とつないでいたときの控えは送らない。それ以外は、ほかのタブが控えたものかもしれないので消さない
-    if (linkedUid !== null) outbox.clear();
+    if (linkedUid !== null) {
+      outbox.clear();
+      void openBaseStore(baseName(db, linkedUid)).clear();
+    }
     linking = true;
     // 同時に開いているほかのタブが、先につなぎ終えていることがある。そのときは、もう聞かずに続きへ進む
     // （2 つ目のタブで「クラウド」を選ぶと、まだ上げていない分が消えてしまう）
@@ -217,6 +234,9 @@ export async function signOutOfSync(): Promise<void> {
   disconnect();
   localStorage.removeItem(LINKED_KEY);
   outbox.clear();
+  // 比べる元は、次につないだときにクラウドの中身で作り直す
+  void bases?.store.clear();
+  bases = null;
   if (!auth) return;
   const firebase = await import('./firebase');
   await firebase.signOutUser(auth);

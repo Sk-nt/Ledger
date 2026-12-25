@@ -82,6 +82,7 @@ export function createNoteRepository(db: KinariDB, deps: RepositoryDeps): NoteRe
       createdAt: now,
       updatedAt: now,
       parentId: input.parentId ?? null,
+      ...(input.conflictOf == null ? {} : { conflictOf: input.conflictOf }),
     };
     await db.notes.add(note);
     return note;
@@ -172,6 +173,17 @@ export function createNoteRepository(db: KinariDB, deps: RepositoryDeps): NoteRe
         const updated: Note[] = [];
         for (const change of changes) updated.push(await updateOne(change.id, change.patch));
         return updated;
+      });
+    },
+
+    swapBodies(id, otherId) {
+      return db.transaction('rw', db.notes, async () => {
+        const [one, other] = await db.notes.bulkGet([id, otherId]);
+        if (!one || !other || one.deletedAt != null || other.deletedAt != null) {
+          throw new DomainError('not-found', '入れ替えるノートが見つかりません');
+        }
+        await updateOne(id, { body: other.body });
+        await updateOne(otherId, { body: one.body });
       });
     },
 

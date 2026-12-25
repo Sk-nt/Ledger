@@ -5,6 +5,7 @@ import { TableKit } from '@tiptap/extension-table';
 import TextAlign from '@tiptap/extension-text-align';
 import { Color, TextStyle } from '@tiptap/extension-text-style';
 import { EditorContent, useEditor, useEditorState, type Editor } from '@tiptap/react';
+import { Selection } from '@tiptap/pm/state';
 import StarterKit from '@tiptap/starter-kit';
 import {
   useCallback,
@@ -131,24 +132,55 @@ export interface LineTasks {
 export interface NoteBodyHandle {
   /** 本文の 1 行目の頭へ移る */
   focusStart: () => void;
+  /** まだ保存していない入力を、今すぐ保存する。全部保存できたら true */
+  saveNow: () => Promise<boolean>;
+}
+
+/** 保存する本文（HTML）。枠だけ作った表は、文字がなくても残す */
+function bodyHtml(editor: Editor): string {
+  const html = editor.getHTML();
+  return editor.isEmpty && !html.includes('<table') ? '' : html;
+}
+
+/**
+ * 外で変わった本文に差し替える（書いたことにはしない）。カーソルは、なるべく同じ位置に残す。
+ * 履歴に入れないのは、Ctrl＋Z で自分の入力を戻したときに、届いた内容まで消さないため
+ */
+function replaceContent(editor: Editor, html: string): void {
+  const { from } = editor.state.selection;
+  editor
+    .chain()
+    .setContent(html, { emitUpdate: false })
+    .setMeta('addToHistory', false)
+    .command(({ tr }) => {
+      tr.setSelection(Selection.near(tr.doc.resolve(Math.min(from, tr.doc.content.size))));
+      return true;
+    })
+    .run();
 }
 
 /**
  * ノートの本文を、書式つきで編集する（Tiptap）。太字・斜体・下線・取り消し線・文字色・大きさ・箇条書き・引用。
- * 入力が止まったら onSave で HTML を保存する。別のノートを開くときは key を変えて作り直すこと
+ * 入力が止まったら onSave で HTML を保存する。別のノートを開くときは key を変えて作り直すこと。
+ * 開いている間に本文が外で変わったら（別の端末・控えとの入れ替え）、その本文に差し替える。古い本文のまま
+ * 書き続けると、届いた内容を消してしまうため（2026-12-25）。書いている途中なら差し替えず、onCollide で渡す
  */
 export default function RichTextEditor({
-  initial,
+  stored,
   label,
   onSave,
+  onCollide,
   onAddFile,
   onCreateTask,
   lineTasks,
   ref,
 }: {
-  initial: string;
+  /** 保存してある、今の本文 */
+  stored: string;
   label: string;
   onSave: (body: string) => Promise<unknown>;
+  /** 書いている途中に外で変わった本文。このあと書いている方で上書きするので、残す必要があれば残す */
+  onCollide: (body: string) => void;
   /** 写真・PDF を保存する（渡さなければ、入れるボタンを出さない） */
   onAddFile?: AddFile;
   /** 選んだ文字からタスクを作る（追加の小窓を開く） */
@@ -156,8 +188,8 @@ export default function RichTextEditor({
   lineTasks: LineTasks;
   ref?: Ref<NoteBodyHandle>;
 }) {
-  // 開いたときの本文だけを使う（あとから本文が変わっても作り直さない）
-  const [first] = useState(initial);
+  // 開いたときの本文で作る（あとから外で変わった分は、EditorBody が差し替える）
+  const [first] = useState(stored);
   const needsConversion = first !== '' && !isHtmlBody(first);
   // 前に Markdown で書いた本文は、HTML に変換し終わってから編集画面を出す
   const [converted, setConverted] = useState<string | null>(null);
@@ -185,8 +217,11 @@ export default function RichTextEditor({
   return (
     <EditorBody
       content={content}
+      first={first}
+      stored={stored}
       label={label}
       onSave={onSave}
+      onCollide={onCollide}
       onAddFile={onAddFile}
       onCreateTask={onCreateTask}
       lineTasks={lineTasks}
@@ -198,16 +233,23 @@ export default function RichTextEditor({
 /** 編集画面の本体。content は HTML（はじめの 1 回だけ使う） */
 function EditorBody({
   content,
+  first,
+  stored,
   label,
   onSave,
+  onCollide,
   onAddFile,
   onCreateTask,
   lineTasks,
   ref,
 }: {
   content: string;
+  /** 開いたときに保存してあった本文（Markdown のことがある） */
+  first: string;
+  stored: string;
   label: string;
   onSave: (body: string) => Promise<unknown>;
+  onCollide: (body: string) => void;
   onAddFile: AddFile | undefined;
   onCreateTask: (text: string) => void;
   lineTasks: LineTasks;
@@ -218,6 +260,10 @@ function EditorBody({
   const coarse = useMediaQuery('(pointer: coarse)');
   const pendingRef = useRef<string | null>(null);
   const timerRef = useRef<number | undefined>(undefined);
+  // 最後に届いた本文と、そのあとにここで書いた本文（古い順）。どれでもない本文が届いたら、外で変わっている
+  const ownRef = useRef([first]);
+  const savingRef = useRef(0);
+  const lastSaveRef = useRef<Promise<boolean>>(Promise.resolve(true));
   // 保存の関数は描画のたびに変わりうるので、最新のものを覚えておいて使う
   const saveRef = useRef(onSave);
   const addFileRef = useRef(onAddFile);
@@ -258,9 +304,22 @@ function EditorBody({
     const body = pendingRef.current;
     if (body === null) return;
     pendingRef.current = null;
-    saveRef.current(body).catch((error: unknown) => {
-      reportActionError(error, '本文を保存できませんでした。もう一度お試しください');
-    });
+    ownRef.current.push(body);
+    savingRef.current += 1;
+    lastSaveRef.current = saveRef
+      .current(body)
+      .then(
+        () => true,
+        (error: unknown) => {
+          // まだ画面にしかないので、離れるときなどにもう一度保存する
+          pendingRef.current ??= body;
+          reportActionError(error, '本文を保存できませんでした。もう一度お試しください');
+          return false;
+        },
+      )
+      .finally(() => {
+        savingRef.current -= 1;
+      });
   }, []);
 
   const editor = useEditor({
@@ -325,9 +384,7 @@ function EditorBody({
       },
     },
     onUpdate: ({ editor: current }) => {
-      // 枠だけ作った表は、文字がなくても残す
-      const html = current.getHTML();
-      pendingRef.current = current.isEmpty && !html.includes('<table') ? '' : html;
+      pendingRef.current = bodyHtml(current);
       window.clearTimeout(timerRef.current);
       timerRef.current = window.setTimeout(flush, SAVE_DELAY_MS);
     },
@@ -343,12 +400,46 @@ function EditorBody({
       focusStart: () => {
         editor.commands.focus('start');
       },
+      saveNow: () => {
+        flush();
+        return lastSaveRef.current;
+      },
     }),
-    [editor],
+    [editor, flush],
   );
   useEffect(() => {
     editorRef.current = editor;
   }, [editor]);
+
+  const takeStored = useEffectEvent((body: string, html: string) => {
+    if (pendingRef.current === null && savingRef.current === 0 && !editor.view.composing) {
+      ownRef.current = [body];
+      replaceContent(editor, html);
+      return;
+    }
+    // 書いている途中：画面はそのままにして、このあと保存する。届いた方は、消える前に渡す
+    ownRef.current.push(body);
+    pendingRef.current ??= bodyHtml(editor);
+    window.clearTimeout(timerRef.current);
+    timerRef.current = window.setTimeout(flush, SAVE_DELAY_MS);
+    onCollide(body);
+  });
+  useEffect(() => {
+    const known = ownRef.current.indexOf(stored);
+    if (known >= 0) {
+      // ここで書いたものが保存されて戻ってきた。それより前のものは、もう届かない
+      ownRef.current = ownRef.current.slice(known);
+      return;
+    }
+    let cancelled = false;
+    const ready = stored === '' || isHtmlBody(stored);
+    void (ready ? Promise.resolve(stored) : markdownToEditorHtml(stored)).then((html) => {
+      if (!cancelled) takeStored(stored, html);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [stored]);
 
   useEffect(() => {
     connectNoteTasks(editor, {
