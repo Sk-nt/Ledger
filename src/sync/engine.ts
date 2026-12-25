@@ -8,6 +8,7 @@ import type { BaseEntry, BaseStore } from './baseStore';
 import { TRANSACTION_SIZE, bytesOf, splitBatches } from './batches';
 import { mergeRecords, sameRecord } from './merge';
 import { markRemoteTransaction } from './middleware';
+import { firstContent, isNextOccurrence } from './nextOccurrence';
 import type { Outbox, OutboxItem } from './outbox';
 import { UnsentError, isAccountProblem, isOfflineProblem, logText } from './problems';
 import type { RemoteStore, RemoteTableEvent, Unsubscribe } from './remote';
@@ -545,8 +546,13 @@ export class SyncEngine {
     const locals = await table(db, name).bulkGet(ids);
     // このあとクラウドを読むので、これまでに届いた分は気にしなくてよい
     for (const item of items) this.skipped.delete(keyOf(item));
-    // 比べる元のないもの（初めての接続で上げる数千件など）は読まない
-    const comparable = items.filter((item, index) => locals[index] && entries.has(item.id));
+    // 比べる元のないもの（初めての接続で上げる数千件など）は読まない。ただし、繰り返しの次回分は、
+    // ほかの端末も同じ ID で作っていることがあるので読む（作ってすぐ取り消し、もう端末にないものも）
+    const comparable = items.filter((item, index) => {
+      const local = locals[index];
+      if (entries.has(item.id)) return local !== undefined;
+      return name === 'tasks' && (local === undefined || isNextOccurrence(local));
+    });
     const cloud = await this.readCloud(
       name,
       comparable.map((item) => item.id),
@@ -557,10 +563,15 @@ export class SyncEngine {
     const plain: { item: OutboxItem; record: Content }[] = [];
     for (const [index, item] of items.entries()) {
       const local = locals[index];
-      const entry = entries.get(item.id);
       const current = cloud.get(item.id);
-      const plan =
-        local && entry && current ? await this.planFor(name, item, local, current, entry) : null;
+      const entry = entries.get(item.id) ?? { base: null, sending: [] };
+      if (!local && current && isNextOccurrence(current)) {
+        // この端末では送る前に取り消した次回分を、ほかの端末が作っていた。消さずに、受け取る
+        this.recheck.set(keyOf(item), { table: name, id: item.id });
+        this.complete(name, [{ item, record: null }]);
+        continue;
+      }
+      const plan = local && current ? await this.planFor(name, item, local, current, entry) : null;
       if (plan) plans.push(plan);
       else plain.push({ item, record: local ?? null });
     }
@@ -643,7 +654,7 @@ export class SyncEngine {
   ): Promise<Plan | null> {
     const plan = { item, from, cloud, seen: entry.base, copy: null };
     if (sameRecord(from, cloud)) return { ...plan, record: cloud };
-    const base = baseFor(entry, cloud);
+    const base = baseFor(entry, cloud) ?? (await this.firstContentOf(from, cloud));
     if (base === null) return null;
     if (sameRecord(base, cloud)) return { ...plan, record: from };
     const { record, copy } = mergeRecords(name, base, from, cloud, this.copyOptions());
@@ -659,6 +670,15 @@ export class SyncEngine {
           ? { record: refill(previous, copy), expected: previous }
           : { record: copy, expected: null },
     };
+  }
+
+  /** 2 台で別々に作った、繰り返しの次回分を比べる元。次回分でなければ null */
+  private async firstContentOf(from: SyncRecord, cloud: SyncRecord): Promise<Content> {
+    if (!isNextOccurrence(from) || !isNextOccurrence(cloud)) return null;
+    const { db, bases } = this.options;
+    const sourceId = from.recurrenceSourceId ?? '';
+    const known = (await bases.get('tasks', [sourceId])).get(sourceId)?.base;
+    return firstContent((known as Task | undefined) ?? (await db.tasks.get(sourceId)), from, cloud);
   }
 
   private copyOptions(): { copyId: string; now: string } {

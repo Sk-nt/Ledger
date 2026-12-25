@@ -7,6 +7,7 @@ import { CALENDAR_SETTINGS_ID, DEFAULT_CALENDAR_SETTINGS } from '../../domain/wo
 import { applyTaskPatch, buildTask, isTaskDone } from '../../domain/task';
 import type { DateOnly, ID, StatusDef, Task } from '../../domain/types';
 import { toDateOnly } from '../../lib/date';
+import { derivedId } from '../../lib/id';
 import type { TaskRepository } from '../repositories';
 import type { KinariDB } from './db';
 import { subscribeQuery, timestamp, type RepositoryDeps } from './shared';
@@ -49,6 +50,7 @@ export function createTaskRepository(db: KinariDB, deps: RepositoryDeps): TaskRe
   /**
    * 繰り返しタスクを完了にしたとき：次回分を新しく作り、繰り返しのルールをそちらへ移す
    * （完了したタスクは履歴として残る）。サブタスクは手順として次回分にも写す（2026-12-25）。
+   * 次回分の ID は、元の ID から決める。2 台で別々に完了にしても、同期したときに 1 つになるように。
    * copied には写した元の ID を入れる。写した手順の繰り返しは次回分の側にあるので、重ねて作らない。
    * 完了したタスクを返す
    */
@@ -78,8 +80,14 @@ export function createTaskRepository(db: KinariDB, deps: RepositoryDeps): TaskRe
     const tasks = await db.tasks.toArray();
     const now = timestamp(deps);
     let order = nextOrder(tasks);
+    const byId = new Map(tasks.map((task) => [task.id, task]));
+    /** 元から決まる ID。前に作った次回分が残っているとき（完了を取り消して、また完了にした）は、新しい ID */
+    const nextId = (...sources: ID[]): ID => {
+      const id = derivedId(...sources);
+      return byId.has(id) ? deps.createId() : id;
+    };
     /** 日付を同じだけずらした、未完了の写し */
-    const carryOver = (task: Task, parentId: ID | null): Task => {
+    const carryOver = (task: Task, id: ID, parentId: ID | null): Task => {
       const next = buildTask(
         {
           title: task.title,
@@ -98,15 +106,14 @@ export function createTaskRepository(db: KinariDB, deps: RepositoryDeps): TaskRe
           calendarListId: task.calendarListId ?? null,
           reminders: task.reminders ?? null,
         },
-        { id: deps.createId(), now, order, statuses },
+        { id, now, order, statuses },
       );
       order += ORDER_STEP;
       return next;
     };
 
-    const following = carryOver(done, done.parentId);
+    const following = carryOver(done, nextId(done.id), done.parentId);
     const active = sortByOrder(tasks.filter((task) => task.deletedAt === null));
-    const byId = new Map(tasks.map((task) => [task.id, task]));
     // 手順そのものにも繰り返しがあり、もう次の回ができているものは、新しい方だけを写す。
     // 新しい方をゴミ箱に入れていたら（やめた手順なので）、前の回も写さない
     const replaced = new Set(
@@ -125,7 +132,7 @@ export function createTaskRepository(db: KinariDB, deps: RepositoryDeps): TaskRe
       const step = byId.get(id);
       const parentId = step?.parentId == null ? undefined : newIds.get(step.parentId);
       if (!step || parentId === undefined || replaced.has(id)) continue;
-      const next = carryOver(step, parentId);
+      const next = carryOver(step, nextId(following.id, id), parentId);
       newIds.set(id, next.id);
       copied.add(id);
       steps.push(next);

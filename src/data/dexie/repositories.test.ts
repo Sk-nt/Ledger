@@ -4,7 +4,7 @@ import { DomainError, type DomainErrorCode } from '../../domain/errors';
 import { MAX_SUBTASK_DEPTH } from '../../domain/hierarchy';
 import { DAILY_SNAPSHOTS } from '../../domain/snapshots';
 import type { ID, StatusDef, Task } from '../../domain/types';
-import { createId } from '../../lib/id';
+import { createId, derivedId } from '../../lib/id';
 import type { Repositories } from '../repositories';
 import { SCHEMA_VERSION, createDexieRepositories, openKinariDB, type KinariDB } from './index';
 
@@ -218,6 +218,30 @@ describe('繰り返しタスク', () => {
     const undone = await repos.tasks.update(task.id, { statusId: todo.id });
     expect(undone.recurrence).toBeNull();
     expect(await repos.tasks.list()).toHaveLength(2);
+
+    // 繰り返しを付け直して、また完了にしても、残した次回分とぶつからない
+    advance(1000);
+    await repos.tasks.update(task.id, { recurrence: weekly });
+    await repos.tasks.update(task.id, { statusId: done.id });
+    expect(await repos.tasks.list()).toHaveLength(3);
+    expect((await repos.tasks.get(following.id))?.title).toBe('水やり（多め）');
+  });
+
+  it('次回分の ID は元のタスクから決まる（2 台で完了にしても、同じ 1 つになるように）', async () => {
+    const done = await statusByName('完了');
+    const task = await repos.tasks.create({
+      title: '水やり',
+      dueDate: '2026-12-01',
+      recurrence: weekly,
+    });
+    const step = await repos.tasks.create({ title: '肥料も', parentId: task.id });
+    await repos.tasks.update(task.id, { statusId: done.id });
+    const nextId = derivedId(task.id);
+    expect(await repos.tasks.get(nextId)).toMatchObject({ recurrenceSourceId: task.id });
+    expect(await repos.tasks.get(derivedId(nextId, step.id))).toMatchObject({
+      recurrenceSourceId: step.id,
+      parentId: nextId,
+    });
   });
 });
 

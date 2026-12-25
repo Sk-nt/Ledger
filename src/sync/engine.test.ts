@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { openKinariDB, type KinariDB } from '../data/dexie';
+import { createDexieRepositories, openKinariDB, type KinariDB } from '../data/dexie';
 import { buildTask } from '../domain/task';
 import {
   COLOR_TOKENS,
@@ -8,9 +8,10 @@ import {
   type Project,
   type StatusDef,
   type Tag,
+  type Task,
 } from '../domain/types';
 import { CALENDAR_SETTINGS_ID } from '../domain/workdays';
-import { createId } from '../lib/id';
+import { createId, derivedId } from '../lib/id';
 import { createMemoryBaseStore, type BaseStore } from './baseStore';
 import { SyncEngine, hasUserData, readLocal, type InitialChoice, type SyncPhase } from './engine';
 import { sameRecord } from './merge';
@@ -933,6 +934,133 @@ describe('2 台で同じ記録を直したとき', () => {
     expect(await localNotes()).toHaveLength(2);
     expect(conflicts).toEqual([]);
     expect(reads.flat()).toEqual(['n1']);
+  });
+});
+
+describe('同じ繰り返しのタスクを、2 台で別々に完了にしたとき', () => {
+  const at = (time: string) => `2026-12-25T${time}:00.000Z`;
+  const daily = { frequency: 'daily' as const, interval: 1 };
+
+  /**
+   * 毎日の「日報」を、ほかの端末は 9 時に、この端末は電波のない 10 時に完了にした。
+   * elsewhere は、ほかの端末が次回分に加えた変更
+   */
+  async function doneOnBoth(elsewhere: (doneId: string) => Partial<Task> = () => ({})) {
+    let now = at('08:00');
+    const { tasks } = createDexieRepositories(db, { now: () => new Date(now), createId });
+    const source = await tasks.create({ title: '日報', dueDate: '2026-12-25', recurrence: daily });
+    const cloud = memoryRemote();
+    const sync = setup(cloud.remote);
+    await linkAndStart(sync);
+    sync.stop();
+
+    const statuses = await db.statuses.toArray();
+    const doneId = statuses.find((status) => status.category === 'done')?.id ?? '';
+    const nextId = derivedId(source.id);
+    const finished: Task = {
+      ...source,
+      statusId: doneId,
+      completedAt: at('09:00'),
+      recurrence: null,
+      updatedAt: at('09:00'),
+    };
+    const following: Task = {
+      ...buildTask(
+        {
+          title: '日報',
+          dueDate: '2026-12-26',
+          recurrence: daily,
+          recurrenceSourceId: source.id,
+        },
+        { id: nextId, now: at('09:00'), order: 9, statuses },
+      ),
+      ...elsewhere(doneId),
+    };
+    cloud.external('tasks', [finished, following]);
+
+    now = at('10:00');
+    await tasks.update(source.id, { statusId: doneId });
+    now = at('11:00');
+    return {
+      tasks,
+      source,
+      nextId,
+      /** 電波が戻り、送るものがなくなって、端末もクラウドと同じ中身になるまで待つ */
+      async reconnect() {
+        sync.start();
+        await vi.waitFor(
+          async () => {
+            expect(outbox.pending()).toEqual([]);
+            const local = await db.tasks.toArray();
+            expect(new Map(local.map((task) => [task.id, task]))).toEqual(cloud.data('tasks'));
+          },
+          { timeout: 4000 },
+        );
+        return cloud.data('tasks');
+      },
+    };
+  }
+
+  it('次回分は 1 つになり、手つかずのまま残る', async () => {
+    const { source, nextId, reconnect } = await doneOnBoth();
+    const cloud = await reconnect();
+    expect([...cloud.keys()].sort()).toEqual([source.id, nextId].sort());
+    const next = await db.tasks.get(nextId);
+    expect(next).toMatchObject({ title: '日報', dueDate: '2026-12-26', recurrence: daily });
+    expect(next?.updatedAt).toBe(next?.createdAt);
+  });
+
+  it('ほかの端末で次回分を直していたら、手つかずの方で上書きしない', async () => {
+    const { nextId, reconnect } = await doneOnBoth(() => ({
+      title: '日報（部長へ）',
+      dueDate: '2026-12-28',
+      updatedAt: at('09:30'),
+    }));
+    const cloud = await reconnect();
+    expect(cloud.size).toBe(2);
+    expect(cloud.get(nextId)).toMatchObject({ title: '日報（部長へ）', dueDate: '2026-12-28' });
+  });
+
+  it('両方で次回分を直していたら、両方とも残る', async () => {
+    const { tasks, nextId, reconnect } = await doneOnBoth(() => ({
+      title: '日報（部長へ）',
+      updatedAt: at('09:30'),
+    }));
+    await tasks.update(nextId, { body: '来客の件を書く' });
+    const cloud = await reconnect();
+    expect(cloud.get(nextId)).toMatchObject({
+      title: '日報（部長へ）',
+      body: '来客の件を書く',
+      recurrence: daily,
+    });
+  });
+
+  it('ほかの端末で次回分も完了にしていたら、完了のまま、繰り返しは残さない', async () => {
+    const { tasks, nextId, reconnect } = await doneOnBoth((doneId) => ({
+      statusId: doneId,
+      completedAt: at('09:30'),
+      recurrence: null,
+      updatedAt: at('09:30'),
+    }));
+    await tasks.update(nextId, { title: '日報（部長へ）' });
+    const cloud = await reconnect();
+    expect(cloud.get(nextId)).toMatchObject({
+      title: '日報（部長へ）',
+      completedAt: at('09:30'),
+      recurrence: null,
+    });
+  });
+
+  it('この端末で完了を取り消していても、ほかの端末の次回分は消さない', async () => {
+    const { tasks, source, nextId, reconnect } = await doneOnBoth(() => ({
+      title: '日報（部長へ）',
+      updatedAt: at('09:30'),
+    }));
+    await tasks.update(source.id, { statusId: source.statusId });
+    expect(await db.tasks.count()).toBe(1);
+    const cloud = await reconnect();
+    expect(cloud.get(nextId)).toMatchObject({ title: '日報（部長へ）', recurrence: daily });
+    expect(cloud.get(source.id)).toMatchObject({ completedAt: at('09:00'), recurrence: null });
   });
 });
 
