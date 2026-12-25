@@ -133,6 +133,17 @@ html.dark {
   --color-stone-700: #d6d3d1;
   --color-stone-800: #d6d3d1;
   --color-stone-900: #d6d3d1;
+  /* ステータスとタグの札だけが使う色（lib/colors.ts の chip）。前はここになく、暗い画面で光って見えた */
+  --color-green-100: color-mix(in oklab, #22c55e 24%, #1f1f22);
+  --color-green-800: #86efac;
+  --color-cyan-100: color-mix(in oklab, #06b6d4 24%, #1f1f22);
+  --color-cyan-800: #67e8f9;
+  --color-blue-100: color-mix(in oklab, #3b82f6 24%, #1f1f22);
+  --color-blue-800: #93c5fd;
+  --color-purple-100: color-mix(in oklab, #a855f7 24%, #1f1f22);
+  --color-purple-800: #d8b4fe;
+  --color-zinc-200: color-mix(in oklab, #71717a 34%, #1f1f22);
+  --color-zinc-900: #e4e4e7;
 }
 
 @layer base {

@@ -224,77 +224,81 @@ function QuickAddForm() {
   }
 
   return (
-    <form onSubmit={handleSubmit} noValidate className="space-y-4">
-      <div>
-        <label htmlFor={titleId} className="sr-only">
-          タイトル
-        </label>
-        {/* タイトルの欄は予定の小窓と同じ形（下線だけ）。色はタイトルの左の丸から選ぶ（2026-12-21 の依頼） */}
-        <div className="flex items-end gap-2">
-          <ColorPicker
-            value={draft?.color ?? null}
-            autoColor={autoColor}
-            onChange={(color) => {
-              change({ color });
-            }}
-          />
-          <input
-            id={titleId}
-            data-autofocus
-            value={title}
-            onChange={(event) => {
-              setTitle(event.target.value);
-              setError(null);
-            }}
-            placeholder="タイトルを追加"
-            autoComplete="off"
-            aria-required="true"
-            aria-invalid={error !== null}
-            aria-describedby={error === null ? undefined : errorId}
-            className={EDIT_DIALOG_NAME_INPUT_CLASS}
-          />
+    <form onSubmit={handleSubmit} noValidate className="flex min-h-0 flex-1 flex-col">
+      {/* 入力欄だけをスクロールし、見出しと下のボタンは固定する（2026-12-25。予定の小窓と同じ作り）。
+          右の余白は、細いスクロールバーの分（場所は出ていないときも空けておく）を引いてそろえる */}
+      <div className="min-h-0 flex-1 space-y-4 overflow-y-auto [scrollbar-gutter:stable] [scrollbar-width:thin] pr-2.5 pb-4 pl-5 sm:pr-3.5 sm:pl-6">
+        <div>
+          <label htmlFor={titleId} className="sr-only">
+            タイトル
+          </label>
+          {/* タイトルの欄は予定の小窓と同じ形（下線だけ）。色はタイトルの左の丸から選ぶ（2026-12-21 の依頼） */}
+          <div className="flex items-end gap-2">
+            <ColorPicker
+              value={draft?.color ?? null}
+              autoColor={autoColor}
+              onChange={(color) => {
+                change({ color });
+              }}
+            />
+            <input
+              id={titleId}
+              data-autofocus
+              value={title}
+              onChange={(event) => {
+                setTitle(event.target.value);
+                setError(null);
+              }}
+              placeholder="タイトルを追加"
+              autoComplete="off"
+              aria-required="true"
+              aria-invalid={error !== null}
+              aria-describedby={error === null ? undefined : errorId}
+              className={EDIT_DIALOG_NAME_INPUT_CLASS}
+            />
+          </div>
+          {error !== null && (
+            <p id={errorId} role="alert" className="mt-1.5 text-sm text-red-800">
+              {error}
+            </p>
+          )}
         </div>
-        {error !== null && (
-          <p id={errorId} role="alert" className="mt-1.5 text-sm text-red-800">
-            {error}
-          </p>
+
+        {draft === null || statuses.status !== 'ready' || tags.status !== 'ready' ? (
+          <LoadingState />
+        ) : (
+          <TaskProperties task={draft} statuses={statuses.data} tags={tags.data} onChange={change} />
         )}
+
+        {/* 項目 → サブタスク → 関連ノート → メモの順（2026-12-21 の依頼。タスクの編集と同じ） */}
+        <DraftSubtasks titles={subtasks} onChange={setSubtasks} />
+
+        {/* 関連ノート。追加したときに、選んだノートへ紐づける */}
+        <RelatedNotesField
+          related={linkedNotes}
+          others={sortNotes(allNotes.filter((note) => !noteIds.includes(note.id)))}
+          draft
+          onLink={(noteId) => {
+            setNoteIds((ids) => [...ids, noteId]);
+          }}
+          onUnlink={(noteId) => {
+            setNoteIds((ids) => ids.filter((id) => id !== noteId));
+          }}
+        />
+
+        <MemoField value={body} onChange={setBody} />
       </div>
 
-      {draft === null || statuses.status !== 'ready' || tags.status !== 'ready' ? (
-        <LoadingState />
-      ) : (
-        <TaskProperties task={draft} statuses={statuses.data} tags={tags.data} onChange={change} />
-      )}
-
-      {/* 項目 → サブタスク → 関連ノート → メモの順（2026-12-21 の依頼。タスクの編集と同じ） */}
-      <DraftSubtasks titles={subtasks} onChange={setSubtasks} />
-
-      {/* 関連ノート。追加したときに、選んだノートへ紐づける */}
-      <RelatedNotesField
-        related={linkedNotes}
-        others={sortNotes(allNotes.filter((note) => !noteIds.includes(note.id)))}
-        draft
-        onLink={(noteId) => {
-          setNoteIds((ids) => [...ids, noteId]);
-        }}
-        onUnlink={(noteId) => {
-          setNoteIds((ids) => ids.filter((id) => id !== noteId));
-        }}
-      />
-
-      <MemoField value={body} onChange={setBody} />
-
-      <div className="sticky bottom-0 -mx-5 flex items-center justify-end gap-2 border-t border-line bg-paper-sunken px-5 pt-3 pb-1 sm:-mx-6 sm:px-6">
+      <div className="flex shrink-0 items-center justify-end gap-2 border-t border-line px-5 pt-3 pb-4 sm:px-6">
         <Dialog.Close asChild>
           <Button variant="ghost">キャンセル</Button>
         </Dialog.Close>
-        {/* タイトルを入れるまではグレーで押せない。入れたら青くなる */}
+        {/* タイトルを入れるまでは、グレーの面で押せない。入れたら青くなる */}
         <Button
           type="submit"
           variant="primary"
           disabled={!canSubmit}
-          className="disabled:bg-paper-sunken disabled:text-ink-muted disabled:opacity-100"
+          className="disabled:bg-line disabled:text-ink-muted disabled:opacity-100"
         >
           追加する
         </Button>
@@ -324,12 +328,12 @@ export function QuickAddDialog() {
             }
           }}
           // タスク・予定のほかの小窓と同じく、少し上がりながらフェードで出す（2026-12-24 の依頼）
-          className="animate-dialog-in fixed top-[4vh] left-1/2 z-50 max-h-[92dvh] w-[calc(100%-2rem)] max-w-xl -translate-x-1/2 overflow-y-auto rounded-xl bg-paper-sunken p-5 pb-4 shadow-2xl ring-1 ring-line focus:outline-none sm:p-6 sm:pb-4"
+          className="animate-dialog-in fixed top-[4vh] left-1/2 z-50 flex max-h-[92dvh] w-[calc(100%-2rem)] max-w-xl -translate-x-1/2 flex-col overflow-hidden rounded-2xl bg-paper-sunken shadow-2xl ring-1 ring-line focus:outline-none"
         >
-          <div className="mb-4 flex items-center justify-between">
-            <Dialog.Title className="text-base font-medium text-ink">タスクを追加</Dialog.Title>
+          <div className="flex shrink-0 items-center justify-between px-5 pt-4 pb-2.5 sm:px-6">
+            <Dialog.Title className="text-base font-semibold text-ink">タスクを追加</Dialog.Title>
             <Dialog.Close asChild>
-              <Button variant="ghost" aria-label="閉じる" className="px-2">
+              <Button variant="ghost" aria-label="閉じる" className="-mr-2 px-2">
                 <X aria-hidden="true" className="size-4" />
               </Button>
             </Dialog.Close>

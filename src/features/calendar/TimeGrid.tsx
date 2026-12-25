@@ -38,6 +38,11 @@ const HOUR_PX = 48;
 const PX_PER_MINUTE = HOUR_PX / 60;
 /** 時刻のタスクの長さ（分）。タスクには終わりの時刻がないので、この長さで置く */
 const TASK_MINUTES = 30;
+/** これより低い帯（45 分より短い予定）は、題名と始まりの時刻を 1 行に並べる。2 行では字が切れるため（2026-12-25） */
+const TWO_LINES_PX = 45 * PX_PER_MINUTE;
+/** 帯の字 1 行の高さ（text-xs）と、帯の上下の余白（py-0.5） */
+const LINE_PX = 16;
+const BLOCK_PADDING_PX = 4;
 /** 開いたときに見せる時刻 */
 const SCROLL_TO_HOUR = 8;
 const HOURS = Array.from({ length: 24 }, (_, hour) => hour);
@@ -63,6 +68,42 @@ function isTimed(occurrence: EventOccurrence): boolean {
 
 function timeRange(start: number, end: number): string {
   return `${fromMinutes(start)}〜${fromMinutes(end)}`;
+}
+
+/** 分の長さを帯の高さ（px）にする。短くても 1 行は読める高さを残す */
+function blockHeight(start: number, end: number): number {
+  return Math.max(20, (end - start) * PX_PER_MINUTE);
+}
+
+/**
+ * 予定の帯の中の題名と時刻。高いときは題名を入るだけ折り返し、時刻は 1 行残す。
+ * 横に並んで狭いとき（@container の幅）は、始まりの時刻だけにする
+ */
+function BlockText({ title, start, end }: { title: string; start: number; end: number }) {
+  const height = blockHeight(start, end);
+  if (height < TWO_LINES_PX) {
+    return (
+      <span className="flex min-w-0 flex-1 items-center gap-1.5">
+        <span className="min-w-0 truncate font-medium">{title}</span>
+        <span className="shrink-0 tabular-nums @max-[5rem]:hidden">{fromMinutes(start)}</span>
+      </span>
+    );
+  }
+  const titleLines = Math.max(1, Math.floor((height - BLOCK_PADDING_PX) / LINE_PX) - 1);
+  return (
+    <>
+      <span
+        className="line-clamp-1 shrink-0 font-medium wrap-anywhere"
+        style={{ WebkitLineClamp: titleLines }}
+      >
+        {title}
+      </span>
+      <span className="shrink-0 whitespace-nowrap tabular-nums">
+        {fromMinutes(start)}
+        <span className="@max-[5.75rem]:hidden">{`〜${fromMinutes(end)}`}</span>
+      </span>
+    </>
+  );
 }
 
 /**
@@ -418,7 +459,7 @@ export function TimeGrid({
                 const slot = layout.get(key) ?? { lane: 0, lanes: 1 };
                 return {
                   top: start * PX_PER_MINUTE,
-                  height: Math.max(20, (end - start) * PX_PER_MINUTE),
+                  height: blockHeight(start, end),
                   left: `calc(${String((slot.lane / slot.lanes) * 100)}% + 2px)`,
                   width: `calc(${String(100 / slot.lanes)}% - 4px)`,
                 };
@@ -447,7 +488,7 @@ export function TimeGrid({
                     return (
                       <div
                         key={ev.id}
-                        className={cx('absolute z-10', dragging && 'opacity-40')}
+                        className={cx('@container absolute z-10', dragging && 'opacity-40')}
                         style={place(`e:${ev.id}`, start, end)}
                       >
                         <EventContextMenu event={ev}>
@@ -466,8 +507,7 @@ export function TimeGrid({
                               barProps(eventColor(ev)).className,
                             )}
                           >
-                            <span className="truncate font-medium">{eventTitle(ev)}</span>
-                            <span className="truncate tabular-nums">{timeRange(start, end)}</span>
+                            <BlockText title={eventTitle(ev)} start={start} end={end} />
                           </button>
                         </EventContextMenu>
                         <span
@@ -553,14 +593,20 @@ export function TimeGrid({
 }
 
 function PreviewBlock({ start, end, title }: { start: number; end: number; title: string }) {
+  const height = blockHeight(start, end);
+  const oneLine = height < TWO_LINES_PX;
   return (
     <div
       aria-hidden="true"
-      className="pointer-events-none absolute inset-x-0.5 z-30 overflow-hidden rounded-md bg-ai-fill/85 px-1.5 py-0.5 text-xs text-on-ai-fill shadow-lg"
-      style={{ top: start * PX_PER_MINUTE, height: Math.max(20, (end - start) * PX_PER_MINUTE) }}
+      className={cx(
+        'pointer-events-none absolute inset-x-0.5 z-30 flex overflow-hidden rounded-md bg-ai-fill/85 px-1.5 py-0.5 text-xs text-on-ai-fill shadow-lg',
+        oneLine ? 'items-center gap-1.5' : 'flex-col',
+      )}
+      style={{ top: start * PX_PER_MINUTE, height }}
     >
-      <span className="block truncate font-medium">{title}</span>
-      <span className="block tabular-nums">{timeRange(start, end)}</span>
+      <span className="min-w-0 truncate font-medium">{title}</span>
+      {/* 動かしている間は、終わりの時刻も見えるようにする */}
+      <span className="shrink-0 tabular-nums">{timeRange(start, end)}</span>
     </div>
   );
 }

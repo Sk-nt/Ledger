@@ -4,7 +4,7 @@ import { WEEKDAY_LABELS } from '../../domain/recurrence';
 import type { CalendarEvent, DateOnly, Task } from '../../domain/types';
 import { parseDateOnly } from '../../lib/date';
 import { cx } from '../../lib/cx';
-import { visibleLanes } from '../../domain/monthLanes';
+import { hasInfoRow, visibleLanes } from '../../domain/monthLanes';
 import { useLayoutEffect, useRef, useState } from 'react';
 import { useCalendarSettings } from '../../state/liveData';
 import { DEFAULT_CALENDAR_SETTINGS, holidayName } from '../../domain/workdays';
@@ -18,6 +18,12 @@ import { multiDaySpans, singleDaySpans, type CalendarItem } from './spanItems';
 const LANE_CLASS = 'relative h-5 shrink-0';
 /** マスの左右の余白（p-1 で 4px ずつ）と右の線（1px）。帯を次のマスへ伸ばすときに足す */
 const CELL_GAP_PX = 9;
+/** 日付の数字の幅（size-6） */
+const DATE_PX = 24;
+/** マスの中の幅がこれより狭いと、日付の横に祝日の名前などが入らないので、行を分ける */
+const NARROW_CELL_PX = 100;
+/** 日付の横の幅がこれより狭いと「ほか 12 件」が入らないので、「+12」と短く出す */
+const MORE_LABEL_PX = 54;
 
 /** 何日かにまたがる帯。始まりのマスに置き、横幅を続く日の数だけ伸ばす */
 function SpanBar({
@@ -66,6 +72,7 @@ const MONTH_SLIDE_EASING = 'cubic-bezier(0.35, 0.35, 0.3, 1)';
  * 月の表示。日付のマスに、その日の予定とタスクを並べる。何日かにまたがる予定・タスクは、
  * 週ごとに段をそろえて 1 本の帯にする（2026-12-17。前は日ごとに別のものとして並べていた）。
  * マスの高さに入るだけ出し、入りきらない分だけ「ほか N 件」にする（2026-12-24 の依頼。前は 3 件まで）。
+ * 祝日の名前と「ほか N 件」は日付と同じ行に出す（2026-12-25。前は下に足していて、次の週に重なっていた）。
  * マスの空いた所（か「ほか N 件」）を押すと、その日の予定とタスクの一覧を小窓で出す（2026-12-17 の依頼。
  * 前は終日の予定を作っていた。予定は一覧の「この日に予定を作成」で作る）
  */
@@ -97,14 +104,16 @@ export function MonthGrid({
   const settings = live.status === 'ready' ? live.data : DEFAULT_CALENDAR_SETTINGS;
   const occurrences = occurrencesBetween(events, first, last, settings);
   const month = parseDateOnly(anchor).getMonth();
-  // 表の高さ。はじめは描く前に測り、窓の大きさが変わったら測り直す
+  // 表の大きさ。はじめは描く前に測り、窓の大きさが変わったら測り直す
   const gridRef = useRef<HTMLDivElement>(null);
   const [gridHeight, setGridHeight] = useState(0);
+  const [gridWidth, setGridWidth] = useState(0);
   useLayoutEffect(() => {
     const element = gridRef.current;
     if (!element) return;
     const measure = () => {
       setGridHeight(element.clientHeight);
+      setGridWidth(element.clientWidth);
     };
     measure();
     const observer = new ResizeObserver(measure);
@@ -142,12 +151,13 @@ export function MonthGrid({
       week,
       spans,
       lanes: spans.reduce((max, span) => Math.max(max, span.lane + 1), 0),
-      // 祝日の名前の行は、その週に祝日があれば全部のマスに同じ高さで取る。
-      // 取らないと、祝日のマスだけ帯の段が下にずれ、隣のマスから伸びた帯が祝日の名前に重なって隠れる
       holiday: week.some((date) => holidayName(date, settings) !== null),
     };
   });
-  const shownByWeek = visibleLanes(layouts, gridHeight);
+  const cellWidth = gridWidth / 7 - CELL_GAP_PX;
+  const narrow = cellWidth < NARROW_CELL_PX;
+  const shortMore = narrow || (cellWidth - DATE_PX) / 2 < MORE_LABEL_PX;
+  const { shown: shownByWeek, minRow } = visibleLanes(layouts, gridHeight, narrow);
 
   return (
     <div className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-lg ring-1 ring-line">
@@ -185,11 +195,16 @@ export function MonthGrid({
           slide.current = down ? 1 : -1;
           onWheelMonth(down ? 1 : -1);
         }}
-        className="grid min-h-0 flex-1 auto-rows-fr overflow-y-auto"
+        className="grid min-h-0 flex-1 overflow-y-auto"
+        style={{ gridAutoRows: `minmax(${String(minRow)}px, 1fr)` }}
       >
-        {layouts.map(({ week, spans, lanes, holiday: weekHasHoliday }, index) => {
+        {layouts.map((layout, index) => {
+          const { week, spans, lanes } = layout;
           // マスに出す段の数（それより下の段のものは「ほか N 件」）
           const shownLanes = shownByWeek[index] ?? lanes;
+          // 狭いときに分ける行は、週の全部のマスに同じ高さで取る。取らないと、そのマスだけ帯の段が下にずれ、
+          // 隣のマスから伸びた帯が祝日の名前に重なって隠れる
+          const infoRow = hasInfoRow(layout, shownLanes, narrow);
           return (
             // 右クリックで、コピーした予定を貼り付け。予定をドラッグして落とすと移動（Ctrl・⌘ で複写）
             <DayContextMenu key={week[0]} dateAt={(event) => dayAtPointer(event, week)}>
@@ -199,7 +214,7 @@ export function MonthGrid({
                 onDrop={(event) => {
                   drop(event, dayAtPointer(event, week));
                 }}
-                className="grid min-h-24 grid-cols-7 border-b border-line last:border-b-0"
+                className="grid grid-cols-7 border-b border-line last:border-b-0"
               >
                 {week.map((date, column) => {
                   const hidden = spans.filter(
@@ -210,6 +225,34 @@ export function MonthGrid({
                   ).length;
                   const day = parseDateOnly(date);
                   const holiday = holidayName(date, settings);
+                  const holidayLabel = holiday !== null && (
+                    <span
+                      title={holiday}
+                      className="block h-4 min-w-0 truncate text-[0.6875rem] leading-4 text-red-700"
+                    >
+                      {holiday}
+                    </span>
+                  );
+                  const moreButton = hidden > 0 && (
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        setListDay(date);
+                      }}
+                      // 高さは 24px。狭いときの行（h-4）では、上下にはみ出させて押せる所を保つ
+                      className="-my-1 h-6 shrink-0 rounded text-xs whitespace-nowrap text-ink-muted hover:bg-paper-sunken hover:text-ink"
+                    >
+                      {shortMore ? (
+                        <>
+                          <span aria-hidden="true">{`+${String(hidden)}`}</span>
+                          <span className="sr-only">{`ほか ${String(hidden)} 件`}</span>
+                        </>
+                      ) : (
+                        `ほか ${String(hidden)} 件`
+                      )}
+                    </button>
+                  );
                   return (
                     <div
                       key={date}
@@ -225,24 +268,29 @@ export function MonthGrid({
                       {/* マスの名前は中身の文字から決まる（見えている文字と食い違わないよう aria-label は付けない）。
                         先頭で「12月17日」と読み、見た目の日付の数字は読まない */}
                       <span className="sr-only">{`${String(day.getMonth() + 1)}月${String(day.getDate())}日`}</span>
-                      <span
-                        aria-hidden="true"
-                        className={cx(
-                          'mx-auto flex size-6 items-center justify-center rounded-full text-xs',
-                          date === today
-                            ? 'bg-ai-fill font-semibold text-on-ai-fill'
-                            : day.getMonth() === month
-                              ? 'text-ink'
-                              : 'text-ink-muted',
-                        )}
-                      >
-                        {day.getDate()}
-                      </span>
-                      {weekHasHoliday && (
-                        // 下の余白は、すぐ下の帯と詰まって見えないように空ける（2026-12-22 の依頼）
-                        <span className="mb-1 block h-4 shrink-0 truncate px-1 text-center text-[0.6875rem] leading-4 text-red-700">
-                          {holiday}
+                      <div className="grid h-6 shrink-0 grid-cols-[minmax(0,1fr)_1.5rem_minmax(0,1fr)] items-center">
+                        <div className="min-w-0">{!narrow && holidayLabel}</div>
+                        <span
+                          aria-hidden="true"
+                          className={cx(
+                            'flex size-6 items-center justify-center rounded-full text-xs',
+                            date === today
+                              ? 'bg-ai-fill font-semibold text-on-ai-fill'
+                              : day.getMonth() === month
+                                ? 'text-ink'
+                                : 'text-ink-muted',
+                          )}
+                        >
+                          {day.getDate()}
                         </span>
+                        <div className="flex min-w-0 justify-end">{!narrow && moreButton}</div>
+                      </div>
+                      {infoRow && (
+                        // 下の余白は、すぐ下の帯と詰まって見えないように空ける（2026-12-22 の依頼）
+                        <div className="mb-1 flex h-4 min-w-0 shrink-0 items-center justify-center gap-1">
+                          {holidayLabel}
+                          {moreButton}
+                        </div>
                       )}
                       {/* 帯の段。帯はその週で始まるマスに置いて右へ伸ばし、ほかのマスは同じ高さを空けておく */}
                       {Array.from({ length: shownLanes }, (_, lane) => {
@@ -255,18 +303,6 @@ export function MonthGrid({
                           </div>
                         );
                       })}
-                      {hidden > 0 && (
-                        <button
-                          type="button"
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            setListDay(date);
-                          }}
-                          className="shrink-0 rounded px-1.5 text-left text-xs text-ink-muted hover:bg-paper-sunken hover:text-ink"
-                        >
-                          {`ほか ${String(hidden)} 件`}
-                        </button>
-                      )}
                     </div>
                   );
                 })}
