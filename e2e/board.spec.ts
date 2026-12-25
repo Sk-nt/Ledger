@@ -197,6 +197,8 @@ test('ダブルクリックでは見るだけの表示を挟まず、間隔は O
   await page.evaluate(() => {
     delete document.documentElement.dataset.viewed;
   });
+  // すぐ押すと、OS なら「続けて 3 回目」と数える。ここで送るのは「1 回目」なので、間を空けてから押す
+  await page.waitForTimeout(1000);
   await pressTwice(350, 2);
   await expect(title).toHaveValue('押し方の確認');
   expect(await viewed()).toBe(false);
