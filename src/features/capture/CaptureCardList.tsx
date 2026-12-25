@@ -17,12 +17,18 @@ import { CaptureEditDialog } from './CaptureEditDialog';
 export function CaptureCardList({
   tasks,
   today,
+  request,
+  onRequestDone,
   onKeep,
   onHide,
   onDone,
 }: {
   tasks: readonly Task[];
   today: DateOnly;
+  /** ほかの画面から頼まれた、編集の窓を開くカード。同じカードをもう一度頼まれたときは key が変わる */
+  request: { id: ID; key: string } | null;
+  /** 頼まれた窓を閉じた */
+  onRequestDone: () => void;
   onKeep: (id: ID) => void;
   onHide: (id: ID) => void;
   onDone: () => void;
@@ -31,7 +37,13 @@ export function CaptureCardList({
   const [selectedIds, setSelectedIds] = useState<ReadonlySet<ID>>(new Set());
   // Shift＋クリックで範囲を選ぶときの起点（最後にクリックしたカード）
   const anchorRef = useRef<ID | null>(null);
-  const [editingId, setEditingId] = useState<ID | null>(null);
+  const [editingId, setEditingId] = useState<ID | null>(request?.id ?? null);
+  const requestKey = request?.key ?? null;
+  const [previousKey, setPreviousKey] = useState(requestKey);
+  if (requestKey !== previousKey) {
+    setPreviousKey(requestKey);
+    if (request !== null) setEditingId(request.id);
+  }
   const [menu, setMenu] = useState<CaptureMenuTarget | null>(null);
   // 指で操作する画面では、長押しがスクロールや選択と重なるので使わない（タスクの右クリックと同じ）
   const coarse = useMediaQuery('(pointer: coarse)');
@@ -176,6 +188,7 @@ export function CaptureCardList({
         onKeep={onKeep}
         onClose={() => {
           setEditingId(null);
+          if (request !== null) onRequestDone();
         }}
       />
     </>

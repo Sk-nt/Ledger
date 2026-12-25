@@ -1,4 +1,5 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useEffectEvent, useRef, useState } from 'react';
+import { useLocation, useNavigate } from 'react-router';
 import { ErrorState, LoadingState } from '../../components/ui/States';
 import type { CaptureEntry } from '../../domain/capture';
 import { sortByOrder } from '../../domain/order';
@@ -23,10 +24,18 @@ export function CapturePage() {
   // 日付を読み取ったものはすぐふつうのタスクになるので、この画面を開いている間だけ一覧に残す
   const [datedIds, setDatedIds] = useState<ReadonlySet<ID>>(new Set());
   const titleRef = useRef<HTMLInputElement>(null);
+  const navigate = useNavigate();
+  const location = useLocation();
+  // 検索から選んで来たときは、そのカードの編集の窓を開く（2026-12-25）
+  const editId = (location.state as { editId?: ID } | null)?.editId;
+  const request = editId === undefined ? null : { id: editId, key: location.key };
 
   const ready = undecided.status === 'ready' && tasks.status === 'ready';
+  const focusTitle = useEffectEvent(() => {
+    if (request === null) titleRef.current?.focus();
+  });
   useEffect(() => {
-    if (ready) titleRef.current?.focus();
+    if (ready) focusTitle();
   }, [ready]);
 
   const keep = (ids: readonly ID[]) => {
@@ -70,6 +79,11 @@ export function CapturePage() {
       <CaptureCardList
         tasks={shown}
         today={today}
+        request={request}
+        onRequestDone={() => {
+          // 読み込み直したときに、また窓が開かないようにする
+          void navigate('/inbox', { replace: true, state: null });
+        }}
         onKeep={(id) => {
           keep([id]);
         }}

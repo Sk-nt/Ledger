@@ -30,7 +30,14 @@ import { isTaskDone } from '../../domain/task';
 import type { CalendarEvent, Note, Task } from '../../domain/types';
 import { cx } from '../../lib/cx';
 import { useToday } from '../../state/clock';
-import { useEvents, useNotes, useProjects, useStatuses, useTasks } from '../../state/liveData';
+import {
+  useEvents,
+  useNotes,
+  useProjects,
+  useStatuses,
+  useTasks,
+  useUndecidedTasks,
+} from '../../state/liveData';
 import { eventTimeLabel, eventTitle } from '../../domain/events';
 import { openEvent } from '../../state/eventDialog';
 import { noteBodyText, noteTitle } from '../../domain/notes';
@@ -51,6 +58,8 @@ interface PaletteItem {
   label: string;
   /** 右側に小さく出す補足（メモの抜粋など） */
   detail?: string | null;
+  /** 右端に小さく出す、しまってある所（Inbox だけ） */
+  badge?: string;
   /** 検索に使う別の言い方 */
   keywords?: string;
   icon: ReactNode;
@@ -69,6 +78,7 @@ function PaletteBody({ onRun }: { onRun: (run: () => void) => void }) {
   const navigate = useNavigate();
   const { openTask } = useTaskPanel();
   const tasks = useTasks();
+  const undecided = useUndecidedTasks();
   const statuses = useStatuses();
   const projects = useProjects();
   const notes = useNotes();
@@ -216,6 +226,18 @@ function PaletteBody({ onRun }: { onRun: (run: () => void) => void }) {
         openTask(task.id);
       },
     });
+    // Inbox のものは、ふつうのタスクの窓では整理できないので、Inbox を開いて編集の窓を出す（2026-12-25）
+    const inboxItem = (task: Task, detail: string | null): PaletteItem => ({
+      id: `inbox-${task.id}`,
+      section: 'タスク',
+      label: displayTitle(task),
+      detail,
+      badge: 'Inbox',
+      icon: <CheckSquare />,
+      run: () => {
+        void navigate('/inbox', { state: { editId: task.id } });
+      },
+    });
     const noteItem = (section: Section, note: Note): PaletteItem => ({
       id: `note-${note.id}`,
       section,
@@ -264,7 +286,11 @@ function PaletteBody({ onRun }: { onRun: (run: () => void) => void }) {
     const matched = commands.filter((item) =>
       matchesTerms(`${item.label} ${item.keywords ?? ''}`, terms),
     );
-    const found = searchTasks(all, query).map((hit) => taskItem('タスク', hit.task, hit.snippet));
+    // Inbox に書いたままのものも、ここから見つけられるようにする（2026-12-25）
+    const inbox = undecided.status === 'ready' ? undecided.data : [];
+    const found = searchTasks([...all, ...inbox], query).map(({ task, snippet }) =>
+      task.undecidedAt == null ? taskItem('タスク', task, snippet) : inboxItem(task, snippet),
+    );
     // ノートはタイトルと本文から探す
     const noteHits = allNotes
       .filter((note) => matchesTerms(noteSearchText.get(note.id) ?? note.title, terms))
@@ -277,7 +303,18 @@ function PaletteBody({ onRun }: { onRun: (run: () => void) => void }) {
       .slice(0, 20)
       .map((event) => eventItem('予定', event));
     return [...found, ...noteHits, ...eventHits, ...matched];
-  }, [commands, query, tasks, statuses, notes, noteSearchText, events, openTask, navigate]);
+  }, [
+    commands,
+    query,
+    tasks,
+    undecided,
+    statuses,
+    notes,
+    noteSearchText,
+    events,
+    openTask,
+    navigate,
+  ]);
 
   const activeIndex = Math.min(active, Math.max(items.length - 1, 0));
   const activeItem = items[activeIndex];
@@ -396,6 +433,9 @@ function PaletteBody({ onRun }: { onRun: (run: () => void) => void }) {
                   </span>
                   {item.detail && item.section === '移動' && (
                     <span className="shrink-0 text-xs text-ink-muted">{item.detail}</span>
+                  )}
+                  {item.badge !== undefined && (
+                    <span className="shrink-0 text-xs text-ink-muted">{item.badge}</span>
                   )}
                 </div>
               ))}
