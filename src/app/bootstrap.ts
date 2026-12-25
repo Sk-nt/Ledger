@@ -1,6 +1,7 @@
 import { createDexieRepositories, openKinariDB } from '../data/dexie';
 import type { Repositories } from '../data/repositories';
 import { trashPurgeCutoff } from '../domain/trash';
+import { restoreUnsaved } from '../features/notes/unsavedNotes';
 import { whenIdle } from '../lib/idle';
 import { createSyncMiddleware } from '../sync/middleware';
 import { noteLocalChange, startSync } from '../sync/session';
@@ -24,6 +25,14 @@ async function bootstrap(): Promise<AppServices> {
   db.use(createSyncMiddleware(noteLocalChange));
   await db.open();
   const repositories = createDexieRepositories(db);
+
+  // 閉じる直前に書いて、保存が間に合わなかったノートを戻す。ノートの画面は開いたときの本文から始まるので、
+  // 画面を出す前に済ませる（控えがなければ何もしない）
+  try {
+    await restoreUnsaved(repositories.notes);
+  } catch (error: unknown) {
+    console.error('書きかけのノートを戻せませんでした', error);
+  }
 
   // 30 日を過ぎたゴミ箱のタスク・ノートを完全に削除する。画面を出すのを待たせないよう、
   // 画面を出したあとの空いた時間に回す（2026-12-21）。失敗してもアプリは使えるので、記録だけ残す

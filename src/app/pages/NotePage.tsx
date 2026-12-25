@@ -18,12 +18,17 @@ import { folderPath, noteTitle, pagesOf } from '../../domain/notes';
 import { isTaskDone } from '../../domain/task';
 import type { Note, NoteFolder, StatusDef, Task } from '../../domain/types';
 import { cx } from '../../lib/cx';
+import { useBeforeLeave } from '../../lib/useBeforeLeave';
 import { formatUpdatedAt } from '../../features/notes/format';
 import { FolderPicker } from '../../features/notes/FolderPicker';
-import RichTextEditor, { type AddedFile } from '../../features/notes/RichTextEditor';
+import RichTextEditor, {
+  type AddedFile,
+  type NoteBodyHandle,
+} from '../../features/notes/RichTextEditor';
 import { toggleNotePinned } from '../../features/notes/noteActions';
 import { prepareNoteFile } from '../../features/notes/noteFiles';
 import { NotePages } from '../../features/notes/NotePages';
+import { dropUnsaved, keepUnsaved } from '../../features/notes/unsavedNotes';
 import { reportActionError } from '../../features/tasks/taskActions';
 import { captureEntry, parseCaptureDate } from '../../domain/capture';
 import { useToday } from '../../state/clock';
@@ -119,6 +124,7 @@ function NoteEditor({
   const location = useLocation();
   const today = useToday();
   const [deleting, setDeleting] = useState(false);
+  const bodyRef = useRef<NoteBodyHandle>(null);
   // ページなら親のノート（親が見つからなければ、このノートをふつうのノートとして扱う）
   const parent = note.parentId == null ? undefined : notes.find((n) => n.id === note.parentId);
   const root = parent ?? note;
@@ -172,6 +178,17 @@ function NoteEditor({
     });
   }
 
+  function saveTitle(title: string) {
+    repositories.notes
+      .update(note.id, { title })
+      .then(() => {
+        dropUnsaved(note.id, 'title', title);
+      })
+      .catch((error: unknown) => {
+        reportActionError(error, 'ノートを保存できませんでした。もう一度お試しください');
+      });
+  }
+
   const focusTitle = (location.state as { focusTitle?: boolean } | null)?.focusTitle === true;
   // 右のパネル（ノートの設定）。広い画面でははじめから出し、狭い画面では押したときだけ上に重ねて出す
   const wideScreen = useMediaQuery(WIDE_QUERY);
@@ -204,8 +221,12 @@ function NoteEditor({
           <TitleInput
             note={note}
             autoFocus={focusTitle}
-            onSave={(title) => {
-              save({ title });
+            onSave={saveTitle}
+            onLeave={(title) => {
+              keepUnsaved(note.id, 'title', title);
+            }}
+            onEnter={() => {
+              bodyRef.current?.focusStart();
             }}
           />
           {!parent && (
@@ -279,9 +300,16 @@ function NoteEditor({
           </ol>
         </nav>
         <RichTextEditor
+          ref={bodyRef}
           initial={note.body}
           label="本文"
-          onSave={(body) => repositories.notes.update(note.id, { body })}
+          onSave={async (body) => {
+            await repositories.notes.update(note.id, { body });
+            dropUnsaved(note.id, 'body', body);
+          }}
+          onLeave={(body) => {
+            keepUnsaved(note.id, 'body', body);
+          }}
           onAddFile={addFile}
           onCreateTask={createTaskFrom}
         />
@@ -464,15 +492,20 @@ function NoteEditor({
   );
 }
 
-/** タイトル：Enter か、欄の外へ出たときに保存する */
+/** タイトル：Enter か、欄の外へ出たときに保存する。Enter なら、続けて書けるよう本文の 1 行目へ移る */
 function TitleInput({
   note,
   autoFocus,
   onSave,
+  onLeave,
+  onEnter,
 }: {
   note: Note;
   autoFocus: boolean;
   onSave: (title: string) => void;
+  /** 画面を閉じる・隠す直前に、まだ保存していないタイトルを渡す（このあと onSave も呼ぶ） */
+  onLeave: (title: string) => void;
+  onEnter: () => void;
 }) {
   const [draft, setDraft] = useState(note.title);
   const ref = useRef<HTMLInputElement>(null);
@@ -501,13 +534,18 @@ function TitleInput({
     },
     [],
   );
+  useBeforeLeave(() => {
+    if (dirtyRef.current && draft.trim() !== note.title) onLeave(draft.trim());
+    commit();
+  });
 
   function handleKeyDown(event: KeyboardEvent<HTMLInputElement>) {
-    if (event.nativeEvent.isComposing) return;
-    if (event.key === 'Enter') {
-      event.preventDefault();
-      event.currentTarget.blur();
-    }
+    // 日本語の変換を決める Enter では動かさない
+    if (event.nativeEvent.isComposing || event.key !== 'Enter') return;
+    event.preventDefault();
+    // 欄から出ると保存される。本文がまだ用意できていないときも、欄からは出る
+    event.currentTarget.blur();
+    onEnter();
   }
 
   // ふだんは枠なし、入力中だけ細い枠を出す（2026-12-23 の依頼）。

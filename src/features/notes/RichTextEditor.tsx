@@ -6,7 +6,15 @@ import TextAlign from '@tiptap/extension-text-align';
 import { Color, TextStyle } from '@tiptap/extension-text-style';
 import { EditorContent, useEditor, useEditorState, type Editor } from '@tiptap/react';
 import StarterKit from '@tiptap/starter-kit';
-import { useCallback, useEffect, useEffectEvent, useRef, useState } from 'react';
+import {
+  useCallback,
+  useEffect,
+  useEffectEvent,
+  useImperativeHandle,
+  useRef,
+  useState,
+  type Ref,
+} from 'react';
 import {
   ArrowUpIcon as ArrowUp,
   CheckSquareIcon as CheckCircle,
@@ -38,6 +46,7 @@ import { isHtmlBody } from '../../domain/notes';
 import { suggestTemplateName } from '../../domain/noteTemplates';
 import { ACCENT_ROUND_BUTTON_CLASS } from '../../components/ui/accentButton';
 import { cx } from '../../lib/cx';
+import { useBeforeLeave } from '../../lib/useBeforeLeave';
 import { useMediaQuery } from '../../state/media';
 import { useRepositories } from '../../state/repositoriesContext';
 import { showToast } from '../../state/toastStore';
@@ -64,9 +73,9 @@ import { markdownToEditorHtml } from './markdownToHtml';
 import { NoteFileNode } from './noteFileNode';
 import { OVERLAY_SELECTOR } from './shortcutScope';
 
-/** 入力が止まってから保存するまでの時間 */
 /** これより下へスクロールしたら「先頭へ戻る」を出す（px） */
 const SCROLL_TOP_THRESHOLD = 300;
+/** 入力が止まってから保存するまでの時間 */
 const SAVE_DELAY_MS = 600;
 
 /**
@@ -100,6 +109,12 @@ export interface AddedFile {
 }
 type AddFile = (file: File) => Promise<AddedFile | null>;
 
+/** 本文の外からの操作 */
+export interface NoteBodyHandle {
+  /** 本文の 1 行目の頭へ移る */
+  focusStart: () => void;
+}
+
 /**
  * ノートの本文を、書式つきで編集する（Tiptap）。太字・斜体・下線・取り消し線・文字色・大きさ・箇条書き・引用。
  * 入力が止まったら onSave で HTML を保存する。別のノートを開くときは key を変えて作り直すこと
@@ -108,16 +123,21 @@ export default function RichTextEditor({
   initial,
   label,
   onSave,
+  onLeave,
   onAddFile,
   onCreateTask,
+  ref,
 }: {
   initial: string;
   label: string;
   onSave: (body: string) => Promise<unknown>;
+  /** 画面を閉じる・隠す直前に、まだ保存していない本文を渡す（このあと onSave も呼ぶ） */
+  onLeave: (body: string) => void;
   /** 写真・PDF を保存する（渡さなければ、入れるボタンを出さない） */
   onAddFile?: AddFile;
   /** 選んだ文字からタスクを作る（追加の小窓を開く） */
   onCreateTask: (text: string) => void;
+  ref?: Ref<NoteBodyHandle>;
 }) {
   // 開いたときの本文だけを使う（あとから本文が変わっても作り直さない）
   const [first] = useState(initial);
@@ -150,8 +170,10 @@ export default function RichTextEditor({
       content={content}
       label={label}
       onSave={onSave}
+      onLeave={onLeave}
       onAddFile={onAddFile}
       onCreateTask={onCreateTask}
+      ref={ref}
     />
   );
 }
@@ -161,14 +183,18 @@ function EditorBody({
   content,
   label,
   onSave,
+  onLeave,
   onAddFile,
   onCreateTask,
+  ref,
 }: {
   content: string;
   label: string;
   onSave: (body: string) => Promise<unknown>;
+  onLeave: (body: string) => void;
   onAddFile: AddFile | undefined;
   onCreateTask: (text: string) => void;
+  ref: Ref<NoteBodyHandle> | undefined;
 }) {
   const repositories = useRepositories();
   // 指で操作する画面では、文字を選ぶ長押しをじゃましないよう、右クリックのメニューを出さない
@@ -290,6 +316,19 @@ function EditorBody({
 
   // 画面を離れるときも、まだ保存していない入力を保存する
   useEffect(() => flush, [flush]);
+  useBeforeLeave(() => {
+    if (pendingRef.current !== null) onLeave(pendingRef.current);
+    flush();
+  });
+  useImperativeHandle(
+    ref,
+    () => ({
+      focusStart: () => {
+        editor.commands.focus('start');
+      },
+    }),
+    [editor],
+  );
   useEffect(() => {
     editorRef.current = editor;
   }, [editor]);
