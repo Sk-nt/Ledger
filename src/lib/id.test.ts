@@ -22,7 +22,10 @@ describe('derivedId', () => {
 
   it('正しい形の、重ならない ID になる', () => {
     const sources = Array.from({ length: 1000 }, () => createId());
-    const ids = [...sources.map((id) => derivedId(id)), ...sources.map((id) => derivedId(source, id))];
+    const ids = [
+      ...sources.map((id) => derivedId(id)),
+      ...sources.map((id) => derivedId(source, id)),
+    ];
     expect(ids.every(isId)).toBe(true);
     expect(new Set([...sources, ...ids]).size).toBe(3000);
   });
