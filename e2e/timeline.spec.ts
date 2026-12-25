@@ -320,6 +320,38 @@ test('短い帯の名前は右に出て、次の帯に重ならない。長い�
   expect((await boxOf(name)).x).toBeGreaterThan(start.x - 20);
 });
 
+test('期日を過ぎた短いタスクの名前は、帯が左に隠れても頭から読める', async ({ page }) => {
+  const title = '経費精算の差し戻しを連絡する';
+  await addTask(page, title, iso(-2));
+  await addTask(page, '今日の用事', iso(0));
+  await page.getByRole('button', { name: '1か月', exact: true }).click();
+  const none = row(page, 'プロジェクトなし');
+  const bar = none.getByRole('button', { name: new RegExp(`^${title}`) });
+  const name = bar.getByText(title, { exact: true });
+  const leftOf = async (target: typeof name) => (await target.boundingBox())?.x ?? Number.NaN;
+  // 左のプロジェクトの列（160px）に隠れず、省略もされない
+  const edge = (await leftOf(timeline(page))) + 160;
+  await expect.poll(() => leftOf(bar)).toBeLessThan(edge);
+  await expect.poll(() => leftOf(name)).toBeGreaterThanOrEqual(edge);
+  expect(await name.evaluate((node) => node.scrollWidth <= node.clientWidth)).toBe(true);
+  // 今日の帯は、名前に重ならない段に置く
+  const today = none.getByRole('button', { name: /^今日の用事/ });
+  const nameBox = await name.boundingBox();
+  const todayBox = await today.boundingBox();
+  expect(todayBox?.y).toBeGreaterThan((nameBox?.y ?? Number.NaN) + 20);
+
+  // 左へ戻すと、名前は帯のすぐ右にある
+  await name.hover();
+  await page.mouse.wheel(-150, 0);
+  await expect.poll(() => leftOf(bar)).toBeGreaterThan(edge);
+  const gap = async () => {
+    const box = await bar.boundingBox();
+    return (await leftOf(name)) - (box === null ? Number.NaN : box.x + box.width);
+  };
+  await expect.poll(gap).toBeGreaterThan(0);
+  await expect.poll(gap).toBeLessThan(12);
+});
+
 test('ボードのカードに、プロジェクトの名前が出る（そのプロジェクトのページでは出さない）', async ({
   page,
 }) => {

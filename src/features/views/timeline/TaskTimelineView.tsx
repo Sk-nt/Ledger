@@ -81,6 +81,8 @@ const OUTSIDE_NAME_MAX_DAYS = 2;
 /** 右に出す名前の、いちばん広い幅（px）と、帯との間・次の帯との間を合わせた幅（px） */
 const OUTSIDE_NAME_MAX_PX = 320;
 const OUTSIDE_NAME_GAP_PX = 14;
+/** 帯の右に出す名前の、左の余白（ml-1.5） */
+const OUTSIDE_NAME_MARGIN_PX = 6;
 /** 帯の中の、名前の左右の余白と帯どうしのすき間（px） */
 const BAR_PADDING_PX = 20;
 
@@ -143,16 +145,20 @@ const collisionDetection: CollisionDetection = (args) => {
 
 /**
  * 名前が帯に入らない短い帯なら、右の外に出す名前がふさぐ列の数。帯の中に入るなら 0
- * （2026-12-25 の依頼：短い帯の名前が読めるように）
+ * （2026-12-25 の依頼：短い帯の名前が読めるように）。
+ * 期日を過ぎたばかりで、名前が今日の列にかかるタスクは、今日から先に名前を出せるだけ空ける。
+ * 開いたときは今日が左端なので、空けないと名前の頭が切れる
  */
-function outsideNameColumns(task: Task, dayPx: number): number {
+function outsideNameColumns(task: Task, dayPx: number, today: DateOnly): number {
   const span = taskSpan(task);
   if (span === null) return 0;
   const length = differenceInCalendarDays(parseDateOnly(span.end), parseDateOnly(span.start)) + 1;
   if (length > OUTSIDE_NAME_MAX_DAYS) return 0;
   const name = textWidth(displayTitle(task), '500 12px');
   if (name + BAR_PADDING_PX <= length * dayPx) return 0;
-  return Math.ceil((Math.min(name, OUTSIDE_NAME_MAX_PX) + OUTSIDE_NAME_GAP_PX) / dayPx);
+  const columns = Math.ceil((Math.min(name, OUTSIDE_NAME_MAX_PX) + OUTSIDE_NAME_GAP_PX) / dayPx);
+  const daysLate = differenceInCalendarDays(parseDateOnly(today), parseDateOnly(span.end));
+  return daysLate >= 1 && daysLate <= columns ? daysLate - 1 + columns : columns;
 }
 
 /** 帯の見た目。色は barStyle で入れる */
@@ -305,7 +311,7 @@ function ResizeHandle({
 
 function TaskBar({
   segment,
-  nameOutside,
+  outsideNamePx,
   dimmed,
   statuses,
   hintId,
@@ -314,8 +320,8 @@ function TaskBar({
   onStepRow,
 }: {
   segment: WeekSegment;
-  /** 名前が帯に入らないので、帯の右に出す */
-  nameOutside: boolean;
+  /** 名前が帯に入らないときに、帯の右で名前に使える幅（px）。帯の中に出すなら 0 */
+  outsideNamePx: number;
   /** 動かしている間は、元の帯を薄くする（端のつまみのときも） */
   dimmed: boolean;
   statuses: readonly StatusDef[];
@@ -326,6 +332,9 @@ function TaskBar({
   onStepRow: (task: Task, step: number) => void;
 }) {
   const { task } = segment;
+  const nameOutside = outsideNamePx > 0;
+  // 名前は、横にスクロールしても、見えている左端に付いてくる
+  const nameStick = { left: `calc(${String(LABEL_WIDTH)}rem + 0.5rem)` };
   const color = useTaskColor()(task);
   const { setNodeRef, attributes, listeners, isDragging } = useDraggable({
     id: `move:${task.id}`,
@@ -380,18 +389,20 @@ function TaskBar({
           )}
         >
           {nameOutside ? (
+            // 名前が動ける範囲。何もない所を押しても、帯は反応しない
             <span
-              style={{ maxWidth: OUTSIDE_NAME_MAX_PX }}
-              className="absolute top-0 left-full ml-1.5 w-max truncate leading-6 [text-decoration-line:inherit]"
+              style={{ width: outsideNamePx }}
+              className="pointer-events-none absolute top-0 left-full ml-1.5 leading-6 [text-decoration-line:inherit]"
             >
-              {displayTitle(task)}
+              <span
+                style={{ ...nameStick, maxWidth: `min(100%, ${String(OUTSIDE_NAME_MAX_PX)}px)` }}
+                className="pointer-events-auto sticky block w-max truncate"
+              >
+                {displayTitle(task)}
+              </span>
             </span>
           ) : (
-            // 長い帯の名前は、横にスクロールしても、見えている左端に付いてくる
-            <span
-              style={{ left: `calc(${String(LABEL_WIDTH)}rem + 0.5rem)` }}
-              className="sticky max-w-full truncate"
-            >
+            <span style={nameStick} className="sticky max-w-full truncate">
               {displayTitle(task)}
             </span>
           )}
@@ -822,11 +833,11 @@ function ScrollTimeline({
   const nameColumns = useMemo(() => {
     const map = new Map<string, number>();
     for (const task of tasks) {
-      const columns = outsideNameColumns(task, dayPx);
+      const columns = outsideNameColumns(task, dayPx, today);
       if (columns > 0) map.set(task.id, columns);
     }
     return map;
-  }, [tasks, dayPx]);
+  }, [tasks, dayPx, today]);
   // 名前が次の帯に重なるときは、次の帯を下の段に置く
   const layouts = useMemo(
     () =>
@@ -1114,7 +1125,10 @@ function ScrollTimeline({
                     <TaskBar
                       key={segment.task.id}
                       segment={segment}
-                      nameOutside={nameColumns.has(segment.task.id)}
+                      outsideNamePx={Math.max(
+                        0,
+                        (nameColumns.get(segment.task.id) ?? 0) * dayPx - OUTSIDE_NAME_MARGIN_PX,
+                      )}
                       dimmed={ghost?.task.id === segment.task.id}
                       statuses={statuses}
                       hintId={hintId}
