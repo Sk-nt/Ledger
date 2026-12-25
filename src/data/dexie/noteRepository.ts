@@ -1,5 +1,10 @@
 import { DomainError } from '../../domain/errors';
-import { folderDescendantIds, sortNotes } from '../../domain/notes';
+import {
+  folderDescendantIds,
+  pageOrderChanges,
+  settleParents,
+  sortNotes,
+} from '../../domain/notes';
 import { nextOrder, sortByOrder } from '../../domain/order';
 import type { Note, NoteFolder } from '../../domain/types';
 import { requireName } from '../../domain/validation';
@@ -20,12 +25,26 @@ function uniqueIds(ids: readonly string[]): string[] {
 }
 
 export function createNoteRepository(db: KinariDB, deps: RepositoryDeps): NoteRepository {
+  /** ゴミ箱のものも含む全部。ページの親は、いつもふつうのノートにそろえる */
+  async function allNotes(): Promise<Note[]> {
+    return settleParents(await db.notes.toArray());
+  }
+
+  /** 1 件読む。親がページになっているときだけ、全部を読んで親をそろえる */
+  async function getSettled(id: string): Promise<Note | undefined> {
+    const note = await db.notes.get(id);
+    if (note?.parentId == null) return note;
+    const parent = await db.notes.get(note.parentId);
+    if (parent?.parentId == null) return note;
+    return (await allNotes()).find((other) => other.id === id);
+  }
+
   async function list(): Promise<Note[]> {
-    return sortNotes((await db.notes.toArray()).filter((note) => note.deletedAt == null));
+    return sortNotes((await allNotes()).filter((note) => note.deletedAt == null));
   }
 
   async function listDeleted(): Promise<Note[]> {
-    return (await db.notes.toArray())
+    return (await allNotes())
       .filter((note) => note.deletedAt != null)
       .sort((a, b) => (b.deletedAt ?? '').localeCompare(a.deletedAt ?? ''));
   }
@@ -38,7 +57,7 @@ export function createNoteRepository(db: KinariDB, deps: RepositoryDeps): NoteRe
    * 複製したノートやテンプレートなど、残る本文でも使っている写真・PDF は、消さずにそちらのものにする
    */
   async function hardDelete(ids: readonly string[]): Promise<number> {
-    const all = await db.notes.toArray();
+    const all = await allNotes();
     const targets = new Set<string>();
     for (const id of ids) {
       if (!all.some((note) => note.id === id)) continue;
@@ -66,7 +85,7 @@ export function createNoteRepository(db: KinariDB, deps: RepositoryDeps): NoteRe
   async function createOne(input: NoteInput): Promise<Note> {
     if (input.parentId != null) {
       // ページの下にはページを作らない（親はふつうのノートだけ）
-      const parent = await db.notes.get(input.parentId);
+      const parent = await getSettled(input.parentId);
       if (!parent) throw new DomainError('not-found', '親のノートが見つかりません');
       if (parent.parentId != null) {
         throw new DomainError('validation', 'ページの中にはページを作れません');
@@ -94,20 +113,21 @@ export function createNoteRepository(db: KinariDB, deps: RepositoryDeps): NoteRe
     if (!current) throw new DomainError('not-found', 'ノートが見つかりません');
     if (patch.parentId != null && patch.parentId !== current.parentId) {
       // 移す先は、ゴミ箱にないふつうのノート。ページを持つノートは、ページにできない
-      const parent = await db.notes.get(patch.parentId);
+      const parent = await getSettled(patch.parentId);
       if (!parent || parent.deletedAt != null) {
         throw new DomainError('not-found', '親のノートが見つかりません');
       }
       if (parent.parentId != null || parent.id === id) {
         throw new DomainError('validation', 'ページの中にはページを作れません');
       }
-      const hasPages = await db.notes.filter((other) => other.parentId === id).count();
-      if (hasPages > 0) {
+      if ((await allNotes()).some((other) => other.parentId === id)) {
         throw new DomainError('validation', 'ページを持つノートは、ページにできません');
       }
     }
     const next = mergeDefined<Note>(current, patch);
     if (patch.taskIds !== undefined) next.taskIds = uniqueIds(patch.taskIds);
+    // 別のノートへ移したページは、移した先の並びの後ろに置く
+    if (patch.parentId !== undefined && patch.parentId !== current.parentId) next.pageOrder = null;
     next.updatedAt = timestamp(deps);
     await db.notes.put(next);
     return next;
@@ -115,12 +135,11 @@ export function createNoteRepository(db: KinariDB, deps: RepositoryDeps): NoteRe
 
   /** 1 件ゴミ箱に入れ、入れる前の中身を返す（トランザクションの中で呼ぶ） */
   async function removeOne(id: string, deletedAt: string): Promise<RemovedNotes> {
-    const note = await db.notes.get(id);
+    const all = await allNotes();
+    const note = all.find((other) => other.id === id);
     if (!note || note.deletedAt != null) return { notes: [], files: [], localFiles: [] };
     // ふつうのノートなら、その中のページもまとめてゴミ箱に入れる（同じ日時の印で、一緒に戻せる）
-    const pages = await db.notes
-      .filter((other) => other.parentId === id && other.deletedAt == null)
-      .toArray();
+    const pages = all.filter((other) => other.parentId === id && other.deletedAt == null);
     const notes = [note, ...pages];
     await db.notes.bulkPut(notes.map((n) => ({ ...n, deletedAt })));
     // 写真・PDF はノートと一緒に残るので、戻すときに入れ直すものはない
@@ -132,7 +151,7 @@ export function createNoteRepository(db: KinariDB, deps: RepositoryDeps): NoteRe
     listDeleted,
 
     async get(id) {
-      const note = await db.notes.get(id);
+      const note = await db.transaction('r', db.notes, () => getSettled(id));
       return note?.deletedAt == null ? note : undefined;
     },
 
@@ -154,7 +173,7 @@ export function createNoteRepository(db: KinariDB, deps: RepositoryDeps): NoteRe
         if (!note || note.deletedAt != null) return false;
         if (note.title.trim() !== '' || note.body.trim() !== '') return false;
         // ゴミ箱のページも、戻すときに親が要るので数える
-        if ((await db.notes.filter((other) => other.parentId === id).count()) > 0) return false;
+        if ((await allNotes()).some((other) => other.parentId === id)) return false;
         await hardDelete([id]);
         return true;
       });
@@ -187,6 +206,62 @@ export function createNoteRepository(db: KinariDB, deps: RepositoryDeps): NoteRe
       });
     },
 
+    arrangePages(ids) {
+      return db.transaction('rw', db.notes, async () => {
+        const all = await allNotes();
+        const byId = new Map(all.map((note) => [note.id, note]));
+        const arranged = ids.map((id) => {
+          const note = byId.get(id);
+          if (!note || note.deletedAt != null) {
+            throw new DomainError('not-found', '並び替えるページが見つかりません');
+          }
+          return note;
+        });
+        const [main, ...pages] = arranged;
+        if (main === undefined) return;
+        const root = main.parentId == null ? main : byId.get(main.parentId);
+        if (!root || root.deletedAt != null) {
+          throw new DomainError('not-found', '親のノートが見つかりません');
+        }
+        if (pages.some((page) => page.id !== root.id && page.parentId !== root.id)) {
+          throw new DomainError('validation', '別のノートのページは並び替えられません');
+        }
+        const orders = pageOrderChanges(pages);
+        if (main.id === root.id) {
+          // 並びだけの変更。中身は変えていないので、更新日時はそのままにする
+          await db.notes.bulkPut(
+            pages.flatMap((page) => {
+              const pageOrder = orders.get(page.id);
+              return pageOrder === undefined ? [] : [{ ...page, pageOrder }];
+            }),
+          );
+          return;
+        }
+        // メインページの入れ替え。ゴミ箱のページも、戻したときに出てくるよう新しい親に付け替える
+        const updatedAt = timestamp(deps);
+        const others = all.filter(
+          (note) => note.id !== main.id && (note.id === root.id || note.parentId === root.id),
+        );
+        await db.notes.bulkPut([
+          {
+            ...main,
+            parentId: null,
+            pageOrder: null,
+            folderId: root.folderId,
+            pinned: root.pinned === true,
+            updatedAt,
+          },
+          ...others.map((note) => ({
+            ...note,
+            parentId: main.id,
+            pageOrder: orders.get(note.id) ?? note.pageOrder ?? null,
+            ...(note.id === root.id ? { folderId: null, pinned: false } : {}),
+            updatedAt,
+          })),
+        ]);
+      });
+    },
+
     removeMany(ids) {
       return db.transaction('rw', db.notes, async () => {
         // まとめて入れたものは同じ日時の印にする（ゴミ箱から一緒に戻せる）
@@ -215,7 +290,7 @@ export function createNoteRepository(db: KinariDB, deps: RepositoryDeps): NoteRe
 
     restoreDeleted(ids) {
       return db.transaction('rw', db.notes, async () => {
-        const all = await db.notes.toArray();
+        const all = await allNotes();
         const byId = new Map(all.map((note) => [note.id, note]));
         const restoring = new Set<string>();
         for (const id of ids) {

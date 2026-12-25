@@ -17,6 +17,8 @@ const MAX_TABS = 30;
 interface NoteTabsState {
   tabs: NoteTab[];
   open: (rootId: ID, noteId: ID) => void;
+  /** メインページを入れ替えたノートのタブを、同じ場所のまま新しいメインページのものにする */
+  moveRoot: (from: ID, to: ID) => void;
   close: (rootId: ID) => void;
 }
 
@@ -42,6 +44,12 @@ export const noteTabsStore = createStore<NoteTabsState>()(
             ? { tabs: tabs.map((tab) => (tab.rootId === rootId ? { rootId, noteId } : tab)) }
             : { tabs: [...tabs, { rootId, noteId }].slice(-MAX_TABS) },
         );
+      },
+      moveRoot: (from, to) => {
+        set(({ tabs }) => {
+          const kept = tabs.filter((tab) => tab.rootId !== to);
+          return { tabs: kept.map((tab) => (tab.rootId === from ? { ...tab, rootId: to } : tab)) };
+        });
       },
       close: (rootId) => {
         set(({ tabs }) => ({ tabs: tabs.filter((tab) => tab.rootId !== rootId) }));

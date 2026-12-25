@@ -726,7 +726,7 @@ test('開いたフォルダの名前を、見出しの欄でその場で変え�
   await expect(name).toHaveValue('夏の旅行');
 });
 
-test('ページは本文の下の ‹ › で移れ、右のパネルの右クリックで名前の変更・削除ができる', async ({
+test('ページは本文の上の ‹ › で移れ、右のパネルの右クリックで名前の変更・削除ができる', async ({
   page,
 }) => {
   await page
@@ -751,9 +751,13 @@ test('ページは本文の下の ‹ › で移れ、右のパネルの右ク�
     );
   }
 
-  // 本文の下の中央の ‹ ›（いまは 3 ページのうちの 3 つ目）
+  // 本文の上の ‹ ›（いまは 3 ページのうちの 3 つ目）
   const pager = page.getByRole('navigation', { name: 'ページの移動' });
   await expect(pager.getByText('3 / 3')).toBeVisible();
+  const pagerBox = await pager.boundingBox();
+  const toolbarBox = await page.getByRole('toolbar', { name: '書式' }).boundingBox();
+  if (!pagerBox || !toolbarBox) throw new Error('位置がわかりません');
+  expect(pagerBox.y + pagerBox.height).toBeLessThanOrEqual(toolbarBox.y);
   await expect(pager.getByRole('button', { name: '次のページ' })).toBeDisabled();
   await pager.getByRole('button', { name: '前のページ「1 回目」' }).click();
   await expect(titleBox).toHaveValue('1 回目');
@@ -784,6 +788,96 @@ test('ページは本文の下の ‹ › で移れ、右のパネルの右ク�
   await expect(titleBox).toHaveValue('議事録');
   await expect(pager.getByText('1 / 2')).toBeVisible();
   await expectAccessible(page, 'ページの移動のあるノート');
+});
+
+test('ページはドラッグで並び替えられ、先頭に置くと確かめてからメインページになる', async ({
+  page,
+}) => {
+  await page
+    .getByRole('navigation', { name: 'メインメニュー' })
+    .getByRole('link', { name: 'ノート', exact: true })
+    .click();
+  await page.getByRole('button', { name: '新しいノート' }).first().click();
+  const titleBox = page.getByRole('textbox', { name: 'ノートのタイトル' });
+  await expect(titleBox).toBeFocused();
+  await page.keyboard.type('手順書');
+  await page.keyboard.press('Enter');
+  const pages = page
+    .getByRole('complementary', { name: 'ノートの設定' })
+    .getByRole('region', { name: 'ページ' });
+  const links = pages.getByRole('list', { name: 'ページの一覧' }).getByRole('link');
+  const link = (name: string) => links.filter({ hasText: name });
+  for (const name of ['甲', '乙', '丙']) {
+    await pages.getByRole('button', { name: 'ページを追加' }).click();
+    await expect(titleBox).toHaveValue('');
+    await expect(titleBox).toBeFocused();
+    await page.keyboard.type(name);
+    await page.keyboard.press('Enter');
+    await expect(link(name)).toBeVisible();
+  }
+  await expect(links).toHaveText(['手順書', '甲', '乙', '丙']);
+
+  // ページどうしの並び替えは、確かめずにそのまま変わる。開いているページは変わらない
+  await drag(page, link('丙'), link('甲'));
+  await expect(links).toHaveText(['手順書', '丙', '甲', '乙']);
+  await expect(page.getByRole('alertdialog')).toHaveCount(0);
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  await expect(titleBox).toHaveValue('丙');
+  await page.reload();
+  await expect(links).toHaveText(['手順書', '丙', '甲', '乙']);
+
+  // 右クリックからも動かせる（ドラッグできないとき）
+  await link('乙').click({ button: 'right' });
+  await page.getByRole('menuitem', { name: '1 つ上へ' }).click();
+  await expect(links).toHaveText(['手順書', '丙', '乙', '甲']);
+
+  // 先頭に置くと確かめる。キャンセルすると変わらない
+  await drag(page, link('乙'), link('手順書'));
+  const confirm = page.getByRole('alertdialog', { name: '「乙」をメインページにする' });
+  await expect(confirm).toContainText('いまのメインページ「手順書」は、その中のページになります');
+  await expectAccessible(page, 'メインページにする前の確認');
+  await confirm.getByRole('button', { name: 'キャンセル' }).click();
+  await expect(confirm).toBeHidden();
+  await expect(links).toHaveText(['手順書', '丙', '乙', '甲']);
+
+  // メインページにすると、一覧にもタブにもその名前で出る
+  await drag(page, link('乙'), link('手順書'));
+  await confirm.getByRole('button', { name: 'メインページにする' }).click();
+  await expect(links).toHaveText(['乙', '手順書', '丙', '甲']);
+  const tabs = page.getByRole('navigation', { name: '開いているノート' });
+  await expect(tabs.getByRole('link')).toHaveText(['乙']);
+  await page.getByRole('button', { name: '元に戻す' }).click();
+  await expect(links).toHaveText(['手順書', '丙', '乙', '甲']);
+  await expect(tabs.getByRole('link')).toHaveText(['手順書']);
+
+  // いまのメインページを下へ動かしても、次のページがメインページになるので確かめる
+  await drag(page, link('手順書'), link('丙'));
+  await page
+    .getByRole('alertdialog', { name: '「丙」をメインページにする' })
+    .getByRole('button', { name: 'メインページにする' })
+    .click();
+  await expect(links).toHaveText(['丙', '手順書', '乙', '甲']);
+  await (await menu(page, 'notes')).getByRole('link', { name: /^すべてのノート/ }).click();
+  await expect(
+    page.getByRole('list', { name: 'すべてのノートのノート' }).getByRole('link'),
+  ).toHaveCount(1);
+  await expect(page.getByRole('list', { name: 'すべてのノートのノート' })).toContainText('丙');
+});
+
+test('本文は枠で囲まず上下の線だけで区切り、左右の端まで使う', async ({ page }) => {
+  await (await menu(page, 'notes')).getByRole('link', { name: /^すべてのノート/ }).click();
+  const main = page.getByRole('main');
+  await main.getByRole('button', { name: '新しいノート' }).first().click();
+  const body = page.getByRole('textbox', { name: '本文', exact: true });
+  await expect(body).toBeVisible();
+  const [bodyBox, mainBox, panelBox] = await Promise.all([
+    body.boundingBox(),
+    main.boundingBox(),
+    page.getByRole('complementary', { name: 'ノートの設定' }).boundingBox(),
+  ]);
+  if (!bodyBox || !mainBox || !panelBox) throw new Error('位置がわかりません');
+  expect(Math.abs(bodyBox.x - mainBox.x)).toBeLessThan(1);
+  expect(Math.abs(bodyBox.x + bodyBox.width - panelBox.x)).toBeLessThan(1);
 });
 
 test('消したノートはゴミ箱に入り、ページごと元に戻せる', async ({ page }) => {

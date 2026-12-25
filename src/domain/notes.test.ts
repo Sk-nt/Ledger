@@ -9,8 +9,10 @@ import {
   noteTitle,
   notesForTask,
   notesOfPreviousRun,
+  pageOrderChanges,
   pagesOf,
   rootNoteOf,
+  settleParents,
   sortNotes,
   topLevelNotes,
 } from './notes';
@@ -154,6 +156,59 @@ describe('ページ', () => {
   it('ノートのページを、作った順に並べる', () => {
     expect(pagesOf('root', all).map((n) => n.id)).toEqual(['p1', 'p2']);
     expect(pagesOf('other', all)).toEqual([]);
+  });
+
+  it('並び替えたページは並び順で、並び替えていないページはその後ろに作った順で並べる', () => {
+    const moved = note('p3', { parentId: 'root', pageOrder: 2048 });
+    const top = note('p4', { parentId: 'root', pageOrder: 1024 });
+    expect(pagesOf('root', [...all, moved, top]).map((n) => n.id)).toEqual([
+      'p4',
+      'p3',
+      'p1',
+      'p2',
+    ]);
+  });
+
+  it('1 件だけ動かしたときは、その 1 件の並び順だけを変える', () => {
+    const [a, b, c] = [1024, 2048, 3072].map((pageOrder, i) => note(`n${String(i)}`, { pageOrder }));
+    if (!a || !b || !c) throw new Error('ページがありません');
+    expect([...pageOrderChanges([a, b, c])]).toEqual([]);
+    expect([...pageOrderChanges([c, a, b])]).toEqual([['n2', 0]]);
+    expect([...pageOrderChanges([b, c, a])]).toEqual([['n0', 4096]]);
+    const last = note('n3', { pageOrder: 4096 });
+    expect([...pageOrderChanges([a, last, b, c])]).toEqual([['n3', 1536]]);
+  });
+
+  it('並び順のないページがあるときや、間が詰まったときは、全部を振り直す', () => {
+    expect([...pageOrderChanges([second, first])]).toEqual([
+      ['p2', 1024],
+      ['p1', 2048],
+    ]);
+    const low = note('a', { pageOrder: 1 });
+    const high = note('b', { pageOrder: 1 + Number.EPSILON });
+    const between = note('c', { pageOrder: 9 });
+    expect([...pageOrderChanges([low, between, high]).keys()]).toEqual(['a', 'c', 'b']);
+  });
+
+  it('ページの下のページは、いちばん上のノートのページとして扱う', () => {
+    const deep = note('deep', { parentId: 'p1' });
+    const settled = settleParents([...all, deep]);
+    expect(pagesOf('root', settled).map((n) => n.id)).toEqual(['deep', 'p1', 'p2']);
+    // 変える必要のないものは、そのまま返す
+    expect(settled[0]).toBe(root);
+  });
+
+  it('互いに親になっていても、1 件が一覧に出て、残りはそのページになる', () => {
+    const loop = [
+      note('b', { parentId: 'a' }),
+      note('a', { parentId: 'b' }),
+      note('c', { parentId: 'b' }),
+      note('self', { parentId: 'self' }),
+      note('lost', { parentId: 'gone' }),
+    ];
+    const settled = settleParents(loop);
+    expect(settled.map((n) => n.parentId)).toEqual(['a', null, 'a', null, 'gone']);
+    expect(topLevelNotes(settled).map((n) => n.id)).toEqual(['a', 'self']);
   });
 
   it('ページの親のノートを探す（ふつうのノートはそれ自身）', () => {

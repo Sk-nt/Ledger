@@ -463,7 +463,7 @@ test('本文の外からのドラッグでまとめて選び、そのままの�
   await writeMixedNote(page);
   await expect(body.getByRole('checkbox', { name: '済んだこと' })).toBeChecked();
 
-  // 本文の枠の左の外から、枠の下の外まで
+  // 本文の左の余白から、本文の下の外まで
   const first = await item.boundingBox();
   const frame = await page.getByRole('main').boundingBox();
   if (!first || !frame) throw new Error('位置がわかりません');

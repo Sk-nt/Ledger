@@ -55,7 +55,7 @@ function taskName(task: Task): string {
 
 /** ノートを 1 件開いて編集する画面 */
 const PAGE_NAV_CLASS =
-  'inline-flex size-9 items-center justify-center rounded-full text-ink-muted ring-1 ring-line hover:bg-paper-sunken hover:text-ink disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:bg-transparent';
+  'inline-flex size-7 items-center justify-center rounded-full text-ink-muted ring-1 ring-line hover:bg-paper-sunken hover:text-ink disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:bg-transparent';
 
 export function NotePage() {
   const { noteId } = useParams();
@@ -336,45 +336,85 @@ function NoteEditor({
       {/* 画面の見出し（読み上げ用）。見た目は上のバーのタイトルの入力欄が兼ねる */}
       <h1 className="sr-only">{note.title.trim() === '' ? '無題のノート' : note.title}</h1>
 
-      {/* 本文は画面いっぱいに広げ、長いときは本文の中だけをスクロールする */}
-      <div className="flex min-w-0 flex-1 flex-col gap-2 p-3 sm:p-4">
+      {/* 本文は左右の端まで広げ（2026-12-25 の依頼）、長いときは本文の中だけをスクロールする */}
+      <div className="flex min-w-0 flex-1 flex-col gap-2 py-3">
         {/* パンくずリスト：すべてのノート › フォルダ › 親のノート › このノート（2026-12-17 の依頼） */}
-        <nav aria-label="パンくずリスト" className="min-w-0 text-xs text-ink-muted">
-          <ol className="flex flex-wrap items-center gap-x-1.5 gap-y-1">
-            <li>
-              <Link to="/notes" className="hover:text-ink hover:underline">
-                すべてのノート
-              </Link>
-            </li>
-            {path.map((folder) => (
-              <li key={folder.id} className="flex items-center gap-1.5">
-                <span aria-hidden="true">›</span>
-                <Link to={`/notes/folders/${folder.id}`} className="hover:text-ink hover:underline">
-                  {folder.name}
+        <div className="flex items-center gap-3 px-4 sm:px-6">
+          <nav aria-label="パンくずリスト" className="min-w-0 flex-1 text-xs text-ink-muted">
+            <ol className="flex flex-wrap items-center gap-x-1.5 gap-y-1">
+              <li>
+                <Link to="/notes" className="hover:text-ink hover:underline">
+                  すべてのノート
                 </Link>
               </li>
-            ))}
-            {parent && (
-              <li className="flex items-center gap-1.5">
+              {path.map((folder) => (
+                <li key={folder.id} className="flex items-center gap-1.5">
+                  <span aria-hidden="true">›</span>
+                  <Link to={`/notes/folders/${folder.id}`} className="hover:text-ink hover:underline">
+                    {folder.name}
+                  </Link>
+                </li>
+              ))}
+              {parent && (
+                <li className="flex items-center gap-1.5">
+                  <span aria-hidden="true">›</span>
+                  <Link to={`/notes/${parent.id}`} className="hover:text-ink hover:underline">
+                    {noteTitle(parent)}
+                  </Link>
+                </li>
+              )}
+              <li className="flex min-w-0 items-center gap-1.5">
                 <span aria-hidden="true">›</span>
-                <Link to={`/notes/${parent.id}`} className="hover:text-ink hover:underline">
-                  {noteTitle(parent)}
-                </Link>
+                <span aria-current="page" className="truncate font-medium text-ink">
+                  {noteTitle(note)}
+                </span>
               </li>
-            )}
-            <li className="flex min-w-0 items-center gap-1.5">
-              <span aria-hidden="true">›</span>
-              <span aria-current="page" className="truncate font-medium text-ink">
-                {noteTitle(note)}
+            </ol>
+          </nav>
+          {/* 前後のページへ移るボタン（本文の上の右端。2026-12-25 の依頼）。ページがあるノートだけ */}
+          {sequence.length > 1 && (
+            <nav aria-label="ページの移動" className="flex shrink-0 items-center gap-2">
+              <button
+                type="button"
+                disabled={prevPage === undefined}
+                aria-label={
+                  prevPage === undefined ? '前のページ' : `前のページ「${noteTitle(prevPage)}」`
+                }
+                title={prevPage === undefined ? undefined : noteTitle(prevPage)}
+                onClick={() => {
+                  if (prevPage) void navigate(`/notes/${prevPage.id}`);
+                }}
+                className={PAGE_NAV_CLASS}
+              >
+                <ChevronLeft aria-hidden="true" className="size-4" />
+              </button>
+              <span className="min-w-12 text-center text-xs text-ink-muted tabular-nums">
+                {`${String(pageIndex + 1)} / ${String(sequence.length)}`}
               </span>
-            </li>
-          </ol>
-        </nav>
-        <NoteConflictBar
-          note={note}
-          notes={notes}
-          onSaveBody={() => bodyRef.current?.saveNow() ?? Promise.resolve(true)}
-        />
+              <button
+                type="button"
+                disabled={nextPage === undefined}
+                aria-label={
+                  nextPage === undefined ? '次のページ' : `次のページ「${noteTitle(nextPage)}」`
+                }
+                title={nextPage === undefined ? undefined : noteTitle(nextPage)}
+                onClick={() => {
+                  if (nextPage) void navigate(`/notes/${nextPage.id}`);
+                }}
+                className={PAGE_NAV_CLASS}
+              >
+                <ChevronRight aria-hidden="true" className="size-4" />
+              </button>
+            </nav>
+          )}
+        </div>
+        <div className="shrink-0 px-4 empty:hidden sm:px-6">
+          <NoteConflictBar
+            note={note}
+            notes={notes}
+            onSaveBody={() => bodyRef.current?.saveNow() ?? Promise.resolve(true)}
+          />
+        </div>
         <RichTextEditor
           ref={bodyRef}
           stored={note.body}
@@ -389,45 +429,6 @@ function NoteEditor({
           onCreateTask={createTaskFrom}
           lineTasks={{ create: createLineTasks, chipOf, open: openTask }}
         />
-        {/* 前後のページへ移るボタン（本文の下の中央。2026-12-18 の依頼）。ページがあるノートだけ */}
-        {sequence.length > 1 && (
-          <nav
-            aria-label="ページの移動"
-            className="flex shrink-0 items-center justify-center gap-3"
-          >
-            <button
-              type="button"
-              disabled={prevPage === undefined}
-              aria-label={
-                prevPage === undefined ? '前のページ' : `前のページ「${noteTitle(prevPage)}」`
-              }
-              title={prevPage === undefined ? undefined : noteTitle(prevPage)}
-              onClick={() => {
-                if (prevPage) void navigate(`/notes/${prevPage.id}`);
-              }}
-              className={PAGE_NAV_CLASS}
-            >
-              <ChevronLeft aria-hidden="true" className="size-5" />
-            </button>
-            <span className="min-w-12 text-center text-xs text-ink-muted tabular-nums">
-              {`${String(pageIndex + 1)} / ${String(sequence.length)}`}
-            </span>
-            <button
-              type="button"
-              disabled={nextPage === undefined}
-              aria-label={
-                nextPage === undefined ? '次のページ' : `次のページ「${noteTitle(nextPage)}」`
-              }
-              title={nextPage === undefined ? undefined : noteTitle(nextPage)}
-              onClick={() => {
-                if (nextPage) void navigate(`/notes/${nextPage.id}`);
-              }}
-              className={PAGE_NAV_CLASS}
-            >
-              <ChevronRight aria-hidden="true" className="size-5" />
-            </button>
-          </nav>
-        )}
       </div>
 
       {/* 閉じていても描いて隠しておく（開くときは見せて動かすだけ。2026-12-24 の依頼） */}

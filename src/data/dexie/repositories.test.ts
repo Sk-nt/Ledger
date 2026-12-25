@@ -3,7 +3,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { DomainError, type DomainErrorCode } from '../../domain/errors';
 import { MAX_SUBTASK_DEPTH } from '../../domain/hierarchy';
 import { DAILY_SNAPSHOTS } from '../../domain/snapshots';
-import type { ID, StatusDef, Task } from '../../domain/types';
+import { pagesOf } from '../../domain/notes';
+import type { ID, Note, StatusDef, Task } from '../../domain/types';
 import { createId, derivedId } from '../../lib/id';
 import type { Repositories } from '../repositories';
 import { SCHEMA_VERSION, createDexieRepositories, openKinariDB, type KinariDB } from './index';
@@ -1027,6 +1028,90 @@ describe('ノートのページと写真・PDF', () => {
     await expectDomainError(repos.notes.update(a.id, { parentId: page.id }), 'validation');
     await expectDomainError(repos.notes.update(b.id, { parentId: a.id }), 'validation');
     await expectDomainError(repos.notes.update(page.id, { parentId: 'gone' }), 'not-found');
+  });
+
+  describe('ページの並び替え', () => {
+    async function threePages() {
+      const folder = await repos.noteFolders.create({ name: '仕事', parentId: null });
+      const root = await repos.notes.create({ title: '親', folderId: folder.id });
+      await repos.notes.update(root.id, { pinned: true });
+      const pages: Note[] = [];
+      for (const title of ['甲', '乙', '丙']) {
+        advance(1000);
+        pages.push(await repos.notes.create({ title, parentId: root.id }));
+      }
+      const [first, second, third] = pages;
+      if (!first || !second || !third) throw new Error('ページがありません');
+      advance(1000);
+      return { folder, root, first, second, third };
+    }
+    const titlesOf = async (rootId: ID) =>
+      pagesOf(rootId, await repos.notes.list()).map((page) => page.title);
+
+    it('この順に並び、更新日時は変わらない。あとから作ったページは後ろに付く', async () => {
+      const { root, first, second, third } = await threePages();
+      await repos.notes.arrangePages([root.id, third.id, first.id, second.id]);
+      expect(await titlesOf(root.id)).toEqual(['丙', '甲', '乙']);
+      expect((await repos.notes.get(third.id))?.updatedAt).toBe(third.updatedAt);
+      await repos.notes.create({ title: '丁', parentId: root.id });
+      expect(await titlesOf(root.id)).toEqual(['丙', '甲', '乙', '丁']);
+    });
+
+    it('先頭に置いたページがメインページになり、フォルダとピン留めを引き継ぐ。元の順で戻せる', async () => {
+      const { folder, root, first, second, third } = await threePages();
+      await repos.notes.arrangePages([second.id, root.id, first.id, third.id]);
+      expect(await repos.notes.get(second.id)).toMatchObject({
+        parentId: null,
+        folderId: folder.id,
+        pinned: true,
+      });
+      expect(await repos.notes.get(root.id)).toMatchObject({
+        parentId: second.id,
+        folderId: null,
+        pinned: false,
+      });
+      expect(await titlesOf(second.id)).toEqual(['親', '甲', '丙']);
+
+      await repos.notes.arrangePages([root.id, first.id, second.id, third.id]);
+      expect(await repos.notes.get(root.id)).toMatchObject({
+        parentId: null,
+        folderId: folder.id,
+        pinned: true,
+      });
+      expect(await titlesOf(root.id)).toEqual(['甲', '乙', '丙']);
+    });
+
+    it('入れ替える前にゴミ箱に入れたページは、戻すと新しいメインページの中に出る', async () => {
+      const { root, first, second, third } = await threePages();
+      const removed = await repos.notes.remove(third.id);
+      await repos.notes.arrangePages([first.id, root.id, second.id]);
+      await repos.notes.restoreDeleted([third.id]);
+      expect(await titlesOf(first.id)).toContain('丙');
+      // すぐの「元に戻す」は消す前の中身で戻すが、それでも同じノートの中に出る
+      await repos.notes.restore(removed);
+      expect(await titlesOf(first.id)).toContain('丙');
+    });
+
+    it('別のノートのページが混ざっているか、なくなったページがあれば、何も変えない', async () => {
+      const { root, first, second, third } = await threePages();
+      const other = await repos.notes.create({ title: '別' });
+      const page = await repos.notes.create({ title: '別のページ', parentId: other.id });
+      await expectDomainError(repos.notes.arrangePages([first.id, root.id, page.id]), 'validation');
+      await expectDomainError(repos.notes.arrangePages([first.id, 'gone']), 'not-found');
+      expect(await titlesOf(root.id)).toEqual([first.title, second.title, third.title]);
+    });
+
+    it('別のノートへ移したページは、移した先の後ろに付く', async () => {
+      const { root, first, second, third } = await threePages();
+      await repos.notes.arrangePages([root.id, third.id, first.id, second.id]);
+      const other = await repos.notes.create({ title: '別' });
+      await repos.notes.create({ title: '前からある', parentId: other.id });
+      advance(1000);
+      const late = await repos.notes.create({ title: '戊', parentId: root.id });
+      await repos.notes.arrangePages([root.id, late.id, third.id, first.id, second.id]);
+      await repos.notes.update(late.id, { parentId: other.id });
+      expect(await titlesOf(other.id)).toEqual(['前からある', '戊']);
+    });
   });
 
   it('何も書いていないノートだけを、ゴミ箱に入れずに消す', async () => {

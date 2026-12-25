@@ -206,11 +206,11 @@ export default function RichTextEditor({
 
   const content = needsConversion ? converted : first;
   if (content === null) {
-    // 変換を待つ間は、同じ大きさの空の枠だけを出す
+    // 変換を待つ間は、同じ大きさの空の欄だけを出す
     return (
       <div
         aria-busy="true"
-        className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-md border border-line bg-paper-raised"
+        className="flex min-h-0 flex-1 flex-col overflow-hidden border-y border-line"
       />
     );
   }
@@ -548,8 +548,9 @@ function EditorBody({
   }, []);
 
   return (
-    // 与えられた高さいっぱいに広げ、本文が長いときは書式のボタンを残したまま本文の中だけをスクロールする
-    <div className="relative flex min-h-0 flex-1 flex-col overflow-hidden rounded-md border border-line bg-paper-raised">
+    // 与えられた高さいっぱいに広げ、本文が長いときは書式のボタンを残したまま本文の中だけをスクロールする。
+    // 枠では囲まず、上下の線だけで区切る（2026-12-25 の依頼）
+    <div className="relative flex min-h-0 flex-1 flex-col overflow-hidden border-y border-line">
       <Toolbar
         editor={editor}
         onInsertFiles={onAddFile ? insertFiles : undefined}

@@ -177,6 +177,11 @@ export interface NoteRepository {
    * 1 つのトランザクションで行う。どちらかがないかゴミ箱にあれば、何も変えない
    */
   swapBodies(id: ID, otherId: ID): Promise<void>;
+  /**
+   * ノートとそのページを、ids の順に並べる（2026-12-25）。先頭がメインページになる。
+   * 先頭が今のメインページと違えば入れ替え、フォルダとピン留めを引き継ぐ（前のメインページはページになる）
+   */
+  arrangePages(ids: readonly ID[]): Promise<void>;
   /** まとめてゴミ箱に入れる。1 件でも失敗したら何も入れない。restore で全部戻せる */
   removeMany(ids: readonly ID[]): Promise<RemovedNotes>;
   subscribe(listener: Listener<Note[]>, onError?: ErrorListener): Unsubscribe;

@@ -1,3 +1,15 @@
+import {
+  DndContext,
+  MouseSensor,
+  TouchSensor,
+  closestCenter,
+  useSensor,
+  useSensors,
+  type Announcements,
+  type DragEndEvent,
+  type UniqueIdentifier,
+} from '@dnd-kit/core';
+import { SortableContext, arrayMove, verticalListSortingStrategy } from '@dnd-kit/sortable';
 import * as ContextMenu from '@radix-ui/react-context-menu';
 import {
   useEffect,
@@ -9,14 +21,17 @@ import {
 } from 'react';
 import { Link, useNavigate } from 'react-router';
 import {
+  ArrowDownIcon as ArrowDown,
   ArrowSquareOutIcon as Open,
+  ArrowUpIcon as ArrowUp,
+  FileTextIcon as MainPage,
   PencilSimpleIcon as Pencil,
   PlusIcon as Plus,
   TrashIcon as Trash2,
 } from '../../components/icons';
 import { ConfirmDialog } from '../../components/ui/ConfirmDialog';
 import { noteTitle, pagesOf, withoutTaskIds } from '../../domain/notes';
-import type { Note } from '../../domain/types';
+import type { ID, Note } from '../../domain/types';
 import { cx } from '../../lib/cx';
 import { useRepositories } from '../../state/repositoriesContext';
 import { excerpt } from './format';
@@ -24,10 +39,11 @@ import { createNoteAndOpen } from './noteActions';
 import { FolderNameDialog } from './FolderNameDialog';
 import { MENU_CONTENT_CLASS, MENU_ITEM_CLASS } from './folderActions';
 import { useMediaQuery } from '../../state/media';
-import { showToast } from '../../state/toastStore';
+import { showToast, showUndoToast } from '../../state/toastStore';
 import { reportActionError } from '../tasks/taskActions';
 import { removeNotesWithUndo } from './noteBulkActions';
 import { OVERLAY_SELECTOR, TYPING_SELECTOR } from './shortcutScope';
+import { SortablePage } from './SortablePage';
 
 /**
  * ページのコピー・切り取り（アプリの中だけ。2026-12-18）。貼り付けると、開いているノートのページとして
@@ -59,7 +75,8 @@ function pageTitle(note: Note, isRoot: boolean): string {
  * 右クリックで、開く・名前を変更・削除（2026-12-18 の依頼）。
  * ページ（サブノート）は、マウスのクリックで開き、Ctrl・⌘＋クリックで足し外し、Shift＋クリックで範囲を選ぶ
  * （Shift は、何も選んでいなければ開いているページからの範囲。Ctrl は押したページだけ）。選んでいるときは、Ctrl＋A・C・X・V、Delete、F2、Esc が使える。
- * クリックで開いた直後は一覧からフォーカスが外れるので、Ctrl＋C・X・V だけは入力欄の外ならどこでも受ける
+ * クリックで開いた直後は一覧からフォーカスが外れるので、Ctrl＋C・X・V だけは入力欄の外ならどこでも受ける。
+ * ドラッグで並び替え、先頭に置いたものをメインページにする（メインページが変わるときだけ確かめる。2026-12-25 の依頼）
  */
 export function NotePages({
   root,
@@ -73,7 +90,22 @@ export function NotePages({
   const repositories = useRepositories();
   const navigate = useNavigate();
   const pages = pagesOf(root.id, notes);
-  const items = [root, ...pages];
+  // 並び替えた直後、保存した並びが届くまでの間に見せる並び（元の並びに一瞬戻って見えないように）
+  const [arranging, setArranging] = useState<{ notes: readonly Note[]; ids: ID[] } | null>(null);
+  // 先頭が変わる並び替え。メインページにしてよいか確かめている間だけ入る
+  const [promoting, setPromoting] = useState<ID[] | null>(null);
+  const saved = [root, ...pages];
+  const items =
+    arranging !== null && arranging.notes === notes
+      ? arranging.ids.flatMap((id) => saved.find((item) => item.id === id) ?? [])
+      : saved;
+  const itemIds = items.map((item) => item.id);
+  const nextMain = notes.find((note) => note.id === promoting?.[0]);
+  const sensors = useSensors(
+    // クリックで開くのと区別するため、少し動かしてからつかむ。指は長押しでつかむ（ノートの一覧と同じ）
+    useSensor(MouseSensor, { activationConstraint: { distance: 5 } }),
+    useSensor(TouchSensor, { activationConstraint: { delay: 250, tolerance: 8 } }),
+  );
   const coarse = useMediaQuery('(pointer: coarse)');
   const [renaming, setRenaming] = useState<Note | null>(null);
   const [deleting, setDeleting] = useState<Note | null>(null);
@@ -86,6 +118,61 @@ export function NotePages({
   const pageIds = pages.map((page) => page.id);
   // 消えたページは選択から外す
   const selectedPages = pages.filter((page) => selected.has(page.id));
+
+  // 置いた直後のクリックでページを開かないようにする（リンクなので、ブラウザの移動を止める。NoteBoard と同じ）
+  const ignoreClickUntilRef = useRef(0);
+  useEffect(() => {
+    const blockClick = (event: globalThis.MouseEvent) => {
+      const onPage =
+        event.target instanceof Element && sectionRef.current?.contains(event.target) === true;
+      if (onPage && Date.now() < ignoreClickUntilRef.current) event.preventDefault();
+    };
+    window.addEventListener('click', blockClick, true);
+    return () => {
+      window.removeEventListener('click', blockClick, true);
+    };
+  }, []);
+  const ignoreNextClick = () => {
+    ignoreClickUntilRef.current = Date.now() + 400;
+  };
+
+  /** この順に並べる。先頭（メインページ）が変わるときは、先に確かめる */
+  function arrange(ids: ID[]) {
+    if (ids[0] !== root.id) {
+      setPromoting(ids);
+      return;
+    }
+    setArranging({ notes, ids });
+    repositories.notes.arrangePages(ids).catch((error: unknown) => {
+      setArranging(null);
+      reportActionError(error, 'ページを並び替えられませんでした。もう一度お試しください');
+    });
+  }
+
+  function handleDragEnd({ active, over }: DragEndEvent) {
+    ignoreNextClick();
+    if (over === null || over.id === active.id) return;
+    const from = itemIds.indexOf(String(active.id));
+    const to = itemIds.indexOf(String(over.id));
+    if (from >= 0 && to >= 0) arrange(arrayMove(itemIds, from, to));
+  }
+
+  const nameOf = (id: UniqueIdentifier) => {
+    const item = saved.find((note) => note.id === id);
+    return item === undefined ? 'ページ' : `「${pageTitle(item, item.id === root.id)}」`;
+  };
+  const placeOf = (id: UniqueIdentifier) =>
+    `${String(itemIds.indexOf(String(id)) + 1)} 番目（全部で ${String(itemIds.length)} 件）`;
+  const announcements: Announcements = {
+    onDragStart: ({ active }) => `${nameOf(active.id)}を持ち上げました。`,
+    onDragOver: ({ active, over }) =>
+      over === null ? undefined : `${nameOf(active.id)}を ${placeOf(over.id)}に動かしています。`,
+    onDragEnd: ({ active, over }) =>
+      over === null
+        ? `${nameOf(active.id)}を元の場所に戻しました。`
+        : `${nameOf(active.id)}を ${placeOf(over.id)}に置きました。`,
+    onDragCancel: ({ active }) => `移動を取り消し、${nameOf(active.id)}を元の場所に戻しました。`,
+  };
 
   function handlePageClick(event: MouseEvent<HTMLAnchorElement>, id: string) {
     // 指のタップとキーボードの Enter は、これまでどおり開く
@@ -298,103 +385,155 @@ export function NotePages({
       {pages.length === 0 ? (
         <p className="text-xs text-ink-muted">ページはまだありません。</p>
       ) : (
-        <ul
-          aria-label="ページの一覧"
-          className="-mx-1 min-h-0 flex-1 space-y-1 overflow-y-auto px-1 py-0.5"
+        <DndContext
+          sensors={sensors}
+          collisionDetection={closestCenter}
+          onDragStart={() => {
+            ignoreClickUntilRef.current = Number.POSITIVE_INFINITY;
+          }}
+          onDragEnd={handleDragEnd}
+          onDragCancel={ignoreNextClick}
+          accessibility={{ announcements }}
         >
-          {items.map((item) => {
-            const isRoot = item.id === root.id;
-            const isCurrent = item.id === current.id;
-            const isSelected = !isRoot && selected.has(item.id);
-            // 選んだページの上で右クリックしたら、選んだものをまとめて消す
-            const removesSelection = isSelected && selectedPages.length > 1;
-            const preview = excerpt(item.body, 60);
-            return (
-              <li key={item.id}>
-                <ContextMenu.Root>
-                  <ContextMenu.Trigger asChild disabled={coarse}>
-                    <Link
-                      to={`/notes/${item.id}`}
-                      aria-current={isCurrent ? 'page' : undefined}
-                      data-page-id={isRoot ? undefined : item.id}
-                      // クリックで開く。Ctrl・Shift を押しながらのクリックでページを選ぶ
-                      onClick={
-                        isRoot
-                          ? undefined
-                          : (event) => {
-                              handlePageClick(event, item.id);
+          <SortableContext items={itemIds} strategy={verticalListSortingStrategy}>
+            <ul
+              aria-label="ページの一覧"
+              className="-mx-1 min-h-0 flex-1 space-y-1 overflow-y-auto px-1 py-0.5"
+            >
+              {items.map((item, index) => {
+                const isRoot = item.id === root.id;
+                const isCurrent = item.id === current.id;
+                const isSelected = !isRoot && selected.has(item.id);
+                // 選んだページの上で右クリックしたら、選んだものをまとめて消す
+                const removesSelection = isSelected && selectedPages.length > 1;
+                const preview = excerpt(item.body, 60);
+                return (
+                  <SortablePage key={item.id} id={item.id}>
+                    {(listeners) => (
+                      <ContextMenu.Root>
+                        <ContextMenu.Trigger asChild disabled={coarse}>
+                          <Link
+                            to={`/notes/${item.id}`}
+                            aria-current={isCurrent ? 'page' : undefined}
+                            data-page-id={isRoot ? undefined : item.id}
+                            // ドラッグはマウスと指だけ（キーボードでは、右クリックのメニューから動かす）
+                            {...listeners}
+                            // クリックで開く。Ctrl・Shift を押しながらのクリックでページを選ぶ
+                            onClick={
+                              isRoot
+                                ? undefined
+                                : (event) => {
+                                    handlePageClick(event, item.id);
+                                  }
                             }
-                      }
-                      className={cx(
-                        'block rounded-md px-2.5 py-1.5 text-sm select-none',
-                        isSelected
-                          ? // 選んだページもグレーで見せる（青は使わない。2026-12-21 の依頼）
-                            'bg-paper-sunken text-ink ring-2 ring-ink-muted'
-                          : isCurrent
-                            ? 'bg-paper-sunken font-medium text-ink ring-1 ring-line'
-                            : 'text-ink hover:bg-paper-sunken',
-                        isCurrent && 'font-medium',
-                        !isRoot && 'ml-3',
-                      )}
-                    >
-                      <span className="block truncate">
-                        {pageTitle(item, isRoot)}
-                        {isSelected && <span className="sr-only">（選択中）</span>}
-                      </span>
-                      {preview !== '' && (
-                        <span className="mt-0.5 block truncate text-xs font-normal text-ink-muted">
-                          {preview}
-                        </span>
-                      )}
-                    </Link>
-                  </ContextMenu.Trigger>
-                  <ContextMenu.Portal>
-                    <ContextMenu.Content
-                      aria-label={`${isRoot ? 'ノート' : 'ページ'}「${pageTitle(item, isRoot)}」の操作`}
-                      collisionPadding={8}
-                      className={MENU_CONTENT_CLASS}
-                    >
-                      <ContextMenu.Item
-                        disabled={isCurrent}
-                        onSelect={() => {
-                          void navigate(`/notes/${item.id}`);
-                        }}
-                        className={MENU_ITEM_CLASS}
-                      >
-                        <Open aria-hidden="true" className="size-4" />
-                        開く
-                      </ContextMenu.Item>
-                      <ContextMenu.Item
-                        onSelect={() => {
-                          setRenaming(item);
-                        }}
-                        className={MENU_ITEM_CLASS}
-                      >
-                        <Pencil aria-hidden="true" className="size-4" />
-                        名前を変更
-                      </ContextMenu.Item>
-                      <ContextMenu.Separator className="my-1 h-px bg-line" />
-                      <ContextMenu.Item
-                        onSelect={() => {
-                          if (removesSelection) setDeletingSelection(true);
-                          else setDeleting(item);
-                        }}
-                        className={cx(MENU_ITEM_CLASS, 'text-red-700')}
-                      >
-                        <Trash2 aria-hidden="true" className="size-4" />
-                        {removesSelection
-                          ? `選んだ ${String(selectedPages.length)} 件を削除`
-                          : isRoot
-                            ? 'ノートを削除'
-                            : 'ページを削除'}
-                      </ContextMenu.Item>
-                    </ContextMenu.Content>
-                  </ContextMenu.Portal>
-                </ContextMenu.Root>
-              </li>
-            );
-          })}
-        </ul>
+                            className={cx(
+                              'block rounded-md px-2.5 py-1.5 text-sm select-none',
+                              isSelected
+                                ? // 選んだページもグレーで見せる（青は使わない。2026-12-21 の依頼）
+                                  'bg-paper-sunken text-ink ring-2 ring-ink-muted'
+                                : isCurrent
+                                  ? 'bg-paper-sunken font-medium text-ink ring-1 ring-line'
+                                  : 'text-ink hover:bg-paper-sunken',
+                              isCurrent && 'font-medium',
+                              !isRoot && 'ml-3',
+                            )}
+                          >
+                            <span className="block truncate">
+                              {pageTitle(item, isRoot)}
+                              {isSelected && <span className="sr-only">（選択中）</span>}
+                            </span>
+                            {preview !== '' && (
+                              <span className="mt-0.5 block truncate text-xs font-normal text-ink-muted">
+                                {preview}
+                              </span>
+                            )}
+                          </Link>
+                        </ContextMenu.Trigger>
+                        <ContextMenu.Portal>
+                          <ContextMenu.Content
+                            aria-label={`${isRoot ? 'ノート' : 'ページ'}「${pageTitle(item, isRoot)}」の操作`}
+                            collisionPadding={8}
+                            className={MENU_CONTENT_CLASS}
+                          >
+                            <ContextMenu.Item
+                              disabled={isCurrent}
+                              onSelect={() => {
+                                void navigate(`/notes/${item.id}`);
+                              }}
+                              className={MENU_ITEM_CLASS}
+                            >
+                              <Open aria-hidden="true" className="size-4" />
+                              開く
+                            </ContextMenu.Item>
+                            <ContextMenu.Item
+                              onSelect={() => {
+                                setRenaming(item);
+                              }}
+                              className={MENU_ITEM_CLASS}
+                            >
+                              <Pencil aria-hidden="true" className="size-4" />
+                              名前を変更
+                            </ContextMenu.Item>
+                            {!isRoot && !removesSelection && (
+                              <>
+                                <ContextMenu.Separator className="my-1 h-px bg-line" />
+                                <ContextMenu.Item
+                                  // 1 番目より上はメインページなので、下の「メインページにする」から
+                                  disabled={index <= 1}
+                                  onSelect={() => {
+                                    arrange(arrayMove(itemIds, index, index - 1));
+                                  }}
+                                  className={MENU_ITEM_CLASS}
+                                >
+                                  <ArrowUp aria-hidden="true" className="size-4" />
+                                  1 つ上へ
+                                </ContextMenu.Item>
+                                <ContextMenu.Item
+                                  disabled={index === items.length - 1}
+                                  onSelect={() => {
+                                    arrange(arrayMove(itemIds, index, index + 1));
+                                  }}
+                                  className={MENU_ITEM_CLASS}
+                                >
+                                  <ArrowDown aria-hidden="true" className="size-4" />
+                                  1 つ下へ
+                                </ContextMenu.Item>
+                                <ContextMenu.Item
+                                  onSelect={() => {
+                                    arrange(arrayMove(itemIds, index, 0));
+                                  }}
+                                  className={MENU_ITEM_CLASS}
+                                >
+                                  <MainPage aria-hidden="true" className="size-4" />
+                                  メインページにする
+                                </ContextMenu.Item>
+                              </>
+                            )}
+                            <ContextMenu.Separator className="my-1 h-px bg-line" />
+                            <ContextMenu.Item
+                              onSelect={() => {
+                                if (removesSelection) setDeletingSelection(true);
+                                else setDeleting(item);
+                              }}
+                              className={cx(MENU_ITEM_CLASS, 'text-red-700')}
+                            >
+                              <Trash2 aria-hidden="true" className="size-4" />
+                              {removesSelection
+                                ? `選んだ ${String(selectedPages.length)} 件を削除`
+                                : isRoot
+                                  ? 'ノートを削除'
+                                  : 'ページを削除'}
+                            </ContextMenu.Item>
+                          </ContextMenu.Content>
+                        </ContextMenu.Portal>
+                      </ContextMenu.Root>
+                    )}
+                  </SortablePage>
+                );
+              })}
+            </ul>
+          </SortableContext>
+        </DndContext>
       )}
       <FolderNameDialog
         open={renaming !== null}
@@ -408,6 +547,23 @@ export function NotePages({
         onSubmit={async (name) => {
           if (renaming === null) return;
           await repositories.notes.update(renaming.id, { title: name });
+        }}
+      />
+      <ConfirmDialog
+        open={promoting !== null}
+        onOpenChange={(isOpen) => {
+          if (!isOpen) setPromoting(null);
+        }}
+        title={nextMain === undefined ? '' : `「${pageTitle(nextMain, false)}」をメインページにする`}
+        description={`いまのメインページ「${pageTitle(root, true)}」は、その中のページになります。フォルダとピン留めは、新しいメインページが引き継ぎます。`}
+        confirmLabel="メインページにする"
+        onConfirm={async () => {
+          if (promoting === null || nextMain === undefined) return;
+          const before = saved.map((item) => item.id);
+          await repositories.notes.arrangePages(promoting);
+          showUndoToast(`「${pageTitle(nextMain, false)}」をメインページにしました`, () =>
+            repositories.notes.arrangePages(before),
+          );
         }}
       />
       <ConfirmDialog

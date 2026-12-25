@@ -29,6 +29,15 @@ export function NoteTabs({ noteId }: { noteId: ID }) {
   const rootId =
     current === undefined ? null : parentId !== null && byId.has(parentId) ? parentId : current.id;
 
+  // メインページを入れ替えた（別の端末で入れ替えたものを含む）ノートのタブを、新しいメインページに合わせる
+  const moved = tabs.flatMap((tab) => {
+    const parent = byId.get(tab.rootId)?.parentId;
+    return parent != null && byId.has(parent) ? [{ from: tab.rootId, to: parent }] : [];
+  });
+  useEffect(() => {
+    for (const { from, to } of moved) noteTabsStore.getState().moveRoot(from, to);
+  });
+
   useEffect(() => {
     if (rootId !== null) noteTabsStore.getState().open(rootId, noteId);
   }, [rootId, noteId]);
