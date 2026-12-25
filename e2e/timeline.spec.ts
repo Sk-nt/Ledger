@@ -314,8 +314,9 @@ test('短い帯の名前は右に出て、次の帯に重ならない。長い�
   await expect(bar).toHaveAccessibleName(new RegExp(`${dayLabel(20)}まで`));
   const start = await boxOf(name);
   await bar.hover();
-  await page.mouse.wheel(300, 0);
-  await expect.poll(async () => (await boxOf(bar)).x).toBeLessThan(start.x - 200);
+  // 帯の終わりが近づくと、名前も帯の中で止まる。そこまでは行かない分だけずらす
+  await page.mouse.wheel(150, 0);
+  await expect.poll(async () => (await boxOf(bar)).x).toBeLessThan(start.x - 100);
   expect((await boxOf(name)).x).toBeGreaterThan(start.x - 20);
 });
 

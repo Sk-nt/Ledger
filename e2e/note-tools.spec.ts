@@ -545,7 +545,8 @@ test('宿題の行をそのままタスクにでき、期日と完了が行の�
   await expect(ask).toBeVisible();
 
   // 行の頭で改行しても、札は文字のある行に残る。次の行には付いていかない
-  await body.getByText('田中さんに確認する', { exact: true }).click();
+  // （四角の読み上げ用の名前も同じ文字なので、段落を選ぶ）
+  await line.getByRole('paragraph').click();
   await page.keyboard.press('Home');
   await page.keyboard.press('Enter');
   await expect(body.getByRole('checkbox')).toHaveCount(3);
