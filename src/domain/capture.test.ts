@@ -119,8 +119,7 @@ describe('addedLabel', () => {
 });
 
 describe('splitUndecided', () => {
-  const item = (id: string, order: number, askOn?: string | null) =>
-    ({ id, order, askOn }) as Task;
+  const item = (id: string, order: number, askOn?: string | null) => ({ id, order, askOn }) as Task;
 
   it('次に聞く日が来るまでは、あとで聞くものに分ける', () => {
     const { asking, waiting } = splitUndecided(

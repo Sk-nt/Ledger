@@ -240,13 +240,7 @@ export function AskingRow({ today, onDone, ...frame }: RowProps) {
         )
       }
     >
-      <Picks
-        task={task}
-        today={today}
-        focusFirst={false}
-        onEdit={frame.onEdit}
-        onDone={onDone}
-      />
+      <Picks task={task} today={today} focusFirst={false} onEdit={frame.onEdit} onDone={onDone} />
     </RowFrame>
   );
 }

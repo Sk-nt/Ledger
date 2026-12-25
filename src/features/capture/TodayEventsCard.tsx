@@ -60,7 +60,11 @@ export function TodayEventsCard({ today }: { today: DateOnly }) {
                   <span
                     aria-hidden="true"
                     style={bar.style}
-                    className={cx('h-5 w-1 shrink-0 rounded-full', bar.className, past && 'opacity-50')}
+                    className={cx(
+                      'h-5 w-1 shrink-0 rounded-full',
+                      bar.className,
+                      past && 'opacity-50',
+                    )}
                   />
                   <span className={cx('min-w-0 truncate', past ? 'text-ink-muted' : 'text-ink')}>
                     {eventTitle(event)}

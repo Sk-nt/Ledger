@@ -55,13 +55,16 @@ function EditForm({
       if (dated) {
         onDated();
         // 期日が付くとこの一覧から消えるので、どこへ行ったかを知らせる
-        showUndoToast(`「${nextTitle}」を${shortDateLabel(dueDate)}のタスクにしました`, async () => {
-          await repositories.tasks.update(task.id, {
-            title: task.title,
-            body: task.body,
-            ...undecidedPatch(task),
-          });
-        });
+        showUndoToast(
+          `「${nextTitle}」を${shortDateLabel(dueDate)}のタスクにしました`,
+          async () => {
+            await repositories.tasks.update(task.id, {
+              title: task.title,
+              body: task.body,
+              ...undecidedPatch(task),
+            });
+          },
+        );
       }
       onClose();
     } catch (caught: unknown) {

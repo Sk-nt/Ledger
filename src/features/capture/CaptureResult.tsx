@@ -12,8 +12,7 @@ function resultText(tasks: readonly Task[], askingCount: number, today: DateOnly
   const [first] = tasks;
   if (first === undefined) return '';
   if (tasks.length > 1) return `${String(tasks.length)} 件を入れました`;
-  const name =
-    first.title.length > MAX_NAME ? `${first.title.slice(0, MAX_NAME)}…` : first.title;
+  const name = first.title.length > MAX_NAME ? `${first.title.slice(0, MAX_NAME)}…` : first.title;
   if (first.dueDate === null) {
     return `「${name}」を Inbox に入れました（全部で ${String(askingCount)} 件）`;
   }

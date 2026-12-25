@@ -1069,11 +1069,7 @@ const NoteCardFace = memo(function NoteCardFace({ note }: { note: Note }) {
         </span>
         {/* ピンはカードの右上に、題名と同じ黒の塗りつぶしで出す（2026-12-25 の依頼） */}
         {note.pinned === true && (
-          <Pin
-            aria-hidden="true"
-            fill="currentColor"
-            className="mt-0.5 size-4 shrink-0 text-ink"
-          />
+          <Pin aria-hidden="true" fill="currentColor" className="mt-0.5 size-4 shrink-0 text-ink" />
         )}
       </span>
       <span className="line-clamp-8 flex-1 text-xs leading-relaxed text-ink-muted">{text}</span>

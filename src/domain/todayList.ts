@@ -50,8 +50,6 @@ export function todayEvents(
     occurrence,
     time,
     past:
-      !occurrence.event.allDay &&
-      occurrence.endDate === today &&
-      occurrence.event.endTime <= now,
+      !occurrence.event.allDay && occurrence.endDate === today && occurrence.event.endTime <= now,
   }));
 }
