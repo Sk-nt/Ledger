@@ -447,15 +447,16 @@ describe('ノートの本文の控え', () => {
     const { record, copy } = mergeBothWays(
       'notes',
       makeNote(),
-      { ...newer, title: '新しい題名' },
-      { ...older, title: '古い題名' },
+      makeNote({ ...newer, title: '新しい題名' }),
+      makeNote({ ...older, title: '古い題名' }),
     );
     expect(record).toMatchObject({ title: '新しい題名' });
     expect(copy?.title).toBe('古い題名（別の端末の控え）');
   });
 
   it('題名を変えたのが勝った方だけなら、控えもその題名にする', () => {
-    const { copy } = mergeBothWays('notes', makeNote(), { ...newer, title: '新しい題名' }, older);
+    const renamed = makeNote({ ...newer, title: '新しい題名' });
+    const { copy } = mergeBothWays('notes', makeNote(), renamed, older);
     expect(copy?.title).toBe('新しい題名（別の端末の控え）');
   });
 
@@ -465,7 +466,8 @@ describe('ノートの本文の控え', () => {
     const b = { ...older, parentId: '親' };
     expect(mergeBothWays('notes', base, a, b).copy?.parentId).toBe('親');
 
-    const { record, copy } = mergeBothWays('notes', base, a, { ...b, deletedAt: T1 });
+    const removed = { ...b, deletedAt: T1 };
+    const { record, copy } = mergeBothWays('notes', base, a, removed);
     expect(record).toMatchObject({ body: '<p>新しい</p>', deletedAt: T1 });
     expect(copy).toMatchObject({ parentId: null, deletedAt: null });
   });
@@ -476,7 +478,8 @@ describe('ノートの本文の控え', () => {
     ['空白だけの違い', '<p>新 しい</p>\n'],
     ['タスクにした印だけの違い', '<p data-task-id="タスク">新しい</p>'],
   ])('%sなら、控えを作らない', (_name, body) => {
-    const { record, copy } = mergeBothWays('notes', makeNote(), newer, { ...older, body });
+    const loser = { ...older, body };
+    const { record, copy } = mergeBothWays('notes', makeNote(), newer, loser);
     expect(record).toEqual(newer);
     expect(copy).toBeNull();
   });
