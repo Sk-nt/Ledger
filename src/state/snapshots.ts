@@ -18,6 +18,7 @@ export async function takeSnapshotBefore(
 
 /** ブラウザに、空き容量が減ってもこのアプリのデータを消さないように頼む（頼めないブラウザでは何もしない） */
 export async function askToKeepData(): Promise<void> {
-  const { storage }: Partial<Pick<Navigator, 'storage'>> = navigator;
-  if (storage && !(await storage.persisted())) await storage.persist();
+  // 安全でない接続（http）では storage がないので、ないこともある形で読む
+  const browser: Partial<Pick<Navigator, 'storage'>> = navigator;
+  if (browser.storage && !(await browser.storage.persisted())) await browser.storage.persist();
 }
