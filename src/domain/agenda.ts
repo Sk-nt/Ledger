@@ -26,6 +26,19 @@ export function defaultEndTime(startTime: TimeOfDay): TimeOfDay {
   return fromMinutes(toMinutes(startTime) + DEFAULT_EVENT_MINUTES);
 }
 
+/**
+ * 開始時刻を変えたときの終了時刻。長さを保つ（日はまたがず 23:59 まで）。
+ * 元の終わりが始まり以前なら、既定の長さにする
+ */
+export function movedEndTime(
+  startTime: TimeOfDay,
+  endTime: TimeOfDay,
+  nextStart: TimeOfDay,
+): TimeOfDay {
+  const length = toMinutes(endTime) - toMinutes(startTime);
+  return length > 0 ? fromMinutes(toMinutes(nextStart) + length) : defaultEndTime(nextStart);
+}
+
 /** 分を step 分きざみに丸める */
 export function snapMinutes(minutes: number, step = 15): number {
   return Math.round(minutes / step) * step;

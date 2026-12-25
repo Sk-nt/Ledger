@@ -1,5 +1,6 @@
 import { combineDateTime, parseDateOnly } from '../lib/date';
 import { DomainError } from './errors';
+import { descendantIds } from './hierarchy';
 import { sortByOrder } from './order';
 import { defaultStatusId, isTaskDone } from './task';
 import type { ID, StatusDef, Task } from './types';
@@ -16,6 +17,16 @@ export function doneStatusId(statuses: readonly StatusDef[]): ID {
 /** チェックボックスで完了／未完了を切り替えるときの移し先のステータス */
 export function statusIdForCompletion(statuses: readonly StatusDef[], done: boolean): ID {
   return done ? doneStatusId(statuses) : defaultStatusId(statuses);
+}
+
+/** 親を完了にすると一緒に完了になる、まだ終わっていないサブタスク（孫以下も） */
+export function unfinishedDescendants(
+  parentId: ID,
+  tasks: readonly Task[],
+  statuses: readonly StatusDef[],
+): Task[] {
+  const ids = new Set(descendantIds(parentId, tasks));
+  return tasks.filter((task) => ids.has(task.id) && !isTaskDone(task, statuses));
 }
 
 /**

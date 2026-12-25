@@ -1,9 +1,9 @@
 import type { Repositories } from '../../data/repositories';
 import { isDomainError } from '../../domain/errors';
-import { statusIdForCompletion } from '../../domain/completion';
+import { statusIdForCompletion, unfinishedDescendants } from '../../domain/completion';
 import { postponedDueDate } from '../../domain/postpone';
 import { shortDateLabel } from '../../domain/recurrence';
-import type { TaskPatch } from '../../domain/task';
+import { isTaskDone, type TaskPatch } from '../../domain/task';
 import type { StatusDef, Task } from '../../domain/types';
 import { showToast, showUndoToast } from '../../state/toastStore';
 
@@ -117,6 +117,39 @@ export function saveTaskPatch(
 }
 
 /**
+ * 親のタスクを完了にし、「元に戻す」トーストを出す（2026-12-25）。サブタスクも一緒に完了になるので、
+ * 戻すときは、このとき完了になったものだけを元のステータスへ戻す（前から完了だったものはそのまま）。
+ * 繰り返しの次回分は、手を付けていなければ取り消される
+ */
+export async function completeTaskWithUndo(
+  repositories: Repositories,
+  task: Task,
+  statuses: readonly StatusDef[],
+): Promise<void> {
+  try {
+    const together = unfinishedDescendants(task.id, await repositories.tasks.list(), statuses);
+    const updated = await repositories.tasks.update(task.id, {
+      statusId: statusIdForCompletion(statuses, true),
+    });
+    const suffix = together.length > 0 ? `（サブタスク ${String(together.length)} 件も含む）` : '';
+    showUndoToast(
+      `「${displayTitle(task)}」を完了にしました${suffix}。「完了」で見られます`,
+      async () => {
+        for (const before of [task, ...together]) {
+          // 知らせが出ている間に、消したり自分で戻したりしたものには触らない
+          const current = await repositories.tasks.get(before.id);
+          if (current?.deletedAt !== null || !isTaskDone(current, statuses)) continue;
+          await repositories.tasks.update(before.id, { statusId: before.statusId });
+        }
+      },
+    );
+    await announceNextOccurrence(repositories, updated);
+  } catch (error: unknown) {
+    reportActionError(error, '更新できませんでした。もう一度お試しください');
+  }
+}
+
+/**
  * 完了・未完了を切り替えて保存する。親のタスクを完了にしたときは、「すべてのタスク」などから消えるので
  * どこへ行ったかを知らせる（サブタスクは親の中に残るので知らせない）
  */
@@ -126,6 +159,10 @@ export function setTaskDone(
   statuses: readonly StatusDef[],
   done: boolean,
 ): void {
+  if (done && task.parentId === null) {
+    void completeTaskWithUndo(repositories, task, statuses);
+    return;
+  }
   try {
     saveTaskPatch(
       repositories,
@@ -133,9 +170,6 @@ export function setTaskDone(
       { statusId: statusIdForCompletion(statuses, done) },
       '更新できませんでした。もう一度お試しください',
     );
-    if (done && task.parentId === null) {
-      showToast({ message: `「${displayTitle(task)}」を完了にしました。「完了」で見られます` });
-    }
   } catch (error: unknown) {
     reportActionError(error, '更新できませんでした。もう一度お試しください');
   }

@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { doneStatusId, isOverdue, statusIdForCompletion, withoutDoneTasks } from './completion';
+import {
+  doneStatusId,
+  isOverdue,
+  statusIdForCompletion,
+  unfinishedDescendants,
+  withoutDoneTasks,
+} from './completion';
 import { DomainError } from './errors';
 import { buildTask, type NewTaskInput } from './task';
 import type { StatusDef, Task } from './types';
@@ -29,6 +35,20 @@ describe('doneStatusId / statusIdForCompletion', () => {
 
   it('カテゴリ「完了」のステータスがなければエラー', () => {
     expect(() => doneStatusId(statuses.filter((s) => s.category !== 'done'))).toThrow(DomainError);
+  });
+});
+
+describe('unfinishedDescendants', () => {
+  it('孫までたどり、前から完了していたものとほかのタスクは含めない', () => {
+    const tasks = [
+      { ...task(), id: 'parent' },
+      { ...task({ parentId: 'parent' }), id: 'child' },
+      { ...task({ parentId: 'parent', statusId: 'done' }), id: 'done-child' },
+      { ...task({ parentId: 'done-child' }), id: 'grandchild' },
+      { ...task(), id: 'other' },
+    ];
+    const ids = unfinishedDescendants('parent', tasks, statuses).map((t) => t.id);
+    expect(ids).toEqual(['child', 'grandchild']);
   });
 });
 

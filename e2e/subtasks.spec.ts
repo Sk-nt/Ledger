@@ -178,3 +178,17 @@ test('親を完了にすると、サブタスクも完了になる', async ({ pa
   await expect(card(page, '宿を取る')).toBeVisible();
   await expect(card(page, '切符を買う')).toBeVisible();
 });
+
+test('親を完了にしても、「元に戻す」でサブタスクごと戻せる', async ({ page }) => {
+  await page.keyboard.press('Escape');
+  await expect(panel(page)).toBeHidden();
+  await cardMenu(page, '旅行の準備', '完了にする');
+  await expect(card(page, '旅行の準備')).toHaveCount(0);
+  await page
+    .getByRole('listitem')
+    .filter({ hasText: '「旅行の準備」を完了にしました（サブタスク 2 件も含む）' })
+    .getByRole('button', { name: '元に戻す' })
+    .click();
+  await expect(card(page, '旅行の準備')).toBeVisible();
+  await expect(list(page)).toContainText('0/2');
+});

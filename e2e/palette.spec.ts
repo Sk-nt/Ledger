@@ -111,3 +111,28 @@ test('左の検索アイコンで中央に検索の小窓が開き、タスク�
   await page.keyboard.press('Escape');
   await expect(palette(page)).toBeHidden();
 });
+
+test('Inbox に書いたままのものも見つかり、選ぶとそのカードの編集の窓が開く', async ({ page }) => {
+  await page.goto('./#/inbox');
+  const title = page.getByRole('textbox', { name: 'タイトル', exact: true });
+  await title.fill('コピー用紙を頼む');
+  await title.press('Enter');
+  await expect(title).toHaveValue('');
+  await page.goto('./#/');
+  await expect(page.getByRole('heading', { level: 1, name: 'すべてのタスク' })).toBeVisible();
+
+  const input = await openPalette(page);
+  await input.fill('こぴー');
+  const option = palette(page).getByRole('option', { name: /コピー用紙を頼む/ });
+  await expect(option).toContainText('Inbox');
+  await option.click();
+  const editor = page.getByRole('dialog', { name: 'Inbox を編集' });
+  await expect(editor.getByRole('textbox', { name: 'タイトル' })).toHaveValue('コピー用紙を頼む');
+  await page.keyboard.press('Escape');
+  await expect(editor).toBeHidden();
+
+  // 読み込み直しても、閉じた窓はまた開かない
+  await page.reload();
+  await expect(page.getByRole('button', { name: 'コピー用紙を頼む', exact: true })).toBeVisible();
+  await expect(editor).toHaveCount(0);
+});

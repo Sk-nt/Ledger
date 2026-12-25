@@ -254,17 +254,43 @@ export function TimeGrid({
         });
       return;
     }
-    const patch =
+    const { id, startDate, endDate, startTime, endTime } = drag.event;
+    const title = eventTitle(drag.event);
+    const repeating = isRepeating(drag.event);
+    const before = { startDate, endDate, startTime, endTime };
+    const after =
       drag.kind === 'move'
         ? {
-            ...(isRepeating(drag.event) ? {} : { startDate: date, endDate: date }),
+            ...before,
+            ...(repeating ? {} : { startDate: date, endDate: date }),
             startTime: fromMinutes(drag.start),
             endTime: fromMinutes(drag.start + drag.duration),
           }
-        : { endTime: fromMinutes(drag.end) };
-    repositories.events.update(drag.event.id, patch).catch((error: unknown) => {
-      reportActionError(error, '予定を動かせませんでした。もう一度お試しください');
-    });
+        : { ...before, endTime: fromMinutes(drag.end) };
+    // つかんで元の所へ戻したときは、何もしない
+    if (
+      after.startDate === startDate &&
+      after.startTime === startTime &&
+      after.endTime === endTime
+    ) {
+      return;
+    }
+    // 繰り返しの予定は全部の回が変わるので、そのことと「元に戻す」を出す（2026-12-25）
+    const subject = repeating ? `「${title}」のすべての回` : `予定「${title}」`;
+    const message =
+      drag.kind === 'resize'
+        ? `${subject}の終わりを ${after.endTime} に変えました`
+        : repeating
+          ? `${subject}の時刻を ${after.startTime} に変えました`
+          : `${subject}を移動しました`;
+    repositories.events
+      .update(id, after)
+      .then(() => {
+        showUndoToast(message, () => repositories.events.update(id, before).then(() => undefined));
+      })
+      .catch((error: unknown) => {
+        reportActionError(error, '予定を動かせませんでした。もう一度お試しください');
+      });
   }
 
   function startMove(event: PointerEvent, calendarEvent: CalendarEvent, day: number) {

@@ -371,7 +371,12 @@ test('完了したタスクは、確かめてからまとめて削除でき、�
   await expect(card(page, '残すカード')).toBeVisible();
   await expect(done.getByRole('button', { name: '完了したものをすべて削除' })).toBeDisabled();
 
-  await page.getByRole('button', { name: '元に戻す' }).click();
+  // 完了にしたときの「元に戻す」も出ているので、いま消した分のトーストで押す
+  await page
+    .getByRole('listitem')
+    .filter({ hasText: '完了したタスク 2 件を削除しました' })
+    .getByRole('button', { name: '元に戻す' })
+    .click();
   await expect(done.getByRole('button', { name: /^完了したタスク/ })).toContainText('2 件');
 });
 

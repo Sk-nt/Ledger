@@ -63,16 +63,17 @@ test('予定を作って週・月で見て、変えて、消して元に戻せ�
   // 新しい予定ははじめ終日（2026-12-21）。時刻を入れるときは外す
   await expect(dialog(page).getByRole('checkbox', { name: '終日' })).toBeChecked();
   await dialog(page).getByRole('checkbox', { name: '終日' }).uncheck();
-  // 終了時刻は、自分で決めるまで開始時刻の 30 分後になる（2026-12-24）
+  // 終了時刻は、はじめは開始時刻の 30 分後（2026-12-24）
   await dialog(page).getByLabel('開始時刻').fill('14:00');
   await expect(dialog(page).getByLabel('終了時刻')).toHaveValue('14:30');
   await dialog(page).getByLabel('開始時刻').fill('10:00');
   await expect(dialog(page).getByLabel('終了時刻')).toHaveValue('10:30');
   await dialog(page).getByLabel('終了時刻').fill('11:30');
-  // 自分で決めたあとは、開始時刻を変えてもそのまま
+  // 長さを決めたあとは、開始時刻を変えても同じ長さのまま動く（2026-12-25）
   await dialog(page).getByLabel('開始時刻').fill('09:45');
-  await expect(dialog(page).getByLabel('終了時刻')).toHaveValue('11:30');
+  await expect(dialog(page).getByLabel('終了時刻')).toHaveValue('11:15');
   await dialog(page).getByLabel('開始時刻').fill('10:00');
+  await expect(dialog(page).getByLabel('終了時刻')).toHaveValue('11:30');
   await dialog(page).getByLabel('繰り返し').selectOption({ index: 3 });
   await dialog(page).getByRole('button', { name: '保存' }).click();
   await expect(dialog(page)).toBeHidden();
@@ -408,6 +409,11 @@ test('月の表示で、祝日（休み）の名前は何日かにまたがる�
   await dialog(page).getByRole('checkbox', { name: '終日' }).uncheck();
   await dialog(page).getByLabel('開始日').fill(iso(0));
   await dialog(page).getByLabel('終了日').fill(iso(2));
+  // 開始日を変えても、何日間の予定かは変わらない（2026-12-25）
+  await dialog(page).getByLabel('開始日').fill(iso(1));
+  await expect(dialog(page).getByLabel('終了日')).toHaveValue(iso(3));
+  await dialog(page).getByLabel('開始日').fill(iso(0));
+  await expect(dialog(page).getByLabel('終了日')).toHaveValue(iso(2));
   await dialog(page).getByRole('button', { name: '保存' }).click();
   await expect(dialog(page)).toBeHidden();
 
@@ -855,6 +861,34 @@ test('週の表示で予定を Ctrl を押しながらドラッグすると、�
   await expect(page.getByRole('button', { name: '勉強会、10:00〜11:00' })).toBeVisible();
 });
 
+test('日の表示で予定をドラッグして動かしても、「元に戻す」で戻せる', async ({ page }) => {
+  await openCalendar(page);
+  await page.getByRole('main').getByRole('button', { name: '予定を作成' }).click();
+  await dialog(page).getByRole('textbox', { name: 'タイトル' }).fill('面談');
+  await dialog(page).getByLabel('開始日').fill(iso(0));
+  await dialog(page).getByRole('checkbox', { name: '終日' }).uncheck();
+  await dialog(page).getByLabel('開始時刻').fill('10:00');
+  await dialog(page).getByLabel('終了時刻').fill('11:00');
+  await dialog(page).getByRole('button', { name: '保存' }).click();
+  await expect(dialog(page)).toBeHidden();
+  await setView(page, '日');
+
+  const box = await page.getByRole('button', { name: '面談、10:00〜11:00' }).boundingBox();
+  if (!box) throw new Error('予定が見つかりません');
+  // 1 時間 48px。2 時間あとへ動かす
+  await page.mouse.move(box.x + box.width / 2, box.y + 10);
+  await page.mouse.down();
+  await page.mouse.move(box.x + box.width / 2, box.y + 106, { steps: 8 });
+  await page.mouse.up();
+  await expect(page.getByRole('button', { name: '面談、12:00〜13:00' })).toBeVisible();
+  await page
+    .getByRole('listitem')
+    .filter({ hasText: '予定「面談」を移動しました' })
+    .getByRole('button', { name: '元に戻す' })
+    .click();
+  await expect(page.getByRole('button', { name: '面談、10:00〜11:00' })).toBeVisible();
+});
+
 test('月の表示で何もない日を押すと、一覧の窓の ＋ で予定を作れ、右上の × で閉じられる', async ({
   page,
 }) => {
@@ -1013,7 +1047,15 @@ test('月の表示は、マスに入るだけ予定を出し、入りきらな�
   // 出した分は表からはみ出していない
   expect(await grid.evaluate((el) => el.scrollHeight - el.clientHeight)).toBeLessThanOrEqual(1);
 
-  // 窓を低くすると、入りきらない分が「ほか N 件」になる
-  await page.setViewportSize({ width: 1280, height: 600 });
-  await expect(more).toHaveText('ほか 1 件');
+  // 窓を低くすると、2 段だけ残し、入りきらない分が「ほか N 件」になる（2026-12-25。前は 3 段で、次の週に重なっていた）
+  await page.setViewportSize({ width: 1280, height: 500 });
+  await expect(more).toHaveAccessibleName('ほか 2 件');
+  // 予定も「ほか N 件」も、その日のマスからはみ出さない
+  const over = await monthCell(page, 0).evaluate((cell) => {
+    const bottoms = [...cell.querySelectorAll('button')].map(
+      (button) => button.getBoundingClientRect().bottom,
+    );
+    return Math.max(...bottoms) - cell.getBoundingClientRect().bottom;
+  });
+  expect(over).toBeLessThanOrEqual(0);
 });

@@ -42,6 +42,23 @@ test.beforeEach(async ({ page }) => {
   await expect(page.getByRole('heading', { level: 1, name: 'すべてのノート' })).toBeVisible();
 });
 
+test('タイトルで Enter を押すと本文へ移り、書いた直後に読み込み直しても残る', async ({
+  page,
+}) => {
+  await page.getByRole('main').getByRole('button', { name: '新しいノート' }).first().click();
+  const titleBox = page.getByRole('textbox', { name: 'ノートのタイトル' });
+  await expect(titleBox).toHaveValue('');
+  await expect(titleBox).toBeFocused();
+  await page.keyboard.type('電話のメモ');
+  await page.keyboard.press('Enter');
+  await expect(bodyOf(page)).toBeFocused();
+  await page.keyboard.type('折り返しは 15 時');
+  // 入力が止まってから保存するまで（0.6 秒）を待たずに読み込み直す
+  await page.reload();
+  await expect(bodyOf(page)).toHaveText('折り返しは 15 時');
+  await expect(titleBox).toHaveValue('電話のメモ');
+});
+
 test('チェックボックス・折りたたみ・表を書けて、開き直しても残る', async ({ page }) => {
   await newNote(page, '月次の締め');
   const body = bodyOf(page);

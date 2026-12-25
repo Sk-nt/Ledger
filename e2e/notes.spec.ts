@@ -946,6 +946,9 @@ test('ページをクリックで開いてすぐ Ctrl＋C・Ctrl＋V で複製�
   await page.keyboard.type('控え');
   await page.keyboard.press('Enter');
   await expect(page.getByRole('heading', { level: 1, name: '控え' })).toBeAttached();
+  // Enter で本文へ移るので（2026-12-25）、本文の外を押してから貼り付ける
+  await expect(page.getByRole('textbox', { name: '本文', exact: true })).toBeFocused();
+  await pages.getByText('ページはまだありません。').click();
   await page.keyboard.press('ControlOrMeta+v');
   await expect(page.getByText('1 件のページを「控え」に複製しました')).toBeVisible();
   await expect(link('準備（コピー）')).toHaveCount(1);

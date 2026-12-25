@@ -18,7 +18,7 @@ import {
 } from '../../domain/recurrence';
 import type { CalendarEvent, ColorValue, DateOnly } from '../../domain/types';
 import { cx } from '../../lib/cx';
-import { defaultEndTime } from '../../domain/agenda';
+import { defaultEndTime, movedEndTime } from '../../domain/agenda';
 import { eventDialogStore, useEventDialog, type EventDraft } from '../../state/eventDialog';
 import { useCalendarLists, useEvents } from '../../state/liveData';
 import { MAIN_LIST, MAIN_LIST_ID, eventListId } from '../../domain/calendarLists';
@@ -232,11 +232,6 @@ function EventForm({
   const repositories = useRepositories();
   const events = useEvents();
   const [values, setValues] = useState(initial);
-  // 終了時刻を自分で決めたか。決めるまでは、開始時刻の 30 分後に合わせる（2026-12-24 の依頼）。
-  // 既にある予定と、時間の表をドラッグして長さを決めた予定は、決めたものとして扱う
-  const [endPicked, setEndPicked] = useState(
-    editing !== null || (!initial.allDay && initial.endTime !== defaultEndTime(initial.startTime)),
-  );
   const [pickerOpen, setPickerOpen] = useState(false);
   const listsLive = useCalendarLists();
   const lists = listsLive.status === 'ready' ? listsLive.data : [MAIN_LIST];
@@ -396,11 +391,17 @@ function EventForm({
               required
               value={values.startDate}
               onChange={(startDate) => {
-                // 終了日は、開始日との間隔を保つのではなく、開始日より前にならないようにだけする
-                set({
-                  startDate,
-                  endDate: values.endDate < startDate ? startDate : values.endDate,
-                });
+                // 何日間の予定かを保つ（2026-12-25。前は、終了日が開始日より前になるときだけそろえていた）。
+                // カレンダーの「削除」で空にしたときは数えられないので、終了日はそのまま
+                const known = startDate !== '' && values.startDate !== '';
+                const days = known ? daysBetween(values.startDate, values.endDate) : 0;
+                const endDate =
+                  known && days >= 0
+                    ? shiftDate(startDate, days)
+                    : values.endDate < startDate
+                      ? startDate
+                      : values.endDate;
+                set({ startDate, endDate });
               }}
             />
             {!values.allDay && (
@@ -409,11 +410,17 @@ function EventForm({
                 required
                 value={values.startTime}
                 onChange={(startTime) => {
-                  // 決めた終了時刻は変えない。ただし開始より前（か同じ）になるときは、30 分後に直す
-                  const invalid =
-                    values.endDate === values.startDate && values.endTime <= startTime;
-                  const follow = startTime !== '' && (!endPicked || invalid);
-                  set(follow ? { startTime, endTime: defaultEndTime(startTime) } : { startTime });
+                  // 予定の長さを保つ（2026-12-25。はじめは 30 分なので、30 分後になる）。
+                  // 何日かにまたがる予定では、終わりの日の時刻は別のものなので変えない
+                  if (startTime === '' || values.endDate !== values.startDate) {
+                    set({ startTime });
+                    return;
+                  }
+                  const endTime =
+                    values.startTime === '' || values.endTime === ''
+                      ? defaultEndTime(startTime)
+                      : movedEndTime(values.startTime, values.endTime, startTime);
+                  set({ startTime, endTime });
                 }}
               />
             )}
@@ -434,7 +441,6 @@ function EventForm({
                 required
                 value={values.endTime}
                 onChange={(endTime) => {
-                  setEndPicked(true);
                   set({ endTime });
                 }}
               />

@@ -3,6 +3,7 @@ import {
   agendaTasks,
   fromMinutes,
   layoutTimed,
+  movedEndTime,
   snapMinutes,
   taskTime,
   tasksOnDay,
@@ -97,5 +98,20 @@ describe('layoutTimed', () => {
       { key: 'y', start: 600, end: 660 },
     ]);
     expect(layout.find((l) => l.key === 'y')).toEqual({ key: 'y', lane: 1, lanes: 2 });
+  });
+});
+
+describe('movedEndTime', () => {
+  it('開始時刻を変えても、予定の長さを保つ', () => {
+    expect(movedEndTime('10:00', '11:30', '13:15')).toBe('14:45');
+    expect(movedEndTime('10:00', '10:30', '09:00')).toBe('09:30');
+  });
+
+  it('日はまたがず 23:59 までにする', () => {
+    expect(movedEndTime('10:00', '12:00', '23:00')).toBe('23:59');
+  });
+
+  it('終わりが始まり以前になっていたら、既定の 30 分にする', () => {
+    expect(movedEndTime('10:00', '09:00', '13:00')).toBe('13:30');
   });
 });
