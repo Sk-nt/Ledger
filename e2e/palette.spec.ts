@@ -23,7 +23,7 @@ async function openPalette(page: Page) {
 }
 
 test.beforeEach(async ({ page }) => {
-  await page.goto('./');
+  await page.goto('./#/');
   // 画面ができてから（キー操作を受け付けるようになってから）始める
   await expect(page.getByRole('heading', { level: 1, name: 'すべてのタスク' })).toBeVisible();
 });
@@ -112,7 +112,7 @@ test('左の検索アイコンで中央に検索の小窓が開き、タスク�
   await expect(palette(page)).toBeHidden();
 });
 
-test('Inbox に書いたままのものも見つかり、選ぶとそのカードの編集の窓が開く', async ({ page }) => {
+test('Inbox に書いたままのものも見つかり、選ぶとその編集の窓が開く', async ({ page }) => {
   await page.goto('./#/inbox');
   const title = page.getByRole('textbox', { name: 'タイトル', exact: true });
   await title.fill('コピー用紙を頼む');

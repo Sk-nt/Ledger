@@ -89,6 +89,8 @@ export const taskSchema = z.object({
   reminders: z.array(z.number().int().min(0).max(43_200)).nullable().optional(),
   // Inbox で、いつやるかをまだ決めていない印（2026-12-23 に追加。前のバックアップにはない）
   undecidedAt: timestamp.nullable().optional(),
+  // Inbox で、次に聞く日（2026-12-25 に追加。前のバックアップにはない）
+  askOn: dateOnly.nullable().optional(),
 });
 
 export const statusSchema = z.object({

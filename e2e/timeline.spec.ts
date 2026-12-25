@@ -66,7 +66,7 @@ async function datesOf(page: Page, title: string) {
 }
 
 test.beforeEach(async ({ page }) => {
-  await page.goto('./');
+  await page.goto('./#/');
   await createProject(page, '引っ越し', '📦');
   await addTask(page, '見積もり', iso(0));
   await (await menu(page)).getByRole('link', { name: 'すべてのタスク' }).click();

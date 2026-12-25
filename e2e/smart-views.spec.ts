@@ -27,7 +27,7 @@ async function addTask(page: Page, title: string, due: string | null) {
 }
 
 test.beforeEach(async ({ page }) => {
-  await page.goto('./');
+  await page.goto('./#/');
   await addTask(page, '去年の宿題', dateFromToday(-400));
   await addTask(page, '今日の買い物', dateFromToday(0));
   await addTask(page, 'いつかやる', null);

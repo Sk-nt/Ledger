@@ -19,7 +19,7 @@ async function addTaskWithShortcut(page: Page, title: string) {
 }
 
 test.beforeEach(async ({ page }) => {
-  await page.goto('./');
+  await page.goto('./#/');
   await expect(page.getByText('タスクはまだありません')).toBeVisible();
 });
 
@@ -116,7 +116,7 @@ test('右クリックメニューで完了・未完了を切り替えられる',
   // 「完了」で戻すと、「すべてのタスク」に戻る
   await cardMenu(page, '洗濯', '未完了に戻す');
   await expect(card(page, '洗濯')).toHaveCount(0);
-  await page.goto('./');
+  await page.goto('./#/');
   await expect(column(page, '未着手')).toContainText('洗濯');
 });
 

@@ -1,99 +1,119 @@
 import { useEffect, useEffectEvent, useRef, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router';
 import { ErrorState, LoadingState } from '../../components/ui/States';
-import type { CaptureEntry } from '../../domain/capture';
-import { sortByOrder } from '../../domain/order';
+import { isWaiting, type CaptureEntry } from '../../domain/capture';
 import type { ID } from '../../domain/types';
 import { captureEntries } from '../../features/capture/captureActions';
-import { CaptureCardList } from '../../features/capture/CaptureCardList';
 import { CaptureForm } from '../../features/capture/CaptureForm';
+import { CaptureResult } from '../../features/capture/CaptureResult';
+import { TodayEventsCard } from '../../features/capture/TodayEventsCard';
+import { TodayTodoCard } from '../../features/capture/TodayTodoCard';
+import { UndecidedList } from '../../features/capture/UndecidedList';
 import { useToday } from '../../state/clock';
-import { useTasks, useUndecidedTasks } from '../../state/liveData';
+import { useMediaQuery } from '../../state/media';
+import { useStatuses, useTasks, useUndecidedTasks } from '../../state/liveData';
 import { useRepositories } from '../../state/repositoriesContext';
 import { PageContainer } from './PageContainer';
 
 /**
- * Inbox の画面（2026-12-23 の依頼）：中央の上に見出しと入力欄、その下に書き出したものをカードで並べる。
- * カードは 1 枚ずつ、右上の「…」から整理する
+ * Inbox の画面。アプリを開くと、最初にここが出る（2026-12-25 の依頼）。
+ * 上に書く欄、下の左に「今日やること」と「今日の予定」、右に「まだ決めていないもの」を並べる
  */
 export function CapturePage() {
   const repositories = useRepositories();
   const today = useToday();
   const undecided = useUndecidedTasks();
   const tasks = useTasks();
-  // 日付を読み取ったものはすぐふつうのタスクになるので、この画面を開いている間だけ一覧に残す
-  const [datedIds, setDatedIds] = useState<ReadonlySet<ID>>(new Set());
+  const statuses = useStatuses();
+  // いま書いたもの（書く欄の下に、どこへ入れたかを出す）
+  const [createdIds, setCreatedIds] = useState<readonly ID[]>([]);
   const titleRef = useRef<HTMLInputElement>(null);
+  // 指で操作する画面では、書く欄へ自分からは入らない（画面のキーボードが出て、一覧が隠れてしまうため）
+  const coarse = useMediaQuery('(pointer: coarse)');
   const navigate = useNavigate();
   const location = useLocation();
-  // 検索から選んで来たときは、そのカードの編集の窓を開く（2026-12-25）
+  // 検索から選んで来たときは、その編集の窓を開く（2026-12-25）
   const editId = (location.state as { editId?: ID } | null)?.editId;
   const request = editId === undefined ? null : { id: editId, key: location.key };
 
-  const ready = undecided.status === 'ready' && tasks.status === 'ready';
+  const ready =
+    undecided.status === 'ready' && tasks.status === 'ready' && statuses.status === 'ready';
   const focusTitle = useEffectEvent(() => {
-    if (request === null) titleRef.current?.focus();
+    if (request === null && !coarse) titleRef.current?.focus();
   });
   useEffect(() => {
     if (ready) focusTitle();
   }, [ready]);
 
-  const keep = (ids: readonly ID[]) => {
-    if (ids.length > 0) setDatedIds((current) => new Set([...current, ...ids]));
-  };
-
   async function add(entries: readonly CaptureEntry[]): Promise<CaptureEntry[]> {
-    const { datedIds: ids, failed } = await captureEntries(repositories, entries, today);
-    keep(ids);
+    const { createdIds: ids, failed } = await captureEntries(repositories, entries, today);
+    setCreatedIds(ids);
     return failed;
   }
 
-  if (undecided.status === 'error' || tasks.status === 'error') {
+  function backToInput() {
+    setCreatedIds([]);
+    if (!coarse) titleRef.current?.focus();
+  }
+
+  if (undecided.status === 'error' || tasks.status === 'error' || statuses.status === 'error') {
     return (
       <PageContainer>
-        <ErrorState title="書き出したものを読み込めませんでした" />
+        <ErrorState title="Inbox を読み込めませんでした" />
       </PageContainer>
     );
   }
-  if (undecided.status !== 'ready' || tasks.status !== 'ready') return <LoadingState />;
+  if (undecided.status !== 'ready' || tasks.status !== 'ready' || statuses.status !== 'ready') {
+    return <LoadingState />;
+  }
 
-  // 2 つの一覧は別々に届くので、期日を付け外しした直後に同じものが 2 枚出ないよう ID でまとめる
-  const byId = new Map(
-    [...tasks.data.filter((task) => datedIds.has(task.id)), ...undecided.data].map((task) => [
-      task.id,
-      task,
-    ]),
+  // 期日を変えた直後は、2 つの一覧の両方に同じものがあることがあるので、ID でまとめる
+  const created = new Map(
+    [...undecided.data, ...tasks.data]
+      .filter((task) => createdIds.includes(task.id))
+      .map((task) => [task.id, task]),
   );
-  // 書いたものがすぐ入力欄の下に見えるよう、新しいものから並べる
-  const shown = sortByOrder([...byId.values()]).reverse();
 
   return (
-    <PageContainer wide>
-      <header className="pt-6 pb-5 text-center">
+    <PageContainer>
+      <header className="pt-4 pb-5 text-center">
         <h1 className="text-2xl font-semibold tracking-wide text-ink">Inbox</h1>
         <p className="mt-1 text-sm text-ink-muted">思いついたことを書き出す</p>
       </header>
-      <div className="mx-auto max-w-xl">
-        <CaptureForm titleRef={titleRef} onAdd={add} />
+      {/* メモが開いても、書いた直後の返事が出ても、下の一覧が動かないよう、1 行分をはじめから空けておく */}
+      <div className="mx-auto min-h-27 max-w-xl space-y-1">
+        <CaptureForm
+          titleRef={titleRef}
+          onAdd={add}
+          onStart={() => {
+            setCreatedIds([]);
+          }}
+        />
+        <CaptureResult
+          tasks={[...created.values()]}
+          askingCount={undecided.data.filter((task) => !isWaiting(task, today)).length}
+          today={today}
+          onCancel={backToInput}
+        />
       </div>
-      <CaptureCardList
-        tasks={shown}
-        today={today}
-        request={request}
-        onRequestDone={() => {
-          // 読み込み直したときに、また窓が開かないようにする
-          void navigate('/inbox', { replace: true, state: null });
-        }}
-        onKeep={(id) => {
-          keep([id]);
-        }}
-        onHide={(id) => {
-          setDatedIds((current) => new Set([...current].filter((other) => other !== id)));
-        }}
-        onDone={() => {
-          titleRef.current?.focus();
-        }}
-      />
+      <div className="@container mx-auto max-w-280">
+        <div className="grid items-start gap-5 @min-[820px]:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
+          <div className="grid min-w-0 gap-5">
+            <TodayTodoCard tasks={tasks.data} statuses={statuses.data} today={today} />
+            <TodayEventsCard today={today} />
+          </div>
+          <UndecidedList
+            tasks={undecided.data}
+            today={today}
+            request={request}
+            onRequestDone={() => {
+              // 読み込み直したときに、また窓が開かないようにする
+              void navigate('/inbox', { replace: true, state: null });
+            }}
+            onDone={backToInput}
+          />
+        </div>
+      </div>
     </PageContainer>
   );
 }

@@ -1,4 +1,3 @@
-import { addDays, nextMonday } from 'date-fns';
 import { useId, type ReactNode } from 'react';
 import { DatePickerInput } from '../../components/DatePickerInput';
 import {
@@ -11,17 +10,15 @@ import {
 import { shortDateLabel } from '../../domain/recurrence';
 import type { DateOnly } from '../../domain/types';
 import { cx } from '../../lib/cx';
-import { parseDateOnly, toDateOnly } from '../../lib/date';
-import type { OrganizeActions } from './captureActions';
+import { quickDates, type OrganizeActions } from './captureActions';
 
 const TILE_CLASS =
   'min-h-14 w-full rounded-xl border border-ink/20 text-xs text-ink hover:border-ink/40 hover:bg-paper-sunken';
 const TILE_FACE_CLASS = 'flex flex-col items-center justify-center gap-1';
 
 /**
- * カードを整理する面。上に「いつやりますか？」（今日・明日・来週・日付を選ぶ）、
- * 下に「あとで・ノートにする・ゴミ箱」を並べる（2026-12-23 の依頼）。
- * カードの「…」と右クリック（2026-12-24 の依頼。編集も並べる）の両方で使う
+ * 右クリックで出す、整理する面（2026-12-24 の依頼）。上に「いつやりますか？」（今日・明日・来週・日付を選ぶ）、
+ * 下に「編集・1 週間後に聞く・ノートにする・ゴミ箱」を並べる
  */
 export function CaptureOrganizePanel({
   heading = 'いつやりますか？',
@@ -39,15 +36,9 @@ export function CaptureOrganizePanel({
   onChoose: (run: () => void) => void;
 }) {
   const headingId = useId();
-  const base = parseDateOnly(today);
-  const dates: { label: string; date: DateOnly }[] = [
-    { label: '今日', date: today },
-    { label: '明日', date: toDateOnly(addDays(base, 1)) },
-    { label: '来週', date: toDateOnly(nextMonday(base)) },
-  ];
   const items: { label: string; icon: ReactNode; run: () => void }[] = [
     ...(onEdit ? [{ label: '編集', icon: <Pencil />, run: onEdit }] : []),
-    { label: 'あとで', icon: <Later />, run: actions.later },
+    { label: '1 週間後に聞く', icon: <Later />, run: actions.later },
     { label: 'ノートにする', icon: <Note />, run: actions.note },
     { label: 'ゴミ箱', icon: <Trash />, run: actions.trash },
   ];
@@ -58,7 +49,7 @@ export function CaptureOrganizePanel({
         {heading}
       </p>
       <ul aria-labelledby={headingId} className="grid grid-cols-4 gap-2">
-        {dates.map(({ label, date }) => (
+        {quickDates(today).map(({ label, date }) => (
           <li key={label}>
             <button
               type="button"

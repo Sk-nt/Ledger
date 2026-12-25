@@ -36,7 +36,7 @@ async function addTask(page: Page, title: string) {
 
 /** 色々な状態のタスクを用意する（期限切れ・タグ付き・完了・ゴミ箱） */
 async function seed(page: Page) {
-  await page.goto('./');
+  await page.goto('./#/');
   await expect(page.getByText('タスクはまだありません')).toBeVisible();
   await addTask(page, '資料を作る');
   await addTask(page, '請求書を送る');
@@ -95,21 +95,31 @@ test.describe('PC', () => {
   test('Inbox', async ({ page }) => {
     await page.goto('./#/inbox');
     const input = page.getByRole('textbox', { name: 'タイトル', exact: true });
-    await input.fill('請求書を送る 明日');
+    await input.fill('請求書を送る 今日');
     await input.press('Enter');
+    await expect(page.getByRole('list', { name: '今日まで' })).toBeVisible();
     await input.fill('コピー用紙が少ない');
     await input.press('Enter');
-    await expect(
-      page.getByRole('list', { name: '書き出したもの' }).getByRole('listitem'),
-    ).toHaveCount(2);
+    await expect(page.getByRole('list', { name: 'まだ決めていないもの' })).toBeVisible();
+    await input.fill('見積もりを頼む');
+    await input.press('Enter');
+    await page.getByRole('button', { name: '「見積もりを頼む」は 1 週間後に聞く' }).click();
+    await page.getByRole('button', { name: 'あとで聞く 1 件' }).click();
+    await page.getByRole('button', { name: '「見積もりを頼む」をいま決める' }).click();
+    await input.fill('書きかけ');
+    await input.press('Tab');
+    await expect(page.getByRole('textbox', { name: 'メモ', exact: true })).toBeFocused();
     await expectAccessible(page, 'Inbox');
-    await page.getByRole('button', { name: '「コピー用紙が少ない」を整理する' }).click();
+    await page.getByRole('button', { name: '「コピー用紙が少ない」のほかの整理' }).click();
     await expect(page.getByRole('button', { name: 'ノートにする' })).toBeVisible();
-    await expectAccessible(page, 'カードの整理');
+    await expectAccessible(page, 'ほかの整理');
     await page.keyboard.press('Escape');
-    await page.getByRole('button', { name: 'コピー用紙が少ない', exact: true }).click();
-    await expectAccessible(page, '選んだカード');
-    await page.getByRole('button', { name: '「コピー用紙が少ない」を編集' }).click();
+    const row = page.getByRole('button', { name: 'コピー用紙が少ない', exact: true });
+    await row.click({ button: 'right' });
+    await expect(page.getByText('いつやりますか？')).toBeVisible();
+    await expectAccessible(page, '選んで、右クリックの整理');
+    await page.keyboard.press('Escape');
+    await row.dblclick();
     await expect(page.getByRole('dialog', { name: 'Inbox を編集' })).toBeVisible();
     await expectAccessible(page, 'Inbox を編集');
   });
@@ -137,7 +147,7 @@ test.describe('スマホ', () => {
   test.use({ viewport: { width: 375, height: 812 } });
 
   test('ボード・メニュー・詳細', async ({ page }) => {
-    await page.goto('./');
+    await page.goto('./#/');
     await page.getByRole('button', { name: '新しいタスク' }).first().click();
     await page.keyboard.type('スマホのタスク');
     await page.keyboard.press('Enter');

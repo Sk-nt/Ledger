@@ -32,7 +32,7 @@ async function plusOneAndCheck(page: Page, title: string, expected: string) {
 }
 
 test.beforeEach(async ({ page }) => {
-  await page.goto('./');
+  await page.goto('./#/');
   await expect(page.getByText('タスクはまだありません')).toBeVisible();
 });
 

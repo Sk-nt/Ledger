@@ -60,7 +60,7 @@ async function dueDateOf(page: Page, title: string): Promise<string> {
 }
 
 test.beforeEach(async ({ page }) => {
-  await page.goto('./');
+  await page.goto('./#/');
   await page.getByRole('button', { name: 'カレンダー', exact: true }).click();
   await expect(calendar(page)).toBeVisible();
 });

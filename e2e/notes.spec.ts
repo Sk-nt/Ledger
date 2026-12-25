@@ -58,7 +58,7 @@ async function drag(page: Page, source: Locator, target: Locator) {
 }
 
 test.beforeEach(async ({ page }) => {
-  await page.goto('./');
+  await page.goto('./#/');
   await expect(page.getByText('タスクはまだありません')).toBeVisible();
 });
 

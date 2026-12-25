@@ -70,6 +70,7 @@ describe('buildTask', () => {
       dateRule: null,
       reminders: null,
       undecidedAt: null,
+      askOn: null,
       recurrenceSourceId: null,
       inbox: false,
       color: null,
@@ -81,6 +82,14 @@ describe('buildTask', () => {
     const task = newTask({ undecidedAt: T1 });
     expect(task.undecidedAt).toBe(T1);
     expect(newTask({ undecidedAt: T1, dueDate: '2026-12-25' }).undecidedAt).toBeNull();
+  });
+
+  it('次に聞く日は、まだ決めていない間だけ残る', () => {
+    const waiting = newTask({ undecidedAt: T1, askOn: '2027-01-01' });
+    expect(waiting.askOn).toBe('2027-01-01');
+    expect(newTask({ askOn: '2027-01-01' }).askOn).toBeNull();
+    expect(patch(waiting, { dueDate: '2026-12-25' }).askOn).toBeNull();
+    expect(patch(waiting, { title: '別の名前' }).askOn).toBe('2027-01-01');
   });
 
   it('タイトルの前後の空白を除く', () => {

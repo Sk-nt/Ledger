@@ -1,11 +1,15 @@
 import { describe, expect, it } from 'vitest';
 import {
   addedLabel,
+  askAgainDate,
   captureEntry,
   memoToNoteBody,
+  mondayInstead,
   parseCaptureDate,
   splitCaptureLines,
+  splitUndecided,
 } from './capture';
+import type { Task } from './types';
 
 // 2026-12-23 は水曜日
 const TODAY = '2026-12-23';
@@ -111,5 +115,39 @@ describe('addedLabel', () => {
     expect(addedLabel(at(13, 12), TODAY)).toBe('10日前');
     // 時計のずれた端末で先の時刻になっていても、今日とする
     expect(addedLabel(at(24, 1), TODAY)).toBe('今日');
+  });
+});
+
+describe('splitUndecided', () => {
+  const item = (id: string, order: number, askOn?: string | null) =>
+    ({ id, order, askOn }) as Task;
+
+  it('次に聞く日が来るまでは、あとで聞くものに分ける', () => {
+    const { asking, waiting } = splitUndecided(
+      [
+        item('古い', 1),
+        item('来週', 2, '2026-12-30'),
+        item('今日聞く', 3, TODAY),
+        item('明日聞く', 4, '2026-12-24'),
+        item('新しい', 5, null),
+      ],
+      TODAY,
+    );
+    expect(asking.map((task) => task.id)).toEqual(['古い', '今日聞く', '新しい']);
+    expect(waiting.map((task) => task.id)).toEqual(['明日聞く', '来週']);
+  });
+
+  it('次に聞く日は 7 日後', () => {
+    expect(askAgainDate('2026-12-28')).toBe('2027-01-04');
+  });
+});
+
+describe('mondayInstead', () => {
+  it('「明日」と書いて土日になったときだけ、次の月曜を返す', () => {
+    // 2026-12-26 は土曜日
+    expect(mondayInstead('請求書を送る 明日', '2026-12-26')).toBe('2026-12-28');
+    expect(mondayInstead('明後日 返信', '2026-12-27')).toBe('2026-12-28');
+    expect(mondayInstead('土曜 買い物', '2026-12-26')).toBeNull();
+    expect(mondayInstead('請求書を送る 明日', '2026-12-25')).toBeNull();
   });
 });

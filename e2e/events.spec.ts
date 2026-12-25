@@ -35,7 +35,7 @@ async function editEvent(page: Page) {
 }
 
 async function openCalendar(page: Page) {
-  await page.goto('./');
+  await page.goto('./#/');
   await page
     .getByRole('navigation', { name: 'メインメニュー' })
     .getByRole('link', { name: 'カレンダー', exact: true })
@@ -152,7 +152,7 @@ test('空いた時間をドラッグすると、その時間の予定を作れ�
 });
 
 test('日付のある未完了のタスクもカレンダーに出る', async ({ page }) => {
-  await page.goto('./');
+  await page.goto('./#/');
   await page.getByRole('heading', { level: 1 }).click();
   await page.keyboard.press('q');
   const add = page.getByRole('dialog', { name: 'タスクを追加' });
@@ -1025,6 +1025,37 @@ test('予定にリマインドをいくつでも付けられ、場所の下の U
     'href',
     'https://example.com/meet',
   );
+});
+
+test('リマインドを選んだとき、通知が切れていればその場でオンにできる', async ({ page }) => {
+  await openCalendar(page);
+  // 画面のないブラウザでは許可を聞けないので、許可のやり取りだけ差し替える（settings.spec.ts と同じ）
+  await page.evaluate(() => {
+    let permission: NotificationPermission = 'default';
+    Object.defineProperty(Notification, 'permission', {
+      configurable: true,
+      get: () => permission,
+    });
+    Object.defineProperty(Notification, 'requestPermission', {
+      configurable: true,
+      value: () => {
+        permission = 'granted';
+        return Promise.resolve(permission);
+      },
+    });
+  });
+  await page.getByRole('main').getByRole('button', { name: '予定を作成' }).click();
+  await dialog(page).getByRole('button', { name: 'リマインド：しない' }).click();
+  const picker = page.getByRole('dialog', { name: 'リマインドを選ぶ' });
+  const turnOn = picker.getByRole('button', { name: '通知をオンにする' });
+  // 「しない」のままなら、案内は出さない
+  await expect(turnOn).toHaveCount(0);
+  await picker.getByRole('checkbox').first().check();
+  await expect(picker.getByText('この端末は、まだ通知が切れています。')).toBeVisible();
+  await expectAccessible(page, '通知をオンにする案内');
+  await turnOn.click();
+  await expect(page.getByText('この端末の通知をオンにしました')).toBeVisible();
+  await expect(turnOn).toHaveCount(0);
 });
 
 test('月の表示は、マスに入るだけ予定を出し、入りきらないときだけ「ほか N 件」にする', async ({

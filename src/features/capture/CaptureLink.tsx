@@ -1,11 +1,13 @@
 import { Link } from 'react-router';
+import { isWaiting } from '../../domain/capture';
 import { cx } from '../../lib/cx';
+import { useToday } from '../../state/clock';
 import { useUndecidedTasks } from '../../state/liveData';
 import { LogoMark } from '../sidebar/LogoMark';
 
 /**
  * Inbox の画面の入口（Ledger のロゴ。2026-12-23 の依頼）。
- * まだ決めていないものがあるときは、ロゴの右上に灰色の点だけを付ける。
+ * まだ決めていないもの（あとで聞くものは除く）があるときは、ロゴの右上に灰色の点だけを付ける。
  * 作業中に気にならないよう、数字・目立つ色・動きは使わない（件数はマウスを乗せると分かる）
  */
 export function CaptureLink({
@@ -16,7 +18,11 @@ export function CaptureLink({
   onNavigate?: (() => void) | undefined;
 }) {
   const undecided = useUndecidedTasks();
-  const count = undecided.status === 'ready' ? undecided.data.length : 0;
+  const today = useToday();
+  const count =
+    undecided.status === 'ready'
+      ? undecided.data.filter((task) => !isWaiting(task, today)).length
+      : 0;
   return (
     <Link
       to="/inbox"

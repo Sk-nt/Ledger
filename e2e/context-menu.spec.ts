@@ -28,7 +28,7 @@ async function openMenu(page: Page, title: string) {
 }
 
 test.beforeEach(async ({ page }) => {
-  await page.goto('./');
+  await page.goto('./#/');
   await expect(page.getByText('タスクはまだありません')).toBeVisible();
   await addTask(page, '右クリックのタスク');
 });

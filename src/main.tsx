@@ -17,6 +17,10 @@ if (import.meta.env.PROD && 'serviceWorker' in navigator) {
   });
 }
 
+// アドレスに画面の指定がないとき（アプリとして開いた・サイトの名前だけで開いた）は、Inbox から始める
+// （2026-12-25 の依頼）。#/ は「すべてのタスク」のままにして、通知（#/?task=…）や読み込み直しに影響させない
+if (window.location.hash === '') window.history.replaceState(null, '', '#/inbox');
+
 createRoot(rootElement).render(
   <StrictMode>
     <App />

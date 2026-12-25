@@ -4,7 +4,7 @@ import { statusIdForCompletion, unfinishedDescendants } from '../../domain/compl
 import { postponedDueDate } from '../../domain/postpone';
 import { shortDateLabel } from '../../domain/recurrence';
 import { isTaskDone, type TaskPatch } from '../../domain/task';
-import type { StatusDef, Task } from '../../domain/types';
+import type { DateOnly, StatusDef, Task } from '../../domain/types';
 import { showToast, showUndoToast } from '../../state/toastStore';
 
 function displayTitle(task: Task): string {
@@ -172,6 +172,27 @@ export function setTaskDone(
     );
   } catch (error: unknown) {
     reportActionError(error, '更新できませんでした。もう一度お試しください');
+  }
+}
+
+/** 期日をその日に変え（何件でも）、「元に戻す」トーストを出す（Inbox の「今日やること」。2026-12-25） */
+export async function moveTasksDueWithUndo(
+  repositories: Repositories,
+  tasks: readonly Task[],
+  dueDate: DateOnly,
+): Promise<void> {
+  const [first] = tasks;
+  if (first === undefined) return;
+  const name = tasks.length === 1 ? `「${displayTitle(first)}」` : `${String(tasks.length)} 件`;
+  try {
+    for (const task of tasks) await repositories.tasks.update(task.id, { dueDate });
+    showUndoToast(`${name}の期日を${shortDateLabel(dueDate)}にしました`, async () => {
+      for (const task of tasks) {
+        await repositories.tasks.update(task.id, { dueDate: task.dueDate });
+      }
+    });
+  } catch (error: unknown) {
+    reportActionError(error, '期日を変えられませんでした。もう一度お試しください');
   }
 }
 

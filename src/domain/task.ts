@@ -39,6 +39,7 @@ export type TaskEditableFields = Pick<
   | 'calendarListId'
   | 'reminders'
   | 'undecidedAt'
+  | 'askOn'
 >;
 
 /** 部分更新。undefined の項目は変更しない。null は「値を消す」 */
@@ -71,6 +72,8 @@ export interface NewTaskInput {
   reminders?: number[] | null;
   /** Inbox で書いて、いつやるかをまだ決めていない（期日があれば無視する） */
   undecidedAt?: Timestamp | null;
+  /** Inbox で、次に聞く日（undecidedAt がなければ無視する） */
+  askOn?: DateOnly | null;
 }
 
 export interface BuildTaskContext {
@@ -122,7 +125,7 @@ function normalizeTaskFields(fields: TaskEditableFields): TaskEditableFields {
       `タイトルは${String(MAX_TITLE_LENGTH)}文字以内で入力してください`,
     );
   }
-  for (const date of [fields.dueDate, fields.startDate]) {
+  for (const date of [fields.dueDate, fields.startDate, fields.askOn ?? null]) {
     if (date !== null && !isDateOnly(date)) {
       throw new DomainError('validation', '日付の形式が正しくありません');
     }
@@ -135,6 +138,8 @@ function normalizeTaskFields(fields: TaskEditableFields): TaskEditableFields {
   if (!Number.isFinite(fields.order)) {
     throw new DomainError('validation', '並び順の値が正しくありません');
   }
+  // 期日があれば、いつやるかは決まっている（どの画面で期日を付けても、Inbox の画面に隠れたままにしない）
+  const undecidedAt = fields.dueDate === null ? (fields.undecidedAt ?? null) : null;
   return {
     ...fields,
     title,
@@ -150,8 +155,8 @@ function normalizeTaskFields(fields: TaskEditableFields): TaskEditableFields {
     dateRule:
       fields.dueDate === null || fields.dateRule == null ? null : validateDateRule(fields.dateRule),
     reminders: normalizeReminders(fields.reminders),
-    // 期日があれば、いつやるかは決まっている（どの画面で期日を付けても、Inbox の画面に隠れたままにしない）
-    undecidedAt: fields.dueDate === null ? (fields.undecidedAt ?? null) : null,
+    undecidedAt,
+    askOn: undecidedAt === null ? null : (fields.askOn ?? null),
   };
 }
 
@@ -178,6 +183,7 @@ export function buildTask(input: NewTaskInput, context: BuildTaskContext): Task 
     calendarListId: input.calendarListId ?? null,
     reminders: input.reminders ?? null,
     undecidedAt: input.undecidedAt ?? null,
+    askOn: input.askOn ?? null,
   });
   return {
     id: context.id,
@@ -210,6 +216,7 @@ function editableFieldsOf(task: Task): TaskEditableFields {
     calendarListId: task.calendarListId ?? null,
     reminders: task.reminders ?? null,
     undecidedAt: task.undecidedAt ?? null,
+    askOn: task.askOn ?? null,
   };
 }
 

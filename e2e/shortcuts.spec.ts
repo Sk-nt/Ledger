@@ -4,7 +4,7 @@ import { openSettings } from './menu';
 test.use({ viewport: { width: 1280, height: 800 } });
 
 test.beforeEach(async ({ page }) => {
-  await page.goto('./');
+  await page.goto('./#/');
   // 画面ができてから（キー操作を受け付けるようになってから）始める
   await expect(page.getByRole('heading', { level: 1, name: 'すべてのタスク' })).toBeVisible();
 });

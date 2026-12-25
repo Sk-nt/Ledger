@@ -4,7 +4,7 @@ test.describe('パソコンの画面幅', () => {
   test.use({ viewport: { width: 1280, height: 800 } });
 
   test('サイドバーが常に表示され、設定へ移動できる', async ({ page }) => {
-    await page.goto('./');
+    await page.goto('./#/');
     // パソコンの画面幅では、アイコンの列が左に常に出ていて、メニューのボタンはない。
     // 一覧（サイドパネル）ははじめ閉じていて、いまの種類のアイコンで開け閉めする
     const nav = page.getByRole('navigation', { name: 'メインメニュー' });
@@ -59,7 +59,7 @@ test.describe('パソコンの画面幅', () => {
 
   test('広い画面でも、設定の画面には右のクイックカレンダーを出さない', async ({ page }) => {
     await page.setViewportSize({ width: 1600, height: 900 });
-    await page.goto('./');
+    await page.goto('./#/');
     await expect(page.getByRole('button', { name: '前の週' })).toBeVisible();
     await page.goto('./#/settings');
     await expect(page.getByRole('heading', { level: 1, name: '設定' })).toBeVisible();
@@ -80,7 +80,7 @@ test.describe('パソコンの画面幅', () => {
   });
 
   test('キーボードの最初の Tab で「メインコンテンツへ移動」が使える', async ({ page }) => {
-    await page.goto('./');
+    await page.goto('./#/');
     await expect(page.getByRole('heading', { level: 1, name: 'すべてのタスク' })).toBeVisible();
     await page.keyboard.press('Tab');
     const skipLink = page.getByRole('link', { name: 'メインコンテンツへ移動' });
@@ -94,7 +94,7 @@ test.describe('スマホの画面幅', () => {
   test.use({ viewport: { width: 390, height: 844 } });
 
   test('メニューボタンでドロワーが開き、リンクを選ぶと閉じる', async ({ page }) => {
-    await page.goto('./');
+    await page.goto('./#/');
     await expect(page.getByRole('navigation', { name: 'メインメニュー' })).toBeHidden();
 
     await page.getByRole('button', { name: 'メニューを開く' }).click();
@@ -122,7 +122,7 @@ test.describe('スマホの画面幅', () => {
   });
 
   test('ドロワーは Esc キーで閉じられる', async ({ page }) => {
-    await page.goto('./');
+    await page.goto('./#/');
     await page.getByRole('button', { name: 'メニューを開く' }).click();
     await expect(page.getByRole('dialog', { name: 'メニュー' })).toBeVisible();
     await page.keyboard.press('Escape');

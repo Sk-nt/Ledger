@@ -7,7 +7,7 @@ test('マニフェストとアイコンが読み込め、ホーム画面に追�
   page,
   request,
 }) => {
-  await page.goto('./');
+  await page.goto('./#/');
   const href = await page.locator('link[rel="manifest"]').getAttribute('href');
   expect(href).not.toBeNull();
   const manifestUrl = new URL(href ?? '', page.url()).href;
@@ -30,7 +30,7 @@ test('マニフェストとアイコンが読み込め、ホーム画面に追�
 });
 
 test('一度開いたあとは、オフラインでも開けてタスクを追加できる', async ({ page, context }) => {
-  await page.goto('./');
+  await page.goto('./#/');
   await expect(page.getByRole('heading', { level: 1, name: 'すべてのタスク' })).toBeVisible();
   // Service Worker が準備できて、このページを受け持つまで待つ
   await page.evaluate(async () => {

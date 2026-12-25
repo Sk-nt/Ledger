@@ -38,7 +38,7 @@ test.describe('OS がダークのとき', () => {
   test.use({ colorScheme: 'dark' });
 
   test('「システムに合わせる」ならダークになり、色のコントラストも保たれる', async ({ page }) => {
-    await page.goto('./');
+    await page.goto('./#/');
     await expect(html(page)).toHaveClass(/dark/);
 
     await page.getByRole('heading', { level: 1 }).click();

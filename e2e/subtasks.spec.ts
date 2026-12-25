@@ -33,7 +33,7 @@ async function addSubtask(page: Page, title: string) {
 }
 
 test.beforeEach(async ({ page }) => {
-  await page.goto('./');
+  await page.goto('./#/');
   await addTask(page, '旅行の準備');
   await openTask(page, '旅行の準備');
   await addSubtask(page, '宿を取る');

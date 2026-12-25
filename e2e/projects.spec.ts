@@ -44,7 +44,7 @@ async function createProject(page: Page, name: string, icon: string) {
 }
 
 test.beforeEach(async ({ page }) => {
-  await page.goto('./');
+  await page.goto('./#/');
 });
 
 test('プロジェクトを作り、そのページで追加したタスクはプロジェクトに入る', async ({ page }) => {

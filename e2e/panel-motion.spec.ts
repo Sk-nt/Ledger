@@ -75,7 +75,7 @@ test.describe('パソコンの幅', () => {
   test.use({ viewport: { width: 1280, height: 800 } });
 
   test('左のパネルは先に描いてあり、ページとくっついたまま一緒に動く', async ({ page }) => {
-    await page.goto('./');
+    await page.goto('./#/');
     await expect(page.getByRole('heading', { level: 1, name: 'すべてのタスク' })).toBeVisible();
     const panel = page.locator('[data-side-panel]');
     const icon = page
@@ -99,7 +99,7 @@ test.describe('パソコンの幅', () => {
   });
 
   test('検索・タスク・Inbox・予定の小窓は、少し上がりながらフェードで出る', async ({ page }) => {
-    await page.goto('./');
+    await page.goto('./#/');
     const heading = page.getByRole('heading', { level: 1 });
     await expect(heading).toHaveText('すべてのタスク');
     await slowDown(page);
@@ -184,7 +184,7 @@ test.describe('パソコンの幅', () => {
       };
     });
     const slides = () => page.evaluate(() => document.documentElement.dataset.slides ?? '');
-    await page.goto('./');
+    await page.goto('./#/');
     await expect(page.getByRole('heading', { level: 1, name: 'すべてのタスク' })).toBeVisible();
     await page.goto('./#/calendar');
     await page.getByRole('button', { name: /^表示：/ }).click();
@@ -222,7 +222,7 @@ test.describe('スマホの幅', () => {
   test.use({ viewport: { width: 390, height: 844 } });
 
   test('メニューは先に描いてあり、ページを押し出しながら開く', async ({ page }) => {
-    await page.goto('./');
+    await page.goto('./#/');
     await expect(page.getByRole('heading', { level: 1, name: 'すべてのタスク' })).toBeVisible();
     const panel = page.locator('[data-side-panel]');
     await expect(panel).toHaveCount(1);

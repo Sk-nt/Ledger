@@ -4,7 +4,8 @@ import { Button } from '../../components/ui/Button';
 import { REMINDER_LEAD_OPTIONS, type ReminderLead } from '../../domain/reminders';
 import { setReminderPrefs, useReminderPrefs } from '../../state/reminderPrefs';
 import { showToast } from '../../state/toastStore';
-import { notificationsSupported, showNotification } from '../notifications/notify';
+import { enableNotifications, notificationState } from '../notifications/enableNotifications';
+import { showNotification } from '../notifications/notify';
 
 const FIELD_CLASS = 'min-h-9 rounded border border-line bg-paper-raised px-2 text-sm text-ink';
 
@@ -13,30 +14,19 @@ function leadText(minutes: ReminderLead): string {
   return minutes >= 60 ? `${String(minutes / 60)} 時間前` : `${String(minutes)} 分前`;
 }
 
-/** 通知の許可の今の状態（ボタンを押したあとに読み直す） */
-function currentPermission(): NotificationPermission | 'unsupported' {
-  return notificationsSupported() ? Notification.permission : 'unsupported';
-}
-
 /**
  * 通知（2026-12-18 の依頼）。Ledger を開いている間だけ、予定の開始・タスクの期限を端末の通知で知らせる
  */
 export function NotificationSettings() {
   const prefs = useReminderPrefs();
-  const [permission, setPermission] = useState(currentPermission);
+  const [permission, setPermission] = useState(notificationState);
 
   async function turnOn(on: boolean) {
     if (!on) {
       setReminderPrefs({ enabled: false });
       return;
     }
-    if (!notificationsSupported()) return;
-    const result =
-      Notification.permission === 'default'
-        ? await Notification.requestPermission()
-        : Notification.permission;
-    setPermission(result);
-    setReminderPrefs({ enabled: result === 'granted' });
+    setPermission(await enableNotifications());
   }
 
   return (

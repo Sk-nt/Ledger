@@ -6,6 +6,7 @@ import {
   reminderLabel,
   remindersSummary,
 } from '../domain/reminders';
+import { NotificationPrompt } from '../features/notifications/NotificationPrompt';
 import { useReminderPrefs } from '../state/reminderPrefs';
 import { CaretDownIcon as CaretDown } from './icons';
 
@@ -108,10 +109,10 @@ export function ReminderField({
                 </button>
               )}
             </div>
-            {!prefs.enabled && (
-              <p className="mt-2 px-2 text-xs text-ink-muted">
-                通知は「設定」で通知をオンにすると届きます
-              </p>
+            {current.length > 0 && (
+              <div className="mt-2 px-2 pb-1 empty:hidden">
+                <NotificationPrompt />
+              </div>
             )}
           </Popover.Content>
         </Popover.Portal>

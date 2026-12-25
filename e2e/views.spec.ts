@@ -26,7 +26,7 @@ async function filterByStatus(page: Page, status: string) {
 const DETAIL = /^詳細なフィルター\s*(（\s*\d+\s*）)?$/;
 
 test.beforeEach(async ({ page }) => {
-  await page.goto('./');
+  await page.goto('./#/');
   await expect(page.getByText('タスクはまだありません')).toBeVisible();
 });
 

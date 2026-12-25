@@ -27,10 +27,10 @@ test.describe('まだ選んでいない端末', () => {
     await expect(page.getByRole('button', { name: 'Google でログイン' })).toBeVisible();
 
     await page.getByRole('button', { name: 'ログインせずに使う' }).click();
-    await expect(page.getByRole('heading', { level: 1, name: 'すべてのタスク' })).toBeVisible();
+    await expect(page.getByRole('heading', { level: 1, name: 'Inbox' })).toBeVisible();
 
     await page.reload();
-    await expect(page.getByRole('heading', { level: 1, name: 'すべてのタスク' })).toBeVisible();
+    await expect(page.getByRole('heading', { level: 1, name: 'Inbox' })).toBeVisible();
     // ログインの確認（Firebase）が終わるのを待ってから、移っていないことを確かめる
     await page.waitForTimeout(2000);
     await expect(page).not.toHaveURL(/#\/login$/);

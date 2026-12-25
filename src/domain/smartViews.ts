@@ -12,7 +12,7 @@ export const SMART_VIEW_LABELS: Record<SmartViewId, string> = {
 };
 
 /** 期日の早い順（同じ日なら時刻の早い順、時刻なしはその日の最後）。同じなら並び順 */
-function compareDue(a: Task, b: Task): number {
+export function compareDue(a: Task, b: Task): number {
   const dateA = a.dueDate ?? '9999-12-31';
   const dateB = b.dueDate ?? '9999-12-31';
   if (dateA !== dateB) return dateA < dateB ? -1 : 1;

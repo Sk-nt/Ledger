@@ -11,7 +11,7 @@ const PILL_CLASS =
 /**
  * ログインの画面（#/login）。タスク・ノートの画面とは別のページで、サイドバーなどの枠を出さない。
  * ログインしたことも「ログインせずに使う」を選んだこともない端末で開くと、ここへ移る（2026-12-17 の依頼）。
- * ログインしてつながるか、「ログインせずに使う」を選ぶと、タスクの画面へ戻る
+ * ログインしてつながるか、「ログインせずに使う」を選ぶと、Inbox へ移る
  */
 export function LoginPage() {
   useApplyTheme();
@@ -19,8 +19,8 @@ export function LoginPage() {
   const { status, user, problem, asking, welcome } = useStore(syncStore);
   const connecting = status === 'connecting';
 
-  // つながったら（どちらのデータを残すかを聞いている間はここで聞く）、タスクの画面へ
-  if (user !== null && !asking && !welcome) return <Navigate to="/" replace />;
+  // つながったら（どちらのデータを残すかを聞いている間はここで聞く）、Inbox へ
+  if (user !== null && !asking && !welcome) return <Navigate to="/inbox" replace />;
 
   return (
     <div className="flex min-h-dvh flex-col bg-paper text-ink">
@@ -42,7 +42,7 @@ export function LoginPage() {
                 このビルドでは同期を使えません。この端末だけに保存して使います。
               </p>
               <Link
-                to="/"
+                to="/inbox"
                 className={`${PILL_CLASS} bg-ai-fill text-on-ai-fill hover:bg-ai-fill-hover`}
               >
                 はじめる
@@ -72,7 +72,7 @@ export function LoginPage() {
                 disabled={connecting}
                 onClick={() => {
                   skipSyncWelcome();
-                  void navigate('/', { replace: true });
+                  void navigate('/inbox', { replace: true });
                 }}
                 className={`${PILL_CLASS} border border-line bg-paper-raised text-ink hover:bg-paper-sunken`}
               >

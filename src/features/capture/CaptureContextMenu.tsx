@@ -5,19 +5,19 @@ import { captureCardId, type OrganizeActions } from './captureActions';
 import { CaptureOrganizePanel } from './CaptureOrganizePanel';
 import { ORGANIZE_POPOVER_CLASS } from './organizePopover';
 
-/** 右クリックした場所と、操作するカード */
+/** 右クリックした場所と、操作するもの */
 export interface CaptureMenuTarget {
   /** 右クリックした場所（大きさのない四角） */
   point: { getBoundingClientRect: () => DOMRect };
-  /** 右クリックしたカード（閉じたとき、フォーカスを戻す） */
+  /** 右クリックしたもの（閉じたとき、フォーカスを戻す） */
   task: Task;
-  /** 操作するカード。選んだ中の 1 枚を右クリックしたら、選んだものすべて */
+  /** 操作するもの。選んだ中の 1 件を右クリックしたら、選んだものすべて */
   tasks: readonly Task[];
 }
 
 /**
- * Inbox のカードの右クリックで、マウスの位置に出す面（2026-12-24 の依頼）。
- * 中身はカードの「…」と同じで、1 枚のときは編集も選べる。複数選んでいるときは、まとめて整理する
+ * まだ決めていないものの右クリックで、マウスの位置に出す面（2026-12-24 の依頼）。
+ * 1 件のときは編集も選べる。複数選んでいるときは、まとめて整理する
  */
 export function CaptureContextMenu({
   target,
@@ -35,7 +35,7 @@ export function CaptureContextMenu({
   /** 選び終わって、入力欄へ戻るとき */
   onDone: () => void;
 }) {
-  /** 閉じたあとのフォーカス：入力欄へ（整理した）・そのまま（編集の窓を開く、外を押した）・カードへ（Esc） */
+  /** 閉じたあとのフォーカス：入力欄へ（整理した）・そのまま（編集の窓を開く、外を押した）・押したものへ（Esc） */
   const afterCloseRef = useRef<'input' | 'keep' | 'card'>('card');
   const count = target.tasks.length;
   const many = count > 1;

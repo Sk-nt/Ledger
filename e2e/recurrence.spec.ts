@@ -29,7 +29,7 @@ const panel = (page: Page) => page.getByRole('dialog');
 const list = (page: Page) => page.getByRole('region', { name: 'すべてのタスク', exact: true });
 
 test.beforeEach(async ({ page }) => {
-  await page.goto('./');
+  await page.goto('./#/');
 });
 
 test('期日がないと繰り返しは選べない', async ({ page }) => {

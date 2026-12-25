@@ -54,7 +54,7 @@ function sample(overrides: Partial<BackupData> = {}): BackupData {
   return {
     tasks: [
       task('a', { dueDate: '2026-12-24', dueTime: '10:30', tagIds: ['t1'] }),
-      task('b', { parentId: 'a', deletedAt: T, undecidedAt: T }),
+      task('b', { parentId: 'a', deletedAt: T, undecidedAt: T, askOn: '2027-01-01' }),
     ],
     statuses,
     tags: [{ id: 't1', name: '仕事', color: 'blue' }],

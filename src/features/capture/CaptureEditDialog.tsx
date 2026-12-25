@@ -9,24 +9,27 @@ import {
 } from '../../components/ui/dialogClasses';
 import { parseCaptureDate } from '../../domain/capture';
 import { isDomainError } from '../../domain/errors';
-import type { DateOnly, ID, Task } from '../../domain/types';
+import { shortDateLabel } from '../../domain/recurrence';
+import type { DateOnly, Task } from '../../domain/types';
 import { MAX_TITLE_LENGTH } from '../../domain/validation';
 import { cx } from '../../lib/cx';
 import { useRepositories } from '../../state/repositoriesContext';
+import { showUndoToast } from '../../state/toastStore';
 import { MemoField } from '../tasks/detail/MemoField';
-import { captureCardId } from './captureActions';
+import { captureCardId, undecidedPatch } from './captureActions';
 
 function EditForm({
   task,
   today,
-  onKeep,
   onDirtyChange,
+  onDated,
   onClose,
 }: {
   task: Task;
   today: DateOnly;
-  onKeep: (id: ID) => void;
   onDirtyChange: (dirty: boolean) => void;
+  /** 期日が付いて、一覧から消える */
+  onDated: () => void;
   onClose: () => void;
 }) {
   const repositories = useRepositories();
@@ -44,12 +47,22 @@ function EditForm({
     const dated = dueDate !== null && dueDate !== parseCaptureDate(task.title, today);
     setSaving(true);
     try {
-      if (dated) onKeep(task.id);
       await repositories.tasks.update(task.id, {
         title: nextTitle,
         body: body.trim(),
         ...(dated ? { dueDate, undecidedAt: null } : {}),
       });
+      if (dated) {
+        onDated();
+        // 期日が付くとこの一覧から消えるので、どこへ行ったかを知らせる
+        showUndoToast(`「${nextTitle}」を${shortDateLabel(dueDate)}のタスクにしました`, async () => {
+          await repositories.tasks.update(task.id, {
+            title: task.title,
+            body: task.body,
+            ...undecidedPatch(task),
+          });
+        });
+      }
       onClose();
     } catch (caught: unknown) {
       console.error(caught);
@@ -119,23 +132,24 @@ function EditForm({
   );
 }
 
-/** Inbox のカードを編集する窓（タイトルとメモ）。形はタスクを追加する窓にそろえる（2026-12-23 の依頼） */
+/** Inbox に書いたものを編集する窓（タイトルとメモ）。形はタスクを追加する窓にそろえる（2026-12-23 の依頼） */
 export function CaptureEditDialog({
   task,
   today,
-  onKeep,
+  onDone,
   onClose,
 }: {
-  /** 編集するカード（なければ閉じている） */
+  /** 編集するもの（なければ閉じている） */
   task: Task | undefined;
   today: DateOnly;
-  onKeep: (id: ID) => void;
+  /** 戻る行が見えていないとき（畳まれている・一覧から消えた）に、入力欄へ戻る */
+  onDone: () => void;
   onClose: () => void;
 }) {
   const contentRef = useRef<HTMLDivElement>(null);
   const dirtyRef = useRef(false);
   const cardRef = useRef<string | null>(null);
-  // 窓を開いたまま次のカードに替わることもある（検索から選んだとき）ので、カードごとに始めから数える
+  // 窓を開いたまま次のものに替わることもある（検索から選んだとき）ので、1 件ごとに始めから数える
   const taskId = task?.id;
   useEffect(() => {
     if (taskId === undefined) return;
@@ -166,7 +180,9 @@ export function CaptureEditDialog({
           }}
           onCloseAutoFocus={(event) => {
             event.preventDefault();
-            if (cardRef.current !== null) document.getElementById(cardRef.current)?.focus();
+            const card = cardRef.current === null ? null : document.getElementById(cardRef.current);
+            if (card === null) onDone();
+            else card.focus();
           }}
           // タスク・予定の小窓と同じ出し方（2026-12-24 の依頼）
           className={cx(EDIT_DIALOG_CLASS, 'animate-dialog-in')}
@@ -184,9 +200,11 @@ export function CaptureEditDialog({
               key={task.id}
               task={task}
               today={today}
-              onKeep={onKeep}
               onDirtyChange={(dirty) => {
                 dirtyRef.current = dirty;
+              }}
+              onDated={() => {
+                cardRef.current = null;
               }}
               onClose={onClose}
             />

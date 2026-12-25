@@ -1,6 +1,6 @@
-import { addDays, differenceInCalendarDays, nextMonday } from 'date-fns';
+import { addDays, differenceInCalendarDays, isWeekend, nextMonday } from 'date-fns';
 import { parseDateOnly, toDateOnly } from '../lib/date';
-import type { DateOnly, Timestamp } from './types';
+import type { DateOnly, Task, Timestamp } from './types';
 import { MAX_TITLE_LENGTH } from './validation';
 
 const WEEKDAYS = '日月火水木金土';
@@ -128,4 +128,37 @@ export function addedLabel(createdAt: Timestamp, today: DateOnly): string {
   const days = differenceInCalendarDays(parseDateOnly(today), new Date(createdAt));
   if (days <= 0) return '今日';
   return days === 1 ? '昨日' : `${String(days)}日前`;
+}
+
+/** 「1 週間後に聞く」で、次に聞く日 */
+export function askAgainDate(today: DateOnly): DateOnly {
+  return toDateOnly(addDays(parseDateOnly(today), 7));
+}
+
+/** 次に聞く日を待っているか（その日が来たら、また「まだ決めていないもの」に出す） */
+export function isWaiting(task: Pick<Task, 'askOn'>, today: DateOnly): boolean {
+  return task.askOn != null && task.askOn > today;
+}
+
+/** まだ決めていないものを、いま聞くもの（書いた順＝古い順）と、あとで聞くもの（聞く日の近い順）に分ける */
+export function splitUndecided(
+  tasks: readonly Task[],
+  today: DateOnly,
+): { asking: Task[]; waiting: Task[] } {
+  return {
+    asking: tasks.filter((task) => !isWaiting(task, today)),
+    waiting: tasks
+      .filter((task) => isWaiting(task, today))
+      .sort((a, b) => (a.askOn ?? '').localeCompare(b.askOn ?? '') || a.order - b.order),
+  };
+}
+
+/**
+ * 「明日」「明後日」と書いた期日が土日なら、次の月曜を返す（月曜にするかを聞くため）。
+ * 「土曜」のように自分で選んだ日なら聞かない
+ */
+export function mondayInstead(title: string, dueDate: DateOnly): DateOnly | null {
+  const date = parseDateOnly(dueDate);
+  if (!/明日|明後日/.test(title) || !isWeekend(date)) return null;
+  return toDateOnly(nextMonday(date));
 }
