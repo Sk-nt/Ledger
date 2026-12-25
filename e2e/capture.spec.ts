@@ -108,7 +108,9 @@ test('書いたものは、日付があればタスクに、なければ「ま�
   await expect(asking(page)).toHaveCount(2);
 });
 
-test('書いた文字が札になって、入った所まで飛ぶ（動きを減らす設定では飛ばない）', async ({ page }) => {
+test('書いた文字が札になって、入った所まで飛ぶ（動きを減らす設定では飛ばない）', async ({
+  page,
+}) => {
   // 札は 0.6 秒で消えるので、出たことを控えておいて確かめる
   await page.addInitScript(() => {
     const seen: string[] = [];
