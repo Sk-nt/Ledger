@@ -986,7 +986,7 @@ describe('同じ繰り返しのタスクを、2 台で別々に完了にした�
       source,
       nextId,
       /** 電波が戻り、送るものがなくなって、端末もクラウドと同じ中身になるまで待つ */
-      async reconnect() {
+      reconnect: async () => {
         sync.start();
         await vi.waitFor(
           async () => {
