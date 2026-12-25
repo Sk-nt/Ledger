@@ -1061,13 +1061,16 @@ const NoteCardFace = memo(function NoteCardFace({ note }: { note: Note }) {
   const text = useMemo(() => excerpt(note.body, 240), [note.body]);
   return (
     <>
-      <span className="line-clamp-2 text-sm font-medium text-ink">
+      <span className="flex items-start gap-2">
+        <span className="line-clamp-2 min-w-0 flex-1 text-sm font-medium text-ink">
+          {noteTitle(note)}
+          {/* 見た目はピンの印。読み上げでは、タイトルのあとに伝える */}
+          {note.pinned === true && <span className="sr-only">、ピン留め</span>}
+        </span>
+        {/* ピンはカードの右上に、題名と同じ黒で出す（2026-12-25 の依頼） */}
         {note.pinned === true && (
-          <Pin aria-hidden="true" className="mr-1 inline size-3.5 -translate-y-px text-ai" />
+          <Pin aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-ink" />
         )}
-        {noteTitle(note)}
-        {/* 見た目はピンの印。読み上げでは、タイトルのあとに伝える */}
-        {note.pinned === true && <span className="sr-only">、ピン留め</span>}
       </span>
       <span className="line-clamp-8 flex-1 text-xs leading-relaxed text-ink-muted">{text}</span>
       <span className="flex flex-wrap gap-x-2 gap-y-0.5 text-xs text-ink-muted">
