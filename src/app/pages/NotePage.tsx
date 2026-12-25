@@ -178,7 +178,9 @@ function NoteEditor({
     });
   }
 
+  // タイトルと本文は、保存が終わる前に画面を閉じても残るよう、先に控えてから保存する
   function saveTitle(title: string) {
+    keepUnsaved(note.id, 'title', title);
     repositories.notes
       .update(note.id, { title })
       .then(() => {
@@ -222,9 +224,6 @@ function NoteEditor({
             note={note}
             autoFocus={focusTitle}
             onSave={saveTitle}
-            onLeave={(title) => {
-              keepUnsaved(note.id, 'title', title);
-            }}
             onEnter={() => {
               bodyRef.current?.focusStart();
             }}
@@ -304,11 +303,9 @@ function NoteEditor({
           initial={note.body}
           label="本文"
           onSave={async (body) => {
+            keepUnsaved(note.id, 'body', body);
             await repositories.notes.update(note.id, { body });
             dropUnsaved(note.id, 'body', body);
-          }}
-          onLeave={(body) => {
-            keepUnsaved(note.id, 'body', body);
           }}
           onAddFile={addFile}
           onCreateTask={createTaskFrom}
@@ -497,14 +494,11 @@ function TitleInput({
   note,
   autoFocus,
   onSave,
-  onLeave,
   onEnter,
 }: {
   note: Note;
   autoFocus: boolean;
   onSave: (title: string) => void;
-  /** 画面を閉じる・隠す直前に、まだ保存していないタイトルを渡す（このあと onSave も呼ぶ） */
-  onLeave: (title: string) => void;
   onEnter: () => void;
 }) {
   const [draft, setDraft] = useState(note.title);
@@ -534,10 +528,7 @@ function TitleInput({
     },
     [],
   );
-  useBeforeLeave(() => {
-    if (dirtyRef.current && draft.trim() !== note.title) onLeave(draft.trim());
-    commit();
-  });
+  useBeforeLeave(commit);
 
   function handleKeyDown(event: KeyboardEvent<HTMLInputElement>) {
     // 日本語の変換を決める Enter では動かさない

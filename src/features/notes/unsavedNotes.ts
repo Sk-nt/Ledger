@@ -2,13 +2,15 @@ import type { Repositories } from '../../data/repositories';
 import type { ID } from '../../domain/types';
 
 /*
- * 閉じる直前に書いたノートの控え（2026-12-25）。
+ * 書いたノートの控え（2026-12-25）。
  * 端末のデータベースへの保存は終わるまでに時間がかかり、画面を閉じると途中で打ち切られることがある。
- * localStorage はその場で書き終わるので、ここに控えておき、保存が終わっていなければ次に開いたときに戻す
+ * localStorage はその場で書き終わるので、保存の前にここへ控え、終わったら消す。残っていれば次に開いたときに戻す
  */
 const PREFIX = 'ledger:unsaved-note:';
-/** 控えたあとにノートがこれより新しくなっていたら、ほかの端末で書いたものとみなして戻さない */
+/** 控えたあとにノートがこれより新しくなっていたら、あとから書いたものとみなして戻さない */
 const GRACE_MS = 5_000;
+/** 同期している端末で、控えをそのままノートに戻してよい間（読み込み直しや、すぐに開き直したとき） */
+const RECENT_MS = 60_000;
 
 export type UnsavedField = 'title' | 'body';
 
@@ -66,35 +68,59 @@ function readCopy(raw: string | null): UnsavedCopy | null {
   return null;
 }
 
-/** 起動したとき：保存が間に合わなかった控えを、ノートに戻す */
+/**
+ * 起動したとき：保存が終わらなかった控えを、ノートに戻す。
+ * 同期している端末では、閉じている間にほかの端末で同じノートを書いているかもしれず、まだそれを受け取っていない。
+ * 戻すとその内容を上書きしてしまうので、すぐに開き直したときのほかは、別のノートとして残す。
+ * 別に残したノートの名前を返す
+ */
 export async function restoreUnsaved(
   notes: Repositories['notes'],
+  synced: boolean,
   storage: Storage = localStorage,
-): Promise<void> {
+  now: Date = new Date(),
+): Promise<string[]> {
   const keys = Array.from({ length: storage.length }, (_, index) => storage.key(index)).filter(
     (key): key is string => key?.startsWith(PREFIX) === true,
   );
   const ids = new Set(keys.map((key) => key.slice(key.lastIndexOf(':') + 1)));
+  const separated: string[] = [];
   for (const id of ids) {
     const note = await notes.get(id);
     if (note !== undefined && note.deletedAt == null) {
       const savedAt = Date.parse(note.updatedAt);
-      const usable = (field: UnsavedField): string | undefined => {
+      const usable = (field: UnsavedField): UnsavedCopy | null => {
         const copy = readCopy(storage.getItem(keyOf(id, field)));
-        if (copy === null || copy.value === note[field]) return undefined;
-        return savedAt > copy.at + GRACE_MS ? undefined : copy.value;
+        return copy === null || savedAt > copy.at + GRACE_MS ? null : copy;
       };
       const title = usable('title');
       const body = usable('body');
-      // 1 回でまとめて戻す（別々に戻すと、1 つめで更新日時が新しくなり、2 つめを戻せない）
-      if (title !== undefined || body !== undefined) {
+      const same =
+        (title === null || title.value === note.title) &&
+        (body === null || body.value === note.body);
+      const recent = now.getTime() - Math.max(title?.at ?? 0, body?.at ?? 0) < RECENT_MS;
+      if (synced && !recent) {
+        if (!same) {
+          const name = `${title?.value ?? note.title}（書きかけ）`;
+          await notes.create({
+            title: name,
+            body: body?.value ?? note.body,
+            folderId: note.folderId,
+            parentId: note.parentId ?? null,
+          });
+          separated.push(name);
+        }
+      } else if (!same || (synced && (title !== null || body !== null))) {
+        // 中身が同じでも、同期の送る予定に入る前に閉じたかもしれないので、同期しているなら保存し直す。
+        // 1 回でまとめて戻す（別々に戻すと、1 つめで更新日時が新しくなり、2 つめを戻せない）
         await notes.update(id, {
-          ...(title === undefined ? {} : { title }),
-          ...(body === undefined ? {} : { body }),
+          ...(title === null ? {} : { title: title.value }),
+          ...(body === null ? {} : { body: body.value }),
         });
       }
     }
     storage.removeItem(keyOf(id, 'title'));
     storage.removeItem(keyOf(id, 'body'));
   }
+  return separated;
 }

@@ -123,7 +123,6 @@ export default function RichTextEditor({
   initial,
   label,
   onSave,
-  onLeave,
   onAddFile,
   onCreateTask,
   ref,
@@ -131,8 +130,6 @@ export default function RichTextEditor({
   initial: string;
   label: string;
   onSave: (body: string) => Promise<unknown>;
-  /** 画面を閉じる・隠す直前に、まだ保存していない本文を渡す（このあと onSave も呼ぶ） */
-  onLeave: (body: string) => void;
   /** 写真・PDF を保存する（渡さなければ、入れるボタンを出さない） */
   onAddFile?: AddFile;
   /** 選んだ文字からタスクを作る（追加の小窓を開く） */
@@ -170,7 +167,6 @@ export default function RichTextEditor({
       content={content}
       label={label}
       onSave={onSave}
-      onLeave={onLeave}
       onAddFile={onAddFile}
       onCreateTask={onCreateTask}
       ref={ref}
@@ -183,7 +179,6 @@ function EditorBody({
   content,
   label,
   onSave,
-  onLeave,
   onAddFile,
   onCreateTask,
   ref,
@@ -191,7 +186,6 @@ function EditorBody({
   content: string;
   label: string;
   onSave: (body: string) => Promise<unknown>;
-  onLeave: (body: string) => void;
   onAddFile: AddFile | undefined;
   onCreateTask: (text: string) => void;
   ref: Ref<NoteBodyHandle> | undefined;
@@ -316,10 +310,7 @@ function EditorBody({
 
   // 画面を離れるときも、まだ保存していない入力を保存する
   useEffect(() => flush, [flush]);
-  useBeforeLeave(() => {
-    if (pendingRef.current !== null) onLeave(pendingRef.current);
-    flush();
-  });
+  useBeforeLeave(flush);
   useImperativeHandle(
     ref,
     () => ({

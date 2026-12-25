@@ -3,8 +3,9 @@ import type { Repositories } from '../data/repositories';
 import { trashPurgeCutoff } from '../domain/trash';
 import { restoreUnsaved } from '../features/notes/unsavedNotes';
 import { whenIdle } from '../lib/idle';
+import { showToast } from '../state/toastStore';
 import { createSyncMiddleware } from '../sync/middleware';
-import { noteLocalChange, startSync } from '../sync/session';
+import { isLinked, noteLocalChange, startSync } from '../sync/session';
 
 export interface AppServices {
   repositories: Repositories;
@@ -29,7 +30,9 @@ async function bootstrap(): Promise<AppServices> {
   // 閉じる直前に書いて、保存が間に合わなかったノートを戻す。ノートの画面は開いたときの本文から始まるので、
   // 画面を出す前に済ませる（控えがなければ何もしない）
   try {
-    await restoreUnsaved(repositories.notes);
+    for (const name of await restoreUnsaved(repositories.notes, isLinked())) {
+      showToast({ message: `保存が間に合わなかった分を、ノート「${name}」に残しました` });
+    }
   } catch (error: unknown) {
     console.error('書きかけのノートを戻せませんでした', error);
   }

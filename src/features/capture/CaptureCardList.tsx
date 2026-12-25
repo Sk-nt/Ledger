@@ -40,16 +40,17 @@ export function CaptureCardList({
   const [editingId, setEditingId] = useState<ID | null>(request?.id ?? null);
   const requestKey = request?.key ?? null;
   const [previousKey, setPreviousKey] = useState(requestKey);
-  if (requestKey !== previousKey) {
-    setPreviousKey(requestKey);
-    if (request !== null) setEditingId(request.id);
-  }
   const [menu, setMenu] = useState<CaptureMenuTarget | null>(null);
   // 指で操作する画面では、長押しがスクロールや選択と重なるので使わない（タスクの右クリックと同じ）
   const coarse = useMediaQuery('(pointer: coarse)');
   // 一覧から消えたカードは、選んでいないものとして扱う
   const selected = tasks.filter((task) => selectedIds.has(task.id));
   const editing = tasks.find((task) => task.id === editingId);
+  if (requestKey !== previousKey) {
+    setPreviousKey(requestKey);
+    // ほかのカードの窓が開いているときは、書きかけを消さないよう、閉じてから開く（下の onClose）
+    if (request !== null && editing === undefined) setEditingId(request.id);
+  }
 
   /** Ctrl（Mac は ⌘）＋クリックで 1 枚ずつ足し外し、Shift＋クリックで範囲を選ぶ（ノートの一覧と同じ） */
   function select(event: MouseEvent, id: ID) {
@@ -187,6 +188,10 @@ export function CaptureCardList({
         today={today}
         onKeep={onKeep}
         onClose={() => {
+          if (request !== null && request.id !== editingId) {
+            setEditingId(request.id);
+            return;
+          }
           setEditingId(null);
           if (request !== null) onRequestDone();
         }}

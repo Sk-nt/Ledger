@@ -60,10 +60,15 @@ function setPhase(phase: SyncPhase, error?: unknown) {
   if (error !== undefined) console.error('同期の問題', error);
 }
 
+/** この端末を、ほかの端末と同期するようにつないであるか（つながっている最中かどうかは問わない） */
+export function isLinked(): boolean {
+  return localStorage.getItem(LINKED_KEY) !== null;
+}
+
 /** 端末で記録が変わったとき（ミドルウェアから）。つないでいる端末なら、送る予定に入れる */
 export function noteLocalChange(change: LocalChange): void {
   if (engine) engine.noteLocalChange(change.table, change.ids);
-  else if (linking || localStorage.getItem(LINKED_KEY) !== null) {
+  else if (linking || isLinked()) {
     // 起動直後でまだログインの確認が終わっていないときや、初めてつないでいる途中でも、変更は控えておく
     for (const id of change.ids) outbox.add(change.table, id);
   }

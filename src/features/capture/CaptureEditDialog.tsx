@@ -1,5 +1,5 @@
 import * as Dialog from '@radix-ui/react-dialog';
-import { useId, useRef, useState, type SubmitEvent } from 'react';
+import { useEffect, useId, useRef, useState, type SubmitEvent } from 'react';
 import { XIcon as X } from '../../components/icons';
 import { Button } from '../../components/ui/Button';
 import {
@@ -135,6 +135,13 @@ export function CaptureEditDialog({
   const contentRef = useRef<HTMLDivElement>(null);
   const dirtyRef = useRef(false);
   const cardRef = useRef<string | null>(null);
+  // 窓を開いたまま次のカードに替わることもある（検索から選んだとき）ので、カードごとに始めから数える
+  const taskId = task?.id;
+  useEffect(() => {
+    if (taskId === undefined) return;
+    dirtyRef.current = false;
+    cardRef.current = captureCardId(taskId);
+  }, [taskId]);
   return (
     <Dialog.Root
       open={task !== undefined}
@@ -149,8 +156,6 @@ export function CaptureEditDialog({
           aria-describedby={undefined}
           onOpenAutoFocus={(event) => {
             event.preventDefault();
-            dirtyRef.current = false;
-            cardRef.current = task === undefined ? null : captureCardId(task.id);
             const input = contentRef.current?.querySelector<HTMLInputElement>('[data-autofocus]');
             input?.focus();
             input?.setSelectionRange(input.value.length, input.value.length);
