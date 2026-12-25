@@ -7,8 +7,7 @@ import { captureCardId, captureEntries } from '../../features/capture/captureAct
 import { CaptureForm } from '../../features/capture/CaptureForm';
 import { CaptureResult } from '../../features/capture/CaptureResult';
 import { showLanding } from '../../features/capture/flyToList';
-import { TodayEventsCard } from '../../features/capture/TodayEventsCard';
-import { TodayTodoCard } from '../../features/capture/TodayTodoCard';
+import { TodayPanel } from '../../features/capture/TodayPanel';
 import { UndecidedList } from '../../features/capture/UndecidedList';
 import { useToday } from '../../state/clock';
 import { useMediaQuery } from '../../state/media';
@@ -26,7 +25,7 @@ const NOTHING: Created = { ids: [], from: null };
 
 /**
  * Drop の画面（前の名前は Inbox。2026-12-25 の依頼）。アプリを開くと、最初にここが出る。
- * 上に書く欄、下の左 3 分の 2 に Inbox（まだ決めていないもの）、右 3 分の 1 に「今日やること」と「今日の予定」を並べる
+ * 左 3 分の 2 に書く欄と Inbox（まだ決めていないもの）、右 3 分の 1 に「今日」（やることと予定）を並べる
  */
 export function CapturePage() {
   const repositories = useRepositories();
@@ -107,41 +106,44 @@ export function CapturePage() {
 
   return (
     <PageContainer>
-      <header className="pt-4 pb-5 text-center">
-        <h1 className="text-2xl font-semibold tracking-wide text-ink">Drop</h1>
-        <p className="mt-1 text-sm text-ink-muted">思いついたことを書き出す</p>
-      </header>
-      {/* メモが開いても、書いた直後の返事が出ても、下の一覧が動かないよう、1 行分をはじめから空けておく */}
-      <div className="mx-auto min-h-27 max-w-xl space-y-1">
-        <CaptureForm
-          titleRef={titleRef}
-          onAdd={add}
-          onStart={() => {
-            setJustCreated(NOTHING);
-          }}
-        />
-        <CaptureResult
-          tasks={[...created.values()]}
-          askingCount={undecided.data.filter((task) => !isWaiting(task, today)).length}
-          today={today}
-          onCancel={backToInput}
-        />
-      </div>
       <div className="@container">
-        <div className="grid items-start gap-6 @min-[880px]:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
-          <UndecidedList
-            tasks={undecided.data}
-            today={today}
-            request={request}
-            onRequestDone={() => {
-              // 読み込み直したときに、また窓が開かないようにする
-              void navigate('/inbox', { replace: true, state: null });
-            }}
-            onDone={backToInput}
-          />
-          <div className="grid min-w-0 gap-5">
-            <TodayTodoCard tasks={tasks.data} statuses={statuses.data} today={today} />
-            <TodayEventsCard today={today} />
+        {/* 広いときは、左 3 分の 2 に書く欄と Inbox、右 3 分の 1 に今日。間は線 1 本で分ける。狭いときは縦に並べ、線は横に引く */}
+        <div className="grid gap-x-7 @min-[880px]:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
+          {/* 見出しは、書く欄の真ん中にそろえる */}
+          <header className="col-start-1 pt-4 pb-5 text-center">
+            <h1 className="text-2xl font-semibold tracking-wide text-ink">Drop</h1>
+            <p className="mt-1 text-sm text-ink-muted">思いついたことを書き出す</p>
+          </header>
+          <div className="col-start-1 min-w-0">
+            {/* メモが開いても、書いた直後の返事が出ても、下の一覧が動かないよう、1 行分をはじめから空けておく */}
+            <div className="min-h-27 space-y-1">
+              <CaptureForm
+                titleRef={titleRef}
+                onAdd={add}
+                onStart={() => {
+                  setJustCreated(NOTHING);
+                }}
+              />
+              <CaptureResult
+                tasks={[...created.values()]}
+                askingCount={undecided.data.filter((task) => !isWaiting(task, today)).length}
+                today={today}
+                onCancel={backToInput}
+              />
+            </div>
+            <UndecidedList
+              tasks={undecided.data}
+              today={today}
+              request={request}
+              onRequestDone={() => {
+                // 読み込み直したときに、また窓が開かないようにする
+                void navigate('/inbox', { replace: true, state: null });
+              }}
+              onDone={backToInput}
+            />
+          </div>
+          <div className="mt-7 min-w-0 border-t border-ink/20 pt-6 @min-[880px]:col-start-2 @min-[880px]:mt-0 @min-[880px]:min-h-[65dvh] @min-[880px]:border-t-0 @min-[880px]:border-l @min-[880px]:pt-0 @min-[880px]:pl-7">
+            <TodayPanel tasks={tasks.data} statuses={statuses.data} today={today} />
           </div>
         </div>
       </div>

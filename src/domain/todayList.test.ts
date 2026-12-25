@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { EventOccurrence } from './events';
-import { todayEvents, todayTodos } from './todayList';
+import { todayEvents, todayPlan, todayTodos, type TimedEntry } from './todayList';
 import type { CalendarEvent, StatusDef, Task } from './types';
 
 const TODAY = '2026-12-25';
@@ -51,20 +51,20 @@ describe('todayTodos', () => {
   });
 });
 
-describe('todayEvents', () => {
-  function occurrence(
-    title: string,
-    event: Partial<CalendarEvent> = {},
-    days: { startDate?: string; endDate?: string } = {},
-  ): EventOccurrence {
-    return {
-      event: { title, allDay: false, startTime: '09:00', endTime: '09:15', ...event },
-      startDate: TODAY,
-      endDate: TODAY,
-      ...days,
-    } as EventOccurrence;
-  }
+function occurrence(
+  title: string,
+  event: Partial<CalendarEvent> = {},
+  days: { startDate?: string; endDate?: string } = {},
+): EventOccurrence {
+  return {
+    event: { title, allDay: false, startTime: '09:00', endTime: '09:15', ...event },
+    startDate: TODAY,
+    endDate: TODAY,
+    ...days,
+  } as EventOccurrence;
+}
 
+describe('todayEvents', () => {
   it('終わった予定に印を付ける（終日と、明日まで続くものには付けない）', () => {
     const rows = todayEvents(
       [
@@ -82,5 +82,47 @@ describe('todayEvents', () => {
       ['来客', '13:00', false],
       ['終日', null, false],
     ]);
+  });
+});
+
+describe('todayPlan', () => {
+  const nameOf = (entry: TimedEntry) =>
+    entry.kind === 'task' ? entry.task.title : entry.row.occurrence.event.title;
+  const due = [
+    task('9 時半まで', { dueDate: TODAY, dueTime: '09:30' }),
+    task('13 時まで', { dueDate: TODAY, dueTime: '13:00' }),
+    task('時刻なし', { dueDate: TODAY }),
+  ];
+  const planAt = (now: string) =>
+    todayPlan(
+      due,
+      todayEvents(
+        [
+          occurrence('終日', { allDay: true }),
+          occurrence('来客', { startTime: '13:00', endTime: '14:00' }),
+          occurrence('朝礼'),
+          occurrence('夜勤明け', { endTime: '08:00' }, { startDate: '2026-12-24' }),
+        ],
+        TODAY,
+        now,
+      ),
+      now,
+    );
+
+  it('タスクと予定を時刻の順に混ぜ、「いま」の前後に分ける。同じ時刻なら予定が先', () => {
+    const plan = planAt('11:20');
+    expect(plan.before.map(nameOf)).toEqual(['朝礼', '9 時半まで']);
+    expect(plan.after.map(nameOf)).toEqual(['来客', '13 時まで']);
+    expect(plan.next?.occurrence.event.title).toBe('来客');
+    expect(plan.anytime.map((t) => t.title)).toEqual(['時刻なし']);
+    expect(plan.wholeDay.map((row) => row.occurrence.event.title).sort()).toEqual(
+      ['終日', '夜勤明け'].sort(),
+    );
+  });
+
+  it('ちょうど始まった予定は「次」にせず、残りがなければ「次」はない', () => {
+    const plan = planAt('13:00');
+    expect(plan.after).toEqual([]);
+    expect(plan.next).toBeNull();
   });
 });

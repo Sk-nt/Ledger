@@ -194,7 +194,7 @@ export function setTaskDone(
   }
 }
 
-/** 期日をその日に変え（何件でも）、「元に戻す」トーストを出す（Inbox の「今日やること」。2026-12-25） */
+/** 期日をその日に変え（何件でも）、「元に戻す」トーストを出す（Drop の「今日」。2026-12-25） */
 export async function moveTasksDueWithUndo(
   repositories: Repositories,
   tasks: readonly Task[],

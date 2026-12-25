@@ -5,7 +5,7 @@ test.use({ viewport: { width: 1280, height: 800 } });
 
 const title = (page: Page) => page.getByRole('textbox', { name: 'タイトル', exact: true });
 const memo = (page: Page) => page.getByRole('textbox', { name: 'メモ', exact: true });
-/** Inbox：まだ決めていないもの（古い順に、はじめは 4 件まで） */
+/** Inbox：まだ決めていないもの（古い順に、広い画面では、はじめは 6 件まで） */
 const inbox = (page: Page) => page.getByRole('list', { name: 'Inbox', exact: true });
 const asking = (page: Page) => inbox(page).getByRole('listitem');
 /** あとで聞くもの（開いているときだけ） */
@@ -13,7 +13,12 @@ const waiting = (page: Page) =>
   page.getByRole('list', { name: 'あとで聞くもの' }).getByRole('listitem');
 const late = (page: Page) =>
   page.getByRole('list', { name: '期限が過ぎています' }).getByRole('listitem');
-const due = (page: Page) => page.getByRole('list', { name: '今日まで' }).getByRole('listitem');
+/** 今日までのタスクのうち、時刻のないもの */
+const due = (page: Page) =>
+  page.getByRole('list', { name: '今日のどこかで' }).getByRole('listitem');
+/** 時刻のある予定とタスク（「いま」の線も 1 件に数える） */
+const timed = (page: Page) =>
+  page.getByRole('list', { name: '時刻のあるもの' }).getByRole('listitem');
 const item = (page: Page, name: string) => page.getByRole('button', { name, exact: true });
 const pick = (page: Page, name: string, label: '今日' | '明日' | '来週') =>
   page.getByRole('button', { name: `「${name}」を${label}にする` });
@@ -78,7 +83,7 @@ test('書いたものは、日付があればタスクに、なければ Inbox �
   await logo(page).click();
   await expect(title(page)).toBeFocused();
   await write(page, '請求書を送る 今日');
-  await expect(page.getByText('「請求書を送る 今日」を今日やることに入れました')).toBeVisible();
+  await expect(page.getByText('「請求書を送る 今日」を「今日」に入れました')).toBeVisible();
   await expect(due(page)).toHaveCount(1);
   await expect(dot(page)).toHaveCount(0);
 
@@ -125,21 +130,22 @@ test('書いた文字が札になって、入った所まで飛ぶ（動きを�
     page.evaluate(() => (window as unknown as { seenChips: string[] }).seenChips);
   await page.clock.setFixedTime(new Date(2026, 11, 25, 10, 0));
   await page.goto('./');
-  await writeAll(page, ['一', '二', '三', '四', '五']);
-  // 5 件目は畳まれているので、「ほか 1 件を見る」へ飛ぶ
-  await expect.poll(seenChips).toEqual(['一', '二', '三', '四', '五']);
+  const names = ['一', '二', '三', '四', '五', '六', '七'];
+  await writeAll(page, names);
+  // 7 件目は畳まれているので、「ほか 1 件を見る」へ飛ぶ
+  await expect.poll(seenChips).toEqual(names);
   await write(page, '日報 今日');
-  await expect.poll(seenChips).toHaveLength(6);
+  await expect.poll(seenChips).toHaveLength(8);
   // この画面にないものは飛ばない
   await write(page, '面談 12/31');
   await expect(page.getByText('「面談 12/31」を12月31日(木)のタスクにしました')).toBeVisible();
-  expect(await seenChips()).toHaveLength(6);
+  expect(await seenChips()).toHaveLength(8);
   await expect(page.locator('[data-capture-chip]')).toHaveCount(0);
 
   await page.emulateMedia({ reducedMotion: 'reduce' });
-  await write(page, '六');
-  await expect(page.getByText('「六」を Inbox に入れました（全部で 6 件）')).toBeVisible();
-  expect(await seenChips()).toHaveLength(6);
+  await write(page, '八');
+  await expect(page.getByText('「八」を Inbox に入れました（全部で 8 件）')).toBeVisible();
+  expect(await seenChips()).toHaveLength(8);
 });
 
 test('メモは Tab で開き、タスクのメモにもノートの本文にもなる', async ({ page }) => {
@@ -329,16 +335,55 @@ test('1 週間後に聞くものは畳んでおき、「いま決める」でそ
   await expect(page.getByRole('button', { name: /^あとで聞く/ })).toHaveCount(0);
 });
 
-test('Inbox は、古い順に 4 件だけ出し、残りは押すと出る', async ({ page }) => {
+test('Inbox は、古い順に 6 件（狭い画面では 3 件）だけ出し、残りは押すと出る', async ({ page }) => {
   await logo(page).click();
-  await writeAll(page, ['一', '二', '三', '四', '五']);
-  await expect(asking(page)).toHaveCount(4);
+  await writeAll(page, ['一', '二', '三', '四', '五', '六', '七']);
+  await expect(asking(page)).toHaveCount(6);
   await expect(item(page, '一')).toBeVisible();
-  await expect(item(page, '五')).toHaveCount(0);
+  await expect(item(page, '七')).toHaveCount(0);
   await page.getByRole('button', { name: 'ほか 1 件を見る' }).click();
-  await expect(asking(page)).toHaveCount(5);
-  await page.getByRole('button', { name: '4 件だけにする' }).click();
-  await expect(asking(page)).toHaveCount(4);
+  await expect(asking(page)).toHaveCount(7);
+  await page.getByRole('button', { name: '6 件だけにする' }).click();
+  await expect(asking(page)).toHaveCount(6);
+  await page.setViewportSize({ width: 400, height: 800 });
+  await expect(asking(page)).toHaveCount(3);
+  await expect(page.getByRole('button', { name: 'ほか 4 件を見る' })).toBeVisible();
+});
+
+test('整理のボタンは、いちばん古い 1 件と、マウスを乗せた・選んだカードにだけ出る', async ({
+  page,
+}) => {
+  await logo(page).click();
+  await writeAll(page, ['一', '二', '三']);
+  /** ボタンが目に見えているカードの番号（見えないだけで、部品はある） */
+  const open = () =>
+    asking(page).evaluateAll((rows) =>
+      rows.flatMap((row, index) => {
+        let shown = 1;
+        let part: Element | null = row.querySelector('[aria-label$="を明日にする"]');
+        while (part !== null && part !== row) {
+          shown *= Number(getComputedStyle(part).opacity);
+          part = part.parentElement;
+        }
+        return shown === 1 ? [index] : [];
+      }),
+    );
+  await title(page).hover();
+  await expect.poll(open).toEqual([0]);
+  await asking(page).nth(1).hover();
+  await expect.poll(open).toEqual([0, 1]);
+  await item(page, '三').click();
+  await title(page).hover();
+  await expect.poll(open).toEqual([2]);
+  // カードの外を押すと、選択が外れて元に戻る
+  await title(page).click();
+  await expect.poll(open).toEqual([0]);
+
+  // キーボードで入っても出る
+  await item(page, '二').focus();
+  await page.keyboard.press('Tab');
+  await expect(pick(page, '二', '今日')).toBeFocused();
+  await expect.poll(open).toEqual([0, 1]);
 });
 
 test('「明日」が土日になるときは、月曜にするかを聞く', async ({ page }) => {
@@ -356,7 +401,7 @@ test('「明日」が土日になるときは、月曜にするかを聞く', as
   await expect(page.getByRole('button', { name: /月曜にする$/ })).toHaveCount(0);
 });
 
-test('今日やることは、過ぎたものと今日までのものに分け、その場で完了・日送りできる', async ({
+test('「今日」のタスクは、過ぎたものと今日までのものに分け、その場で完了・日送りできる', async ({
   page,
 }) => {
   await page.clock.setFixedTime(new Date(2026, 11, 25, 10, 0));
@@ -372,7 +417,7 @@ test('今日やることは、過ぎたものと今日までのものに分け�
   await expect(late(page).first()).toContainText('12月25日(金)・3日前まで');
   await write(page, '日報を出す 今日');
   await expect(due(page)).toHaveCount(1);
-  await expect(page.getByText('残り 3')).toBeVisible();
+  await expect(page.getByText('12月28日(月)・やること 3')).toBeVisible();
 
   // 完了にすると消え、元に戻せる
   const done = page.getByRole('checkbox', { name: '「日報を出す 今日」を完了にする' });
@@ -385,7 +430,11 @@ test('今日やることは、過ぎたものと今日までのものに分け�
   await page.getByRole('button', { name: '「経費の精算 今日」を今日へ' }).click();
   await expect(late(page)).toHaveCount(1);
   await expect(due(page)).toHaveCount(2);
-  await page.getByRole('button', { name: '「名刺を頼む 今日」を来週へ' }).click();
+  // 来週へは「…」から送る
+  await page.getByRole('button', { name: '「名刺を頼む 今日」の日を変える' }).click();
+  const move = page.getByRole('dialog', { name: '「名刺を頼む 今日」の日を変える' });
+  await expect(move.getByRole('button')).toHaveText([/^今日へ/, /^明日へ/, /^来週へ/]);
+  await move.getByRole('button', { name: /^来週へ/ }).click();
   await expect(late(page)).toHaveCount(0);
   await expect(page.getByText('「名刺を頼む 今日」の期日を1月4日(月)にしました')).toBeVisible();
 
@@ -419,7 +468,9 @@ test('過ぎたものが多いときは 5 件に畳み、まとめて来週へ�
   await expect(late(page)).toHaveCount(6);
 });
 
-test('今日の予定は「今日やること」の下に出し、終わったものは分かるようにする', async ({ page }) => {
+test('予定は、「今日」に時刻の順で出し、「いま」の線と次の予定が分かるようにする', async ({
+  page,
+}) => {
   await page.clock.setFixedTime(new Date(2026, 11, 25, 10, 0));
   await page.goto('./#/calendar');
   await page.reload();
@@ -437,13 +488,20 @@ test('今日の予定は「今日やること」の下に出し、終わった�
     await expect(dialog).toBeHidden();
   }
   await logo(page).click();
-  const events = page.getByRole('list', { name: '今日の予定' }).getByRole('listitem');
-  await expect(events).toHaveCount(2);
-  await expect(events.first()).toContainText('朝礼');
-  await expect(events.first()).toContainText('終わりました');
-  await expect(events.last()).toContainText('13:00');
-  await expect(events.last()).not.toContainText('終わりました');
-  await events.last().getByRole('button').click();
+  await expect(timed(page)).toHaveCount(3);
+  await expect(timed(page).nth(0)).toContainText('朝礼');
+  await expect(timed(page).nth(0)).toContainText('終わりました');
+  await expect(timed(page).nth(1)).toHaveText('いま 10:00');
+  await expect(timed(page).nth(2)).toContainText('13:00');
+  await expect(timed(page).nth(2)).toContainText('次の予定');
+  await expect(page.getByText('12月25日(金)・予定 2')).toBeVisible();
+
+  // 始まると「いまの予定」になり、線の上へ移る
+  await page.clock.setFixedTime(new Date(2026, 11, 25, 13, 5));
+  await page.reload();
+  await expect(timed(page).nth(1)).toContainText('いまの予定');
+  await expect(timed(page).nth(2)).toHaveText('いま 13:05');
+  await timed(page).nth(1).getByRole('button').click();
   await expect(page.getByRole('dialog', { name: '来客' })).toBeVisible();
 });
 
@@ -565,7 +623,9 @@ test('Ctrl・Shift＋クリックで複数選び、Delete キーでまとめて�
   await expect(asking(page)).toHaveCount(0);
 });
 
-test('左に Inbox、右に今日やることを並べ、Inbox は幅に合わせて 1〜2 列になる', async ({ page }) => {
+test('左に書く欄と Inbox、右に「今日」を並べ、Inbox は幅に合わせて 1〜2 列になる', async ({
+  page,
+}) => {
   await logo(page).click();
   await writeAll(page, ['一', '二', '三']);
   const boxOf = async (target: Locator) => {
@@ -574,12 +634,20 @@ test('左に Inbox、右に今日やることを並べ、Inbox は幅に合わ�
     return box;
   };
   const left = page.getByRole('region', { name: 'Inbox', exact: true });
-  const right = page.getByRole('region', { name: '今日やること' });
+  const right = page.getByRole('region', { name: '今日', exact: true });
   const [a, b] = [await boxOf(left), await boxOf(right)];
   expect(b.x).toBeGreaterThan(a.x + a.width);
-  // 3 分の 2 と 3 分の 1
+  // 3 分の 2 と 3 分の 1（右は、分ける線との間の分だけ狭い）
   expect(a.width / b.width).toBeGreaterThan(1.9);
-  expect(a.width / b.width).toBeLessThan(2.1);
+  expect(a.width / b.width).toBeLessThan(2.4);
+  // 見出しは、書く欄の真ん中にそろえる
+  const center = async (target: Locator) => {
+    const box = await boxOf(target);
+    return box.x + box.width / 2;
+  };
+  const heading = page.getByRole('heading', { level: 1, name: 'Drop' });
+  expect(Math.abs((await center(heading)) - (await center(left)))).toBeLessThan(1);
+  expect(Math.abs((await center(title(page))) - (await center(left)))).toBeLessThan(1);
   /** 1 件目と 2 件目が横に並んでいるか */
   const sideBySide = async () =>
     (await boxOf(asking(page).nth(0))).y === (await boxOf(asking(page).nth(1))).y;
@@ -600,11 +668,12 @@ test('狭い画面では 1 列に並び、横にはみ出さない', async ({ pa
   await expect(waiting(page)).toHaveCount(1);
   await write(page, '片付ける 今日');
   await expect(due(page)).toHaveCount(1);
-  const todo = page.getByRole('region', { name: '今日やること' });
+  const todo = page.getByRole('region', { name: '今日', exact: true });
   const undecided = page.getByRole('region', { name: 'Inbox', exact: true });
   const tops = async () => [(await todo.boundingBox())?.y, (await undecided.boundingBox())?.y];
-  const [wideTodo, wideUndecided] = await tops();
-  expect(wideUndecided).toBe(wideTodo);
+  // 広い画面では、「今日」は書く欄と同じ高さから始まる
+  const [wideTodo = 0, wideUndecided = 0] = await tops();
+  expect(wideTodo).toBeLessThan(wideUndecided);
 
   await page.setViewportSize({ width: 400, height: 800 });
   await expect

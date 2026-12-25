@@ -17,12 +17,12 @@ function resultText(tasks: readonly Task[], askingCount: number, today: DateOnly
     return `「${name}」を Inbox に入れました（全部で ${String(askingCount)} 件）`;
   }
   return first.dueDate === today
-    ? `「${name}」を今日やることに入れました`
+    ? `「${name}」を「今日」に入れました`
     : `「${name}」を${shortDateLabel(first.dueDate)}のタスクにしました`;
 }
 
 /**
- * 書いた直後の返事（2026-12-25）。一覧は古い順に 3 件だけなので、書いたものがどこへ行ったかをここで伝える。
+ * 書いた直後の返事（2026-12-25）。一覧に出すのは古い順に数件だけなので、書いたものがどこへ行ったかをここで伝える。
  * 「明日」と書いて土日になったときは、月曜にするかも聞く
  */
 export function CaptureResult({

@@ -97,7 +97,7 @@ test.describe('PC', () => {
     const input = page.getByRole('textbox', { name: 'タイトル', exact: true });
     await input.fill('請求書を送る 今日');
     await input.press('Enter');
-    await expect(page.getByRole('list', { name: '今日まで' })).toBeVisible();
+    await expect(page.getByRole('list', { name: '今日のどこかで' })).toBeVisible();
     await input.fill('コピー用紙が少ない');
     await input.press('Enter');
     await expect(page.getByRole('list', { name: 'Inbox', exact: true })).toBeVisible();

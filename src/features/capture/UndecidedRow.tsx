@@ -177,12 +177,9 @@ function RowFrame({
   onSelect,
   onContextMenu,
   onEdit,
-  beside,
   below,
   children,
 }: Omit<RowProps, 'today' | 'onDone'> & {
-  /** 題名の右に添える文字 */
-  beside?: ReactNode;
   /** 題名の下の 1 行 */
   below: ReactNode;
   children: ReactNode;
@@ -194,30 +191,27 @@ function RowFrame({
       onKeyDown={blockKeyboardContextMenuKey}
       className={cx(
         // 横に並んだカードは高さがそろうので、ボタンは下の端に寄せて並びをそろえる
-        'relative isolate flex min-w-0 flex-wrap content-between items-center gap-x-2 gap-y-2 rounded-xl px-4 py-2.5 ring-1 select-none',
+        'group/card relative isolate flex min-w-0 flex-wrap content-between items-center gap-x-2 gap-y-2 rounded-xl px-4 py-2.5 ring-1 select-none',
         selected ? 'bg-ai-soft ring-ai' : 'bg-paper-raised ring-line',
       )}
     >
       <Glow className="inset-0 rounded-xl" />
       <div className="min-w-0 flex-1">
-        <div className="flex items-center gap-1.5">
-          <button
-            type="button"
-            id={captureCardId(task.id)}
-            data-card-title
-            aria-pressed={selected}
-            title={task.title}
-            onClick={onSelect}
-            onDoubleClick={(event) => {
-              // 続けて選んでいる途中（Ctrl・Shift）では開かない
-              if (!event.ctrlKey && !event.metaKey && !event.shiftKey) onEdit();
-            }}
-            className="min-h-6 min-w-0 cursor-default truncate text-left text-sm text-ink after:absolute after:inset-0 after:rounded-xl focus-visible:outline-hidden focus-visible:after:ring-2 focus-visible:after:ring-ai"
-          >
-            {task.title}
-          </button>
-          {beside}
-        </div>
+        <button
+          type="button"
+          id={captureCardId(task.id)}
+          data-card-title
+          aria-pressed={selected}
+          title={task.title}
+          onClick={onSelect}
+          onDoubleClick={(event) => {
+            // 続けて選んでいる途中（Ctrl・Shift）では開かない
+            if (!event.ctrlKey && !event.metaKey && !event.shiftKey) onEdit();
+          }}
+          className="block min-h-6 max-w-full cursor-default truncate text-left text-sm font-semibold text-ink after:absolute after:inset-0 after:rounded-xl focus-visible:outline-hidden focus-visible:after:ring-2 focus-visible:after:ring-ai"
+        >
+          {task.title}
+        </button>
         {below}
       </div>
       {children}
@@ -225,18 +219,24 @@ function RowFrame({
   );
 }
 
-/** Inbox の 1 件（2026-12-25 の依頼） */
-export function AskingRow({ today, onDone, ...frame }: RowProps) {
-  const { task } = frame;
+/**
+ * Inbox の 1 件（2026-12-25 の依頼）。ふだんは書いた日だけを出し、マウスを乗せた・選んだ・キーボードで入ったときに、
+ * 同じ場所をボタンに入れ替える（場所は先に取ってあるので、出てもカードは動かない）
+ */
+export function AskingRow({
+  today,
+  onDone,
+  lead,
+  ...frame
+}: RowProps & {
+  /** 触らなくても、ボタンを出しておくか */
+  lead: boolean;
+}) {
+  const { task, selected } = frame;
+  const open = lead || selected;
   return (
     <RowFrame
       {...frame}
-      beside={
-        <span className="shrink-0 text-xs text-ink-muted">
-          <span className="sr-only">書いた日：</span>
-          <time dateTime={task.createdAt}>{addedLabel(task.createdAt, today)}</time>
-        </span>
-      }
       below={
         task.body !== '' && (
           <p title={task.body} className="truncate text-xs text-ink-muted">
@@ -245,7 +245,35 @@ export function AskingRow({ today, onDone, ...frame }: RowProps) {
         )
       }
     >
-      <Picks task={task} today={today} focusFirst={false} onEdit={frame.onEdit} onDone={onDone} />
+      <div className="grid basis-full items-center *:col-start-1 *:row-start-1">
+        <p
+          className={cx(
+            'text-xs text-ink-muted',
+            open
+              ? 'opacity-0'
+              : 'group-hover/card:opacity-0 group-has-focus-visible/card:opacity-0 group-has-data-[state=open]/card:opacity-0',
+          )}
+        >
+          <span className="sr-only">書いた日：</span>
+          <time dateTime={task.createdAt}>{addedLabel(task.createdAt, today)}</time>
+        </p>
+        <div
+          className={cx(
+            'relative z-10 transition-opacity motion-reduce:transition-none',
+            // 指の操作では「乗せる」がないので、見えないボタンを押してしまわないようにする（押すと選ばれて、出てくる）
+            !open &&
+              'opacity-0 group-hover/card:opacity-100 group-has-focus-visible/card:opacity-100 has-data-[state=open]:opacity-100 pointer-coarse:pointer-events-none',
+          )}
+        >
+          <Picks
+            task={task}
+            today={today}
+            focusFirst={false}
+            onEdit={frame.onEdit}
+            onDone={onDone}
+          />
+        </div>
+      </div>
     </RowFrame>
   );
 }

@@ -16,10 +16,16 @@ import { InboxSection } from './InboxSection';
 import { SmallButton } from './SmallButton';
 import { AskingRow, WaitingRow } from './UndecidedRow';
 
-/** はじめに見せる件数（古いものから。一度にたくさん聞かない） */
-const LIMIT = 4;
 /** 1 件ずつのカード。欄の幅に合わせて 1〜2 列で伸び縮みする（2026-12-25 の依頼） */
-const CARDS_CLASS = 'grid grid-cols-1 gap-3 @min-[680px]:grid-cols-2';
+const CARDS_CLASS = 'grid grid-cols-1 gap-3 @min-[710px]:grid-cols-2';
+
+/** はじめに見せる件数（古いものから）。狭い画面では、下に続く「今日」が遠くならないように減らす */
+function useLimit(): number {
+  const wide = useMediaQuery('(min-width: 1000px)');
+  const middle = useMediaQuery('(min-width: 640px)');
+  if (wide) return 6;
+  return middle ? 4 : 3;
+}
 
 /**
  * Inbox（まだ決めていないもの）と、あとで聞くもの（2026-12-25 の依頼）。クリック（Ctrl・Shift で複数）で選び、
@@ -43,6 +49,7 @@ export function UndecidedList({
   onDone: () => void;
 }) {
   const repositories = useRepositories();
+  const limit = useLimit();
   const [showAll, setShowAll] = useState(false);
   const [waitingOpen, setWaitingOpen] = useState(false);
   const [decidingId, setDecidingId] = useState<ID | null>(null);
@@ -57,8 +64,8 @@ export function UndecidedList({
   const coarse = useMediaQuery('(pointer: coarse)');
 
   const { asking, waiting } = splitUndecided(tasks, today);
-  const shown = showAll ? asking : asking.slice(0, LIMIT);
-  const rest = asking.length - LIMIT;
+  const shown = showAll ? asking : asking.slice(0, limit);
+  const rest = asking.length - limit;
   const rows = waitingOpen ? [...shown, ...waiting] : shown;
   // 見えなくなったものは、選んでいないものとして扱う
   const selected = rows.filter((task) => selectedIds.has(task.id));
@@ -173,19 +180,20 @@ export function UndecidedList({
     // min-w-0：長い題名があっても、列を画面より広げない。
     // relative：読み上げ専用の文字（下の sr-only）が、スクロールする枠の外にはみ出して余白を作らないようにする
     <div className="@container relative min-w-0">
-      <InboxSection
-        bare
-        title="Inbox"
-        note={`${String(asking.length)} 件${rest > 0 && !showAll ? `・古い順に ${String(LIMIT)} 件` : ''}`}
-      >
+      <InboxSection title="Inbox" note={`${String(asking.length)} 件`}>
         {asking.length === 0 ? (
           <p className="rounded-xl bg-paper-raised px-4 py-3.5 text-sm text-ink-muted ring-1 ring-line">
             ありません。
           </p>
         ) : (
           <ul aria-label="Inbox" className={CARDS_CLASS}>
-            {shown.map((task) => (
-              <AskingRow key={task.id} {...rowProps(task)} />
+            {shown.map((task, index) => (
+              // 次に決めるもの（いちばん古い 1 件）だけは、触らなくてもボタンを出しておく
+              <AskingRow
+                key={task.id}
+                {...rowProps(task)}
+                lead={index === 0 && selected.length === 0}
+              />
             ))}
           </ul>
         )}
@@ -200,7 +208,7 @@ export function UndecidedList({
               className="relative isolate"
             >
               <Glow className="inset-0 rounded-[7px]" />
-              {showAll ? `${String(LIMIT)} 件だけにする` : `ほか ${String(rest)} 件を見る`}
+              {showAll ? `${String(limit)} 件だけにする` : `ほか ${String(rest)} 件を見る`}
             </SmallButton>
           </div>
         )}
