@@ -606,7 +606,7 @@ describe('2 台で同じ記録を直したとき', () => {
       ...cloud,
       sync,
       /** ほかの端末が、今のクラウドの中身を直す */
-      elsewhere(name: 'projects' | 'notes', patch: Partial<Project> & Partial<Note>) {
+      elsewhere: (name: 'projects' | 'notes', patch: Partial<Project> & Partial<Note>) => {
         const [current] = [...cloud.data(name).values()];
         if (current) cloud.external(name, [{ ...current, ...patch }]);
       },
