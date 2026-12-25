@@ -432,11 +432,10 @@ function EditorBody({
       return;
     }
     let cancelled = false;
-    void (async () => {
-      const ready = stored === '' || isHtmlBody(stored);
-      const html = ready ? stored : await markdownToEditorHtml(stored);
+    const ready = stored === '' || isHtmlBody(stored);
+    void (ready ? Promise.resolve(stored) : markdownToEditorHtml(stored)).then((html) => {
       if (!cancelled) takeStored(stored, html);
-    })();
+    });
     return () => {
       cancelled = true;
     };
