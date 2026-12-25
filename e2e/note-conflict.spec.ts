@@ -95,9 +95,7 @@ test('元のノートと控えを行き来でき、帯に問題がない', async
   await barOf(page).getByRole('button', { name: '控えを開く' }).click();
   await expect(titleOf(page)).toHaveValue('議事録（別の端末の控え）');
   await expect(bodyOf(page)).toHaveText('別の端末の内容');
-  await expect(barOf(page)).toContainText(
-    '「議事録」を 2 台で直したときの、もう一方の内容です。',
-  );
+  await expect(barOf(page)).toContainText('「議事録」を 2 台で直したときの、もう一方の内容です。');
   await expectAccessible(page, '控えのノート');
 
   await barOf(page).getByRole('button', { name: '元のノートを開く' }).click();
