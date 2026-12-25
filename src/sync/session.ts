@@ -6,6 +6,7 @@ import { startConnecting, type Connector } from './connector';
 import type { InitialChoice, SyncEngine, SyncPhase } from './engine';
 import type { LocalChange } from './middleware';
 import { createOutbox } from './outbox';
+import { OFFLINE_TEXT, describeProblem } from './problems';
 import type { SyncUser } from './firebase';
 
 /** この端末がどのアカウントのクラウドとつながっているか（つないだあとの変更だけを送る） */
@@ -43,30 +44,19 @@ let engine: SyncEngine | null = null;
 let connector: Connector | null = null;
 /** 初めてつないでいる途中。この間に書いたものも、つなぎ終わったら送る */
 let linking = false;
+/** つなぐのに失敗して、やり直しているところ */
+let retrying = false;
 let answer: ((choice: InitialChoice) => void) | null = null;
 let auth: Auth | null = null;
 
-function describe(error: unknown): string {
-  if (!navigator.onLine) return 'オフラインです。つながったら自動で送ります。';
-  const code =
-    typeof error === 'object' && error !== null && 'code' in error ? String(error.code) : '';
-  if (code.includes('permission-denied')) {
-    return 'クラウドへの書き込みが許可されていません（Firebase のセキュリティルールを確認してください）。';
-  }
-  if (code.includes('popup-closed-by-user') || code.includes('cancelled-popup-request')) {
-    return 'ログインを取りやめました。';
-  }
-  if (code.includes('unauthorized-domain')) {
-    return 'このアドレスからのログインが許可されていません（Firebase の承認済みドメインを確認してください）。';
-  }
-  return '同期できませんでした。しばらくしてからもう一度お試しください。';
-}
-
 function setPhase(phase: SyncPhase, error?: unknown) {
-  syncStore.setState({
-    status: phase,
-    problem: phase === 'error' || phase === 'offline' ? describe(error) : null,
-  });
+  // つなぎ直している間は、つながるまで前の問題を出したままにする（やり直すたびに知らせが消えたり出たりしないように）
+  const { status, problem: shown, welcome } = syncStore.getState();
+  if (phase === 'connecting' && retrying && !welcome) return;
+  const problem =
+    phase === 'offline' ? OFFLINE_TEXT : phase === 'error' ? describeProblem(error) : null;
+  if (phase === status && problem === shown) return;
+  syncStore.setState({ status: phase, problem });
   if (error !== undefined) console.error('同期の問題', error);
 }
 
@@ -93,6 +83,7 @@ function disconnect(): void {
   engine?.stop();
   engine = null;
   linking = false;
+  retrying = false;
   answer = null;
   syncStore.setState({ asking: false });
 }
@@ -123,20 +114,24 @@ async function connect(
     // 別の人とつないでいたときの控えは送らない。それ以外は、ほかのタブが控えたものかもしれないので消さない
     if (linkedUid !== null) outbox.clear();
     linking = true;
+    // 同時に開いているほかのタブが、先につなぎ終えていることがある。そのときは、もう聞かずに続きへ進む
+    // （2 つ目のタブで「クラウド」を選ぶと、まだ上げていない分が消えてしまう）
+    const linkedByOther = () => localStorage.getItem(LINKED_KEY) === user.uid;
     let linked: boolean;
     try {
-      linked = await next.link(isCurrent);
+      linked = await next.link(() => isCurrent() && !linkedByOther());
     } finally {
       if (isCurrent()) linking = false;
     }
     if (!isCurrent()) return;
-    if (!linked) {
+    if (!linked && !linkedByOther()) {
       await signOutOfSync();
       return;
     }
     localStorage.setItem(LINKED_KEY, user.uid);
   }
   engine = next;
+  retrying = false;
   next.start();
   // つながったら、最初の画面は閉じる（どちらを残すかを聞いている間は、その画面で聞く）
   syncStore.setState({ welcome: false });
@@ -177,6 +172,7 @@ export async function startSync(db: KinariDB): Promise<void> {
       connector = startConnecting(
         (isCurrent) => connect(db, config, user, isCurrent),
         (error) => {
+          retrying = true;
           setPhase(navigator.onLine ? 'error' : 'offline', error);
         },
       );
@@ -189,13 +185,20 @@ export async function startSync(db: KinariDB): Promise<void> {
 
 export async function signInToSync(): Promise<void> {
   if (!auth) return;
-  // ログインはできていて、つなぐのに失敗して待っているところなら、つなぎ直すだけでよい
-  if (connector?.retryNow() === true) return;
+  // ログインはできていて、つなぐのに失敗しているところなら、つなぎ直すだけでよい
+  if (connector && syncStore.getState().user !== null) {
+    connector.retryNow();
+    return;
+  }
   const firebase = await import('./firebase');
   try {
     await firebase.signInWithGoogle(auth);
   } catch (error: unknown) {
-    syncStore.setState({ problem: describe(error) });
+    syncStore.setState({
+      problem: navigator.onLine
+        ? describeProblem(error)
+        : 'オフラインです。つながってから、もう一度お試しください。',
+    });
   }
 }
 

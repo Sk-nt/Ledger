@@ -10,7 +10,7 @@ const STATUS_LABELS: Record<SyncStatus, string> = {
   connecting: 'クラウドとつないでいます…',
   synced: '同期済み',
   sending: '変更を送っています…',
-  offline: 'オフライン（つながったら自動で送ります）',
+  offline: 'オフライン',
   error: '同期できていません',
 };
 

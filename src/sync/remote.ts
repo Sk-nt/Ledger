@@ -22,5 +22,7 @@ export interface RemoteStore {
     table: SyncTable,
     listener: (event: RemoteTableEvent) => void,
     onError: (error: unknown) => void,
+    /** クラウドの今の内容を受け取れているか（通信が切れると false、戻ると true）。変わらなくても呼ぶことがある */
+    onFresh: (fresh: boolean) => void,
   ) => Unsubscribe;
 }

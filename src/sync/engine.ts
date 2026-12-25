@@ -3,7 +3,8 @@ import type { KinariDB } from '../data/dexie/db';
 import { sortByOrder } from '../domain/order';
 import type { StatusDef, Task } from '../domain/types';
 import { markRemoteTransaction } from './middleware';
-import type { Outbox } from './outbox';
+import type { Outbox, OutboxItem } from './outbox';
+import { UnsentError, isAccountProblem } from './problems';
 import type { RemoteStore, RemoteTableEvent, Unsubscribe } from './remote';
 import { SYNC_TABLES, type SyncRecord, type SyncSnapshot, type SyncTable } from './tables';
 
@@ -21,7 +22,17 @@ export interface SyncEngineOptions {
   onPhase: (phase: SyncPhase, error?: unknown) => void;
   /** 送るのを待つ時間（入力のたびに送らないよう、少しまとめる） */
   flushDelayMs?: number;
+  /** クラウドの返事がこれだけないと、つながっていないとみなす */
+  offlineAfterMs?: number;
 }
+
+const OFFLINE_AFTER_MS = 10_000;
+/** 送るのに失敗したとき、もう一度送るまでの時間 */
+const RETRY_MS = 15_000;
+/** クラウドに断られた記録を、もう一度試すまでの時間（中身を直したときは、すぐに送る） */
+const UNSENT_RETRY_MS = 5 * 60_000;
+/** 1 回に送る件数。送り終えた分から控えを消すので、途中で閉じても次は続きから送れる */
+const SEND_CHUNK = 200;
 
 function table(db: KinariDB, name: SyncTable): Table<SyncRecord, string> {
   return db.table<SyncRecord, string>(name);
@@ -112,19 +123,24 @@ async function replaceLocal(db: KinariDB, snapshot: SyncSnapshot, outbox: Outbox
   });
 }
 
-/** クラウドを端末のデータで置き換える（端末にないものはクラウドから消す）。途中でやめたら、残りは書かない */
-async function replaceRemote(
-  remote: RemoteStore,
-  local: SyncSnapshot,
-  cloud: SyncSnapshot,
-  isCurrent: () => boolean,
-): Promise<void> {
+/**
+ * クラウドを端末のデータで置き換える分を、すべて送る予定に入れる（端末にないものは、送るときにクラウドから消える）。
+ * ここで直接送らないのは、送っている途中で閉じても、次に開いたときに続きから送れるようにするため
+ */
+function queueAll(outbox: Outbox, local: SyncSnapshot, cloud: SyncSnapshot): void {
   for (const name of SYNC_TABLES) {
-    if (!isCurrent()) return;
-    const keep = new Set(local[name].map((record) => record.id));
-    const removeIds = cloud[name].map((record) => record.id).filter((id) => !keep.has(id));
-    await remote.write(name, local[name], removeIds);
+    outbox.addAll(name, new Set([...local[name], ...cloud[name]].map((record) => record.id)));
   }
+}
+
+const keyOf = (item: { table: SyncTable; id: string }) => `${item.table}/${item.id}`;
+
+/** 記録の題名（タスク・ノート・予定は title、ほかは name） */
+function titleOf(record: SyncRecord | undefined): string | null {
+  if (!record) return null;
+  if ('title' in record && typeof record.title === 'string') return record.title;
+  if ('name' in record && typeof record.name === 'string') return record.name;
+  return null;
 }
 
 /**
@@ -138,6 +154,16 @@ export class SyncEngine {
   private timer: ReturnType<typeof setTimeout> | undefined;
   private flushing: Promise<void> | null = null;
   private stopped = true;
+  /** クラウドの今の内容を受け取れているテーブル。全部そろうまで「同期済み」とは言わない */
+  private readonly fresh = new Set<SyncTable>();
+  private offline = false;
+  private offlineTimer: ReturnType<typeof setTimeout> | undefined;
+  /** 受け取れなくなった理由・送れなかった理由（なければ null） */
+  private receiveProblem: unknown = null;
+  private sendProblem: unknown = null;
+  /** 1 件だけで送ってもクラウドに断られた記録。中身が変わる（seq が変わる）か、しばらくたつまで送らない */
+  private readonly unsent = new Map<string, { seq: number; title: string | null }>();
+  private unsentAt = 0;
 
   constructor(options: SyncEngineOptions) {
     this.options = options;
@@ -146,9 +172,9 @@ export class SyncEngine {
   /**
    * 初めてつなぐ端末で、端末とクラウドのどちらを残すかを決めて一度そろえる。
    * cancel を選んだら false（つながない）。
-   * この間に書いたものは送る予定に控えてあり、start のあとに送る（ここで消すと、クラウドにないものとして
-   * 端末からも消えてしまう。2026-12-25 に直した）。
-   * 途中でログアウトしたら isCurrent が false になる。そのあとは、端末にもクラウドにも書かない
+   * 端末のデータを上げるときは、送る予定に入れるだけで、送るのは start のあと。この間に書いたものも
+   * 送る予定に控えてある（ここで消すと、クラウドにないものとして端末からも消えてしまう。2026-12-25 に直した）。
+   * 途中でログアウトしたら isCurrent が false になる。そのあとは何も書かない
    */
   async link(isCurrent: () => boolean = () => true): Promise<boolean> {
     const { db, remote, outbox, chooseInitial } = this.options;
@@ -157,7 +183,7 @@ export class SyncEngine {
     if (!isCurrent()) return false;
     if (isEmpty(cloud)) {
       // クラウドが空なら、この端末のデータを上げる
-      await replaceRemote(remote, local, cloud, isCurrent);
+      queueAll(outbox, local, cloud);
     } else if (!hasUserData(local)) {
       // この端末をまだ使っていなければ、クラウドのデータを受け取る
       await replaceLocal(db, cloud, outbox);
@@ -169,8 +195,8 @@ export class SyncEngine {
         outbox.clear();
         await replaceLocal(db, cloud, outbox);
       } else {
-        // 答えるまでに書いたものも上げるので、読み直す
-        await replaceRemote(remote, await readLocal(db), cloud, isCurrent);
+        // 答えるまでに書いたものは、もう送る予定に入っている
+        queueAll(outbox, local, cloud);
       }
     }
     return true;
@@ -179,18 +205,28 @@ export class SyncEngine {
   /** 送っていない変更を送り、クラウドの変更を受け取り始める */
   start(): void {
     this.stopped = false;
-    this.options.onPhase('connecting');
+    this.offline = false;
+    this.receiveProblem = null;
+    this.sendProblem = null;
+    this.watchOffline();
+    this.report();
     for (const name of SYNC_TABLES) {
       this.subscriptions.push(
         this.options.remote.subscribe(
           name,
           (event) => {
+            if (event.initial) this.setFresh(name, true);
             void this.receive(name, event).catch((error: unknown) => {
-              this.options.onPhase('error', error);
+              this.receiveProblem = error;
+              this.report();
             });
           },
           (error) => {
-            this.options.onPhase('error', error);
+            this.receiveProblem = error;
+            this.report();
+          },
+          (fresh) => {
+            this.setFresh(name, fresh);
           },
         ),
       );
@@ -201,13 +237,52 @@ export class SyncEngine {
   stop(): void {
     this.stopped = true;
     clearTimeout(this.timer);
+    clearTimeout(this.offlineTimer);
+    this.offlineTimer = undefined;
     for (const unsubscribe of this.subscriptions) unsubscribe();
     this.subscriptions = [];
+    this.fresh.clear();
+  }
+
+  /** 今の様子を画面へ伝える。困ったことがあれば、送っている間もそれを先に伝える（表示がちらつかないように） */
+  private report(): void {
+    if (this.stopped) return;
+    const { outbox, onPhase } = this.options;
+    const problem = this.receiveProblem ?? this.sendProblem;
+    const firstUnsent = [...this.unsent.values()].at(0);
+    if (this.offline) onPhase('offline');
+    else if (problem !== null) onPhase('error', problem);
+    else if (firstUnsent) onPhase('error', new UnsentError(this.unsent.size, firstUnsent.title));
+    else if (this.fresh.size < SYNC_TABLES.length) onPhase('connecting');
+    else onPhase(outbox.pending().length === 0 ? 'synced' : 'sending');
+  }
+
+  private setFresh(name: SyncTable, fresh: boolean): void {
+    if (fresh) this.fresh.add(name);
+    else this.fresh.delete(name);
+    if (this.fresh.size === SYNC_TABLES.length) {
+      clearTimeout(this.offlineTimer);
+      this.offlineTimer = undefined;
+      this.offline = false;
+    } else {
+      this.watchOffline();
+    }
+    this.report();
+  }
+
+  /** 受け取れない間が続いたら、つながっていないとみなす（すぐ戻るときは、何も言わない） */
+  private watchOffline(): void {
+    if (this.stopped || this.offline) return;
+    this.offlineTimer ??= setTimeout(() => {
+      this.offlineTimer = undefined;
+      this.offline = true;
+      this.report();
+    }, this.options.offlineAfterMs ?? OFFLINE_AFTER_MS);
   }
 
   /** 端末で変更があったときに呼ぶ（ミドルウェアから） */
   noteLocalChange(name: SyncTable, ids: readonly string[]): void {
-    for (const id of ids) this.options.outbox.add(name, id);
+    this.options.outbox.addAll(name, ids);
     this.schedule(this.options.flushDelayMs ?? 800);
   }
 
@@ -232,41 +307,87 @@ export class SyncEngine {
     return this.flushing;
   }
 
+  /** まだ送っていない変更のうち、今送るもの（クラウドに断られたままのものを除く） */
+  private waiting(): OutboxItem[] {
+    return this.options.outbox
+      .pending()
+      .filter((item) => this.unsent.get(keyOf(item))?.seq !== item.seq);
+  }
+
   private async flushOnce(): Promise<void> {
-    const { db, remote, outbox, onPhase } = this.options;
-    const pending = outbox.pending();
-    if (pending.length === 0) {
-      onPhase('synced');
-      return;
-    }
-    onPhase('sending');
+    const { outbox } = this.options;
+    const retry = Date.now() - this.unsentAt >= UNSENT_RETRY_MS;
+    const items = retry ? outbox.pending() : this.waiting();
+    this.report();
     try {
       for (const name of SYNC_TABLES) {
-        const items = pending.filter((item) => item.table === name);
-        if (items.length === 0) continue;
-        const records = await table(db, name).bulkGet(items.map((item) => item.id));
-        const upserts: SyncRecord[] = [];
-        const removeIds: string[] = [];
-        items.forEach((item, index) => {
-          const record = records[index];
-          if (record) upserts.push(record);
-          else removeIds.push(item.id);
-        });
-        await remote.write(name, upserts, removeIds);
-        for (const item of items) outbox.done(item.table, item.id, item.seq);
+        const rows = items.filter((item) => item.table === name);
+        for (let start = 0; start < rows.length; start += SEND_CHUNK) {
+          if (this.stopped) return;
+          await this.sendOrSkip(name, rows.slice(start, start + SEND_CHUNK));
+        }
       }
-      onPhase(outbox.pending().length === 0 ? 'synced' : 'sending');
-      if (outbox.pending().length > 0) this.schedule(0);
+      this.sendProblem = null;
+      // ほかのタブが先に送ったものは、送れない記録から外す
+      const left = new Set(outbox.pending().map(keyOf));
+      for (const key of this.unsent.keys()) if (!left.has(key)) this.unsent.delete(key);
+      // 送っている間に変わったものがあれば続けて送る
+      if (this.waiting().length > 0) this.schedule(0);
+      else if (this.unsent.size > 0) this.schedule(UNSENT_RETRY_MS);
     } catch (error: unknown) {
-      onPhase(navigator.onLine ? 'error' : 'offline', error);
-      // つながらないときは、しばらくしてからまた送る
-      this.schedule(15_000);
+      this.sendProblem = error;
+      this.schedule(RETRY_MS);
     }
+    this.report();
+  }
+
+  /** まとめて送る。断られたら 1 件ずつ送り、送れない 1 件のために、ほかが止まらないようにする */
+  private async sendOrSkip(name: SyncTable, items: readonly OutboxItem[]): Promise<void> {
+    try {
+      await this.send(name, items);
+    } catch (error: unknown) {
+      if (isAccountProblem(error)) throw error;
+      for (const item of items) {
+        if (this.stopped) return;
+        try {
+          await this.send(name, [item]);
+        } catch (itemError: unknown) {
+          if (isAccountProblem(itemError)) throw itemError;
+          console.error('クラウドへ送れない記録', keyOf(item), itemError);
+          const record = await table(this.options.db, name).get(item.id);
+          this.unsent.set(keyOf(item), { seq: item.seq, title: titleOf(record) });
+          this.unsentAt = Date.now();
+        }
+      }
+    }
+  }
+
+  private async send(name: SyncTable, items: readonly OutboxItem[]): Promise<void> {
+    const { db, remote, outbox } = this.options;
+    const records = await table(db, name).bulkGet(items.map((item) => item.id));
+    const upserts: SyncRecord[] = [];
+    const removeIds: string[] = [];
+    items.forEach((item, index) => {
+      const record = records[index];
+      if (record) upserts.push(record);
+      else removeIds.push(item.id);
+    });
+    await remote.write(name, upserts, removeIds);
+    outbox.doneAll(items);
+    for (const item of items) this.unsent.delete(keyOf(item));
   }
 
   private async receive(name: SyncTable, event: RemoteTableEvent): Promise<void> {
     const { db, outbox } = this.options;
-    const pending = (id: string) => outbox.has(name, id);
+    // 届いた時点で送る前だったものは、書き込みを待つ間に送り終えても、この内容には入っていない。
+    // クラウドにないものとして消さないよう、先に控えておく
+    const waiting = new Set(
+      outbox
+        .pending()
+        .filter((item) => item.table === name)
+        .map((item) => item.id),
+    );
+    const pending = (id: string) => waiting.has(id) || outbox.has(name, id);
     const upserts = event.upserts.filter((record) => !pending(record.id));
     let removeIds = event.removedIds.filter((id) => !pending(id));
     if (event.initial) {
@@ -276,6 +397,6 @@ export class SyncEngine {
       removeIds = localIds.filter((id) => !remoteIds.has(id) && !pending(id));
     }
     await applyRemote(db, name, upserts, removeIds);
-    if (outbox.pending().length === 0) this.options.onPhase('synced');
+    this.report();
   }
 }

@@ -17,6 +17,7 @@ import {
   Check as LuCheck,
   ClipboardCopy as LuClipboardCopy,
   ClipboardPaste as LuClipboardPaste,
+  CloudOff as LuCloudOff,
   Copy as LuCopy,
   ChevronDown as LuChevronDown,
   ChevronLeft as LuChevronLeft,
@@ -118,6 +119,9 @@ function icon(Base: LucideIcon, name: string): LucideIcon {
   Sized.displayName = name;
   return Sized;
 }
+
+/** クラウドにつながっていない・同期が止まっている */
+export const CloudSlashIcon = /*#__PURE__*/ icon(LuCloudOff, 'CloudSlashIcon');
 
 /** タイムラインのタブ */
 export const ArchiveIcon = /*#__PURE__*/ icon(LuArchive, 'ArchiveIcon');

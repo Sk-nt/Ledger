@@ -15,6 +15,7 @@ import { useSidePanelVisible } from '../features/sidebar/useSidePanelVisible';
 import { usePanelMotion } from '../components/ui/usePanelMotion';
 import { MenuDrawer } from './MenuDrawer';
 import { areaOf } from '../features/sidebar/area';
+import { SyncNotice } from './SyncNotice';
 import { WelcomeRedirect } from './WelcomeRedirect';
 import { QuickCalendar } from '../features/quick-calendar/QuickCalendar';
 import { QuickAddDialog } from '../features/tasks/QuickAddDialog';
@@ -228,6 +229,7 @@ export function AppLayout() {
             </AppErrorBoundary>
           </HeaderSlotProvider>
         </main>
+        <SyncNotice />
       </div>
 
       {/* 右のクイックカレンダー。一覧の幅を確保するため、横幅 1440px 以上のときだけ出す。

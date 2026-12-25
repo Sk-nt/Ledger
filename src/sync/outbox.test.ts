@@ -37,6 +37,15 @@ describe('outbox', () => {
     expect(outbox.pending()).toEqual([]);
   });
 
+  it('まとめて入れ、まとめて消せる。送っている間に変わったものは残す', () => {
+    const outbox = createOutbox(storage(), 'k');
+    outbox.addAll('tasks', ['a', 'b', 'c']);
+    const sent = outbox.pending();
+    outbox.add('tasks', 'b');
+    outbox.doneAll(sent);
+    expect(outbox.pending().map((item) => item.id)).toEqual(['b']);
+  });
+
   it('ID に / を含んでも読める', () => {
     const outbox = createOutbox(storage(), 'k');
     outbox.add('notes', 'a/b');

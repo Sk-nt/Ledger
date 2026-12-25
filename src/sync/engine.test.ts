@@ -10,9 +10,16 @@ import {
 } from '../domain/types';
 import { CALENDAR_SETTINGS_ID } from '../domain/workdays';
 import { createId } from '../lib/id';
-import { SyncEngine, hasUserData, readLocal, type InitialChoice } from './engine';
+import {
+  SyncEngine,
+  hasUserData,
+  readLocal,
+  type InitialChoice,
+  type SyncPhase,
+} from './engine';
 import { createSyncMiddleware } from './middleware';
 import { createOutbox, type Outbox } from './outbox';
+import { UnsentError } from './problems';
 import type { RemoteStore, RemoteTableEvent } from './remote';
 import { createSnapshotReader, type TableSnapshot } from './snapshots';
 import { SYNC_TABLES, type SyncRecord, type SyncSnapshot, type SyncTable } from './tables';
@@ -98,6 +105,8 @@ const settle = () => new Promise((resolve) => setTimeout(resolve, 30));
 let db: KinariDB;
 let outbox: Outbox;
 let engine: SyncEngine | null;
+/** 画面へ伝えた様子（古い順） */
+let phases: { phase: SyncPhase; error: unknown }[];
 
 function setup(
   remote: RemoteStore,
@@ -108,15 +117,36 @@ function setup(
     remote,
     outbox,
     chooseInitial: typeof choice === 'function' ? choice : () => Promise.resolve(choice),
-    onPhase: () => undefined,
+    onPhase: (phase, error) => {
+      phases.push({ phase, error });
+    },
     flushDelayMs: 0,
+    offlineAfterMs: 20,
   });
   return engine;
 }
 
+/** つなぎ込んで受け取り始め、送り終わるまで待つ */
+async function linkAndStart(sync: SyncEngine) {
+  expect(await sync.link()).toBe(true);
+  sync.start();
+  await settle();
+  await sync.flushNow();
+}
+
+const calendarSettings = (name: string): CalendarSettings => ({
+  id: CALENDAR_SETTINGS_ID,
+  offWeekdays: [0, 6],
+  useNationalHolidays: true,
+  holidays: [{ date: '2026-12-29', name }],
+  workdays: [],
+  updatedAt: '2026-12-01T00:00:00.000Z',
+});
+
 beforeEach(async () => {
   outbox = createOutbox(memoryStorage(), 'outbox');
   engine = null;
+  phases = [];
   db = openKinariDB(`sync-test-${createId()}`);
   db.use(
     createSyncMiddleware((change) => {
@@ -135,7 +165,7 @@ describe('初めてつなぐとき', () => {
   it('クラウドが空なら、この端末のデータを上げる', async () => {
     await db.projects.add(project('p1', '仕事'));
     const { remote, data } = memoryRemote();
-    expect(await setup(remote).link()).toBe(true);
+    await linkAndStart(setup(remote));
     expect(projectName(data('projects').get('p1'))).toBe('仕事');
     // 既定のステータスも上がる
     expect(data('statuses').size).toBeGreaterThan(0);
@@ -155,7 +185,7 @@ describe('初めてつなぐとき', () => {
     await db.projects.add(project('mine', '端末'));
     const { remote, external, data } = memoryRemote();
     external('projects', [project('theirs', 'クラウド')]);
-    await setup(remote, 'useDevice').link();
+    await linkAndStart(setup(remote, 'useDevice'));
     expect([...data('projects').keys()]).toEqual(['mine']);
   });
 
@@ -182,13 +212,6 @@ describe('初めてつなぐ途中に書いたもの', () => {
 
   const projectNames = async () =>
     (await readLocal(db)).projects.map((record) => projectName(record)).sort();
-
-  async function linkAndStart(sync: SyncEngine) {
-    expect(await sync.link()).toBe(true);
-    sync.start();
-    await settle();
-    await sync.flushNow();
-  }
 
   it('クラウドが空のとき、足したもの・直したもの・消したものがそのまま残り、クラウドへも送られる', async () => {
     await db.projects.bulkAdd([project('p1', '前の名前'), project('p2', '消すもの')]);
@@ -238,17 +261,11 @@ describe('初めてつなぐ途中に書いたもの', () => {
   });
 
   it('どの端末でも同じ ID の設定は、途中で変えてもクラウドの内容を残す', async () => {
-    const settings = (name: string): CalendarSettings => ({
-      id: CALENDAR_SETTINGS_ID,
-      offWeekdays: [0, 6],
-      useNationalHolidays: true,
-      holidays: [{ date: '2026-12-29', name }],
-      workdays: [],
-      updatedAt: '2026-12-01T00:00:00.000Z',
-    });
     const { remote, data, external } = memoryRemote();
-    external('calendarSettings', [settings('クラウドの休み')]);
-    const slow = whileReading(remote, () => db.calendarSettings.put(settings('途中の休み')));
+    external('calendarSettings', [calendarSettings('クラウドの休み')]);
+    const slow = whileReading(remote, () =>
+      db.calendarSettings.put(calendarSettings('途中の休み')),
+    );
     await linkAndStart(setup(slow));
     const kept = { holidays: [{ name: 'クラウドの休み' }] };
     expect(await db.calendarSettings.get(CALENDAR_SETTINGS_ID)).toMatchObject(kept);
@@ -361,8 +378,8 @@ describe('つないだあと', () => {
     let deliver: (snapshot: TableSnapshot) => void = () => undefined;
     const slow: RemoteStore = {
       ...remote,
-      subscribe(name, listener, onError) {
-        if (name !== 'projects') return remote.subscribe(name, listener, onError);
+      subscribe(name, listener, onError, onFresh) {
+        if (name !== 'projects') return remote.subscribe(name, listener, onError, onFresh);
         const read = createSnapshotReader();
         deliver = (snapshot) => {
           const event = read(snapshot);
@@ -384,12 +401,131 @@ describe('つないだあと', () => {
     // つながらないと、Firestore は空の控えを先に届ける
     deliver(arrived(true, []));
     await settle();
+    await sync.flushNow();
     expect(await db.projects.count()).toBe(2);
 
     // つながって本当の一覧が届いたら、ほかの端末で消されたものだけが消える
     deliver(arrived(false, [project('p1', '仕事')]));
     await settle();
     expect((await readLocal(db)).projects.map((p) => p.id)).toEqual(['p1']);
+  });
+});
+
+describe('うまく送れないとき', () => {
+  it('上げている途中で閉じても、次は聞かずに続きから上げ、端末の記録は減らない', async () => {
+    await db.tags.add({ id: 't1', name: '急ぎ', color: COLOR_TOKENS[0] });
+    await db.projects.add(project('p1', '仕事'));
+    const { remote, data } = memoryRemote();
+    const closing: RemoteStore = {
+      ...remote,
+      // プロジェクトを送っているところで閉じる
+      write: (name, records, removeIds) =>
+        name === 'projects'
+          ? new Promise(() => undefined)
+          : remote.write(name, records, removeIds),
+    };
+    const first = setup(closing);
+    expect(await first.link()).toBe(true);
+    first.start();
+    await settle();
+    first.stop();
+    expect([data('tags').size, data('projects').size]).toEqual([1, 0]);
+
+    // 開き直す。前につないだことは覚えているので、link はしない
+    const second = setup(remote);
+    second.start();
+    await settle();
+    await second.flushNow();
+    expect((await db.projects.get('p1'))?.name).toBe('仕事');
+    expect(projectName(data('projects').get('p1'))).toBe('仕事');
+    expect(outbox.pending()).toEqual([]);
+  });
+
+  it('クラウドに断られた 1 件があっても、ほかの記録は送り、その題名を伝える', async () => {
+    await db.projects.bulkAdd([project('big', '大きすぎるもの'), project('p1', '仕事')]);
+    await db.calendarSettings.put(calendarSettings('会社の休み'));
+    const { remote, data } = memoryRemote();
+    const strict: RemoteStore = {
+      ...remote,
+      write: (name, records, removeIds) =>
+        records.some((record) => record.id === 'big')
+          ? Promise.reject(new Error('too large'))
+          : remote.write(name, records, removeIds),
+    };
+    await linkAndStart(setup(strict));
+    expect([...data('projects').keys()]).toEqual(['p1']);
+    // 送る順番が後ろのものも止まらない
+    expect(data('calendarSettings').size).toBe(1);
+    expect(outbox.pending().map((item) => item.id)).toEqual(['big']);
+    const problem = phases.at(-1)?.error;
+    expect(problem instanceof UnsentError ? [problem.count, problem.title] : problem).toEqual([
+      1,
+      '大きすぎるもの',
+    ]);
+
+    // その記録がなくなれば、同期済みに戻る
+    await db.projects.delete('big');
+    await settle();
+    await engine?.flushNow();
+    expect(outbox.pending()).toEqual([]);
+    expect(phases.at(-1)?.phase).toBe('synced');
+  });
+
+  it('全部のテーブルを確かめるまで同期済みと言わず、返事がなければつながっていないと伝える', async () => {
+    const { remote } = memoryRemote();
+    let arrive: () => void = () => undefined;
+    let lose: () => void = () => undefined;
+    const silent: RemoteStore = {
+      ...remote,
+      subscribe(name, listener, onError, onFresh) {
+        if (name !== 'notes') return remote.subscribe(name, listener, onError, onFresh);
+        arrive = () => {
+          listener({ initial: true, upserts: [], removedIds: [] });
+        };
+        lose = () => {
+          onFresh(false);
+        };
+        return () => undefined;
+      },
+    };
+    await linkAndStart(setup(silent));
+    await settle();
+    expect(phases.map((item) => item.phase)).not.toContain('synced');
+    expect(phases.at(-1)?.phase).toBe('offline');
+
+    arrive();
+    await settle();
+    expect(phases.at(-1)?.phase).toBe('synced');
+
+    // あとで通信が切れたとき。すぐには言わず、続いたら伝える
+    lose();
+    expect(phases.at(-1)?.phase).toBe('connecting');
+    await settle();
+    expect(phases.at(-1)?.phase).toBe('offline');
+  });
+
+  it('届いた一覧を書き込む間に送り終えた記録を、クラウドにないものとして消さない', async () => {
+    await db.projects.add(project('p1', '仕事'));
+    const { remote } = memoryRemote();
+    let arrive: () => void = () => undefined;
+    const slow: RemoteStore = {
+      ...remote,
+      write: () => new Promise(() => undefined),
+      subscribe(name, listener, onError, onFresh) {
+        if (name !== 'projects') return remote.subscribe(name, listener, onError, onFresh);
+        arrive = () => {
+          listener({ initial: true, upserts: [], removedIds: [] });
+        };
+        return () => undefined;
+      },
+    };
+    const sync = setup(slow);
+    await sync.link();
+    sync.start();
+    arrive();
+    outbox.doneAll(outbox.pending());
+    await settle();
+    expect(await db.projects.count()).toBe(1);
   });
 });
 

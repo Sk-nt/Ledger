@@ -41,6 +41,7 @@ describe('createFirestoreRemote', () => {
       'tasks',
       () => undefined,
       () => undefined,
+      () => undefined,
     );
     // これがないと、クラウドが空のときに「確かめた」ことが分からない
     expect(firestore.onSnapshot.mock.calls[0]?.slice(0, 2)).toEqual([

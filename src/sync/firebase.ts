@@ -96,7 +96,7 @@ export function createFirestoreRemote(firestore: Firestore, uid: string): Remote
       }
     },
 
-    subscribe(name, listener, onError) {
+    subscribe(name, listener, onError, onFresh) {
       const read = createSnapshotReader();
       return onSnapshot(
         tableRef(name),
@@ -105,6 +105,7 @@ export function createFirestoreRemote(firestore: Firestore, uid: string): Remote
         (snapshot) => {
           const event = read(snapshot);
           if (event) listener(event);
+          onFresh(!snapshot.metadata.fromCache);
         },
         onError,
       );
