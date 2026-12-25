@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { openKinariDB, type KinariDB } from '../data/dexie';
-import { COLOR_TOKENS, type Project, type Tag } from '../domain/types';
+import { buildTask } from '../domain/task';
+import { COLOR_TOKENS, type Project, type StatusDef, type Tag } from '../domain/types';
 import { createId } from '../lib/id';
 import { SyncEngine, hasUserData, readLocal, type InitialChoice } from './engine';
 import { createSyncMiddleware } from './middleware';
@@ -91,12 +92,12 @@ let db: KinariDB;
 let outbox: Outbox;
 let engine: SyncEngine | null;
 
-function setup(remote: RemoteStore, choice: InitialChoice = 'useCloud') {
+function setup(remote: RemoteStore, choice: InitialChoice | (() => Promise<InitialChoice>) = 'useCloud') {
   engine = new SyncEngine({
     db,
     remote,
     outbox,
-    chooseInitial: () => Promise.resolve(choice),
+    chooseInitial: typeof choice === 'function' ? choice : () => Promise.resolve(choice),
     onPhase: () => undefined,
     flushDelayMs: 0,
   });
@@ -155,6 +156,94 @@ describe('初めてつなぐとき', () => {
     expect(await setup(remote, 'cancel').link()).toBe(false);
     expect([...data('projects').keys()]).toEqual(['theirs']);
     expect((await readLocal(db)).projects.map((p) => p.id)).toEqual(['mine']);
+  });
+});
+
+describe('初めてつなぐ途中に書いたもの', () => {
+  /** クラウドを読んでいる間に、端末で何かを書く */
+  const whileReading = (remote: RemoteStore, write: () => Promise<unknown>): RemoteStore => ({
+    ...remote,
+    async getAll() {
+      const cloud = await remote.getAll();
+      await write();
+      return cloud;
+    },
+  });
+
+  const projectNames = async () =>
+    (await readLocal(db)).projects.map((record) => projectName(record)).sort();
+
+  async function linkAndStart(sync: SyncEngine) {
+    expect(await sync.link()).toBe(true);
+    sync.start();
+    await settle();
+    await sync.flushNow();
+  }
+
+  it('クラウドが空のとき、足したもの・直したもの・消したものがそのまま残り、クラウドへも送られる', async () => {
+    await db.projects.bulkAdd([project('p1', '前の名前'), project('p2', '消すもの')]);
+    const { remote, data } = memoryRemote();
+    const slow = whileReading(remote, async () => {
+      await db.projects.add(project('p3', '足したもの'));
+      await db.projects.update('p1', { name: '直した名前' });
+      await db.projects.delete('p2');
+    });
+    await linkAndStart(setup(slow));
+    expect(await projectNames()).toEqual(['直した名前', '足したもの'].sort());
+    expect([...data('projects').values()].map(projectName).sort()).toEqual(
+      ['直した名前', '足したもの'].sort(),
+    );
+    expect(outbox.pending()).toEqual([]);
+  });
+
+  it('端末が空でクラウドを受け取るとき、足したタスクは残り、ステータスはクラウドの同じ種類に付け替わる', async () => {
+    const status = (id: string, category: StatusDef['category'], order: number): StatusDef => ({
+      id,
+      name: id,
+      color: COLOR_TOKENS[0],
+      category,
+      order,
+    });
+    const { remote, data, external } = memoryRemote();
+    external('projects', [project('p9', '家')]);
+    external('statuses', [status('cloud-done', 'done', 1), status('cloud-todo', 'todo', 2)]);
+    let taskId = '';
+    const slow = whileReading(remote, async () => {
+      const statuses = await db.statuses.toArray();
+      const task = buildTask(
+        { title: '途中で足したタスク' },
+        { id: createId(), now: new Date().toISOString(), order: 1, statuses },
+      );
+      taskId = task.id;
+      await db.tasks.add(task);
+    });
+    await linkAndStart(setup(slow));
+    expect(await projectNames()).toEqual(['家']);
+    expect((await db.tasks.get(taskId))?.statusId).toBe('cloud-todo');
+    expect(data('tasks').get(taskId)).toMatchObject({ statusId: 'cloud-todo' });
+    expect((await db.statuses.toArray()).map((s) => s.id).sort()).toEqual([
+      'cloud-done',
+      'cloud-todo',
+    ]);
+  });
+
+  it('どちらを残すか答える前に書いたものは、「この端末」を選べば残り、「クラウド」を選べば消える', async () => {
+    for (const choice of ['useDevice', 'useCloud'] as const) {
+      await db.projects.clear();
+      await db.projects.add(project('mine', '端末'));
+      const { remote, external, data } = memoryRemote();
+      external('projects', [project('theirs', 'クラウド')]);
+      await linkAndStart(
+        setup(remote, async () => {
+          await db.projects.add(project('late', '答える前'));
+          return choice;
+        }),
+      );
+      const expected = choice === 'useDevice' ? ['late', 'mine'] : ['theirs'];
+      expect((await readLocal(db)).projects.map((p) => p.id).sort()).toEqual(expected);
+      expect([...data('projects').keys()].sort()).toEqual(expected);
+      engine?.stop();
+    }
   });
 });
 

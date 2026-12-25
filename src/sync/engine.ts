@@ -1,5 +1,7 @@
 import type { Table } from 'dexie';
 import type { KinariDB } from '../data/dexie/db';
+import { sortByOrder } from '../domain/order';
+import type { StatusDef, Task } from '../domain/types';
 import { markRemoteTransaction } from './middleware';
 import type { Outbox } from './outbox';
 import type { RemoteStore, RemoteTableEvent, Unsubscribe } from './remote';
@@ -58,15 +60,49 @@ async function applyRemote(
   });
 }
 
-/** 端末のデータをクラウドのデータで置き換える */
-async function replaceLocal(db: KinariDB, snapshot: SyncSnapshot): Promise<void> {
+/** 消えたステータスの代わり：同じ種類の先頭。なければ全体の先頭（ステータスが 1 つもなければ null） */
+function substituteStatus(
+  lost: StatusDef | undefined,
+  statuses: readonly StatusDef[],
+): StatusDef | null {
+  const sorted = sortByOrder(statuses);
+  const category = lost?.category ?? 'todo';
+  return sorted.find((status) => status.category === category) ?? sorted[0] ?? null;
+}
+
+/**
+ * 端末のデータをクラウドのデータで置き換える。
+ * 送る予定にある記録は、つないでいる途中に書いたものなので、消さず・上書きせずに残す
+ */
+async function replaceLocal(db: KinariDB, snapshot: SyncSnapshot, outbox: Outbox): Promise<void> {
   const tables = SYNC_TABLES.map((name) => table(db, name));
   await db.transaction('rw', tables, async (tx) => {
     markRemoteTransaction(tx.idbtrans);
+    const oldStatuses = await db.statuses.toArray();
+    // この処理の前に確定した変更は、ここまでに送る予定へ入っている
+    const pending = outbox.pending();
+    const pendingOf = (name: SyncTable) =>
+      new Set(pending.filter((item) => item.table === name).map((item) => item.id));
     for (const name of SYNC_TABLES) {
-      await table(db, name).clear();
-      await table(db, name).bulkPut(snapshot[name]);
+      const keep = pendingOf(name);
+      const ids = (await table(db, name).toCollection().primaryKeys()).map(String);
+      await table(db, name).bulkDelete(ids.filter((id) => !keep.has(id)));
+      await table(db, name).bulkPut(snapshot[name].filter((record) => !keep.has(record.id)));
     }
+    // 残したタスクのステータスは、置き換えで消えていることがある（既定のステータスも端末ごとに ID が違う）
+    const statuses = await db.statuses.toArray();
+    const statusIds = new Set(statuses.map((status) => status.id));
+    const kept = await db.tasks.bulkGet([...pendingOf('tasks')]);
+    const moved: Task[] = [];
+    for (const task of kept) {
+      if (!task || statusIds.has(task.statusId)) continue;
+      const next = substituteStatus(
+        oldStatuses.find((status) => status.id === task.statusId),
+        statuses,
+      );
+      if (next) moved.push({ ...task, statusId: next.id });
+    }
+    await db.tasks.bulkPut(moved);
   });
 }
 
@@ -101,25 +137,34 @@ export class SyncEngine {
 
   /**
    * 初めてつなぐ端末で、端末とクラウドのどちらを残すかを決めて一度そろえる。
-   * cancel を選んだら false（つながない）
+   * cancel を選んだら false（つながない）。
+   * この間に書いたものは送る予定に控えてあり、start のあとに送る（ここで消すと、クラウドにないものとして
+   * 端末からも消えてしまう。2026-12-25 に直した）
    */
   async link(): Promise<boolean> {
     const { db, remote, outbox, chooseInitial } = this.options;
     this.options.onPhase('connecting');
+    // 前の控えは要らない（端末のデータは、このあと全部読む）
+    outbox.clear();
     const [local, cloud] = await Promise.all([readLocal(db), remote.getAll()]);
     if (isEmpty(cloud)) {
       // クラウドが空なら、この端末のデータを上げる
       await replaceRemote(remote, local, cloud);
     } else if (!hasUserData(local)) {
       // この端末をまだ使っていなければ、クラウドのデータを受け取る
-      await replaceLocal(db, cloud);
+      await replaceLocal(db, cloud, outbox);
     } else {
       const choice = await chooseInitial();
       if (choice === 'cancel') return false;
-      if (choice === 'useCloud') await replaceLocal(db, cloud);
-      else await replaceRemote(remote, local, cloud);
+      if (choice === 'useCloud') {
+        // 答えるまでに書いたものは「残さなかった方」に入る。守るのは、答えたあとに書いたものだけ
+        outbox.clear();
+        await replaceLocal(db, cloud, outbox);
+      } else {
+        // 答えるまでに書いたものも上げるので、読み直す
+        await replaceRemote(remote, await readLocal(db), cloud);
+      }
     }
-    outbox.clear();
     return true;
   }
 

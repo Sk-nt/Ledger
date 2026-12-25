@@ -2,6 +2,7 @@ import type { Auth } from 'firebase/auth';
 import { createStore } from 'zustand/vanilla';
 import type { KinariDB } from '../data/dexie/db';
 import { readFirebaseConfig, type FirebaseConfig } from './config';
+import { startConnecting, type Connector } from './connector';
 import type { InitialChoice, SyncEngine, SyncPhase } from './engine';
 import type { LocalChange } from './middleware';
 import { createOutbox } from './outbox';
@@ -39,6 +40,9 @@ export const syncStore = createStore<SyncState>()(() => ({
 
 const outbox = createOutbox(localStorage, OUTBOX_KEY);
 let engine: SyncEngine | null = null;
+let connector: Connector | null = null;
+/** 初めてつないでいる途中。この間に書いたものも、つなぎ終わったら送る */
+let linking = false;
 let answer: ((choice: InitialChoice) => void) | null = null;
 let auth: Auth | null = null;
 
@@ -69,8 +73,8 @@ function setPhase(phase: SyncPhase, error?: unknown) {
 /** 端末で記録が変わったとき（ミドルウェアから）。つないでいる端末なら、送る予定に入れる */
 export function noteLocalChange(change: LocalChange): void {
   if (engine) engine.noteLocalChange(change.table, change.ids);
-  else if (localStorage.getItem(LINKED_KEY) !== null) {
-    // 起動直後でまだログインの確認が終わっていなくても、変更は控えておく
+  else if (linking || localStorage.getItem(LINKED_KEY) !== null) {
+    // 起動直後でまだログインの確認が終わっていないときや、初めてつないでいる途中でも、変更は控えておく
     for (const id of change.ids) outbox.add(change.table, id);
   }
 }
@@ -82,7 +86,23 @@ export function answerInitialChoice(choice: InitialChoice): void {
   answer = null;
 }
 
-async function connect(db: KinariDB, config: FirebaseConfig, user: SyncUser): Promise<void> {
+/** つないでいるもの・つなごうとしているものをやめる */
+function disconnect(): void {
+  connector?.stop();
+  connector = null;
+  engine?.stop();
+  engine = null;
+  linking = false;
+  answer = null;
+  syncStore.setState({ asking: false });
+}
+
+async function connect(
+  db: KinariDB,
+  config: FirebaseConfig,
+  user: SyncUser,
+  isCurrent: () => boolean,
+): Promise<void> {
   const firebase = await import('./firebase');
   const { SyncEngine } = await import('./engine');
   const remote = firebase.createFirestoreRemote(firebase.getFirebase(config).firestore, user.uid);
@@ -97,8 +117,16 @@ async function connect(db: KinariDB, config: FirebaseConfig, user: SyncUser): Pr
         syncStore.setState({ asking: true });
       }),
   });
+  if (!isCurrent()) return;
   if (localStorage.getItem(LINKED_KEY) !== user.uid) {
-    const linked = await next.link();
+    linking = true;
+    let linked: boolean;
+    try {
+      linked = await next.link();
+    } finally {
+      if (isCurrent()) linking = false;
+    }
+    if (!isCurrent()) return;
     if (!linked) {
       await signOutOfSync();
       return;
@@ -128,8 +156,7 @@ export async function startSync(db: KinariDB): Promise<void> {
   auth = firebase.getFirebase(config).auth;
   let first = true;
   firebase.watchUser(auth, (user) => {
-    engine?.stop();
-    engine = null;
+    disconnect();
     syncStore.setState({ user, status: user ? 'connecting' : 'signedOut', problem: null });
     // ログインの記録が残っていれば（前にログインした端末なら）、最初の画面は出さない
     if (first) {
@@ -142,18 +169,23 @@ export async function startSync(db: KinariDB): Promise<void> {
       });
     }
     if (user) {
-      connect(db, config, user).catch((error: unknown) => {
-        setPhase('error', error);
-      });
+      connector = startConnecting(
+        (isCurrent) => connect(db, config, user, isCurrent),
+        (error) => {
+          setPhase(navigator.onLine ? 'error' : 'offline', error);
+        },
+      );
     }
   });
   window.addEventListener('online', () => {
-    void engine?.flushNow();
+    if (connector?.retryNow() !== true) void engine?.flushNow();
   });
 }
 
 export async function signInToSync(): Promise<void> {
   if (!auth) return;
+  // ログインはできていて、つなぐのに失敗して待っているところなら、つなぎ直すだけでよい
+  if (connector?.retryNow() === true) return;
   const firebase = await import('./firebase');
   try {
     await firebase.signInWithGoogle(auth);
@@ -164,8 +196,7 @@ export async function signInToSync(): Promise<void> {
 
 /** ログアウトする。端末のデータは残し、次にログインしたときにまたどちらを残すかを決める */
 export async function signOutOfSync(): Promise<void> {
-  engine?.stop();
-  engine = null;
+  disconnect();
   localStorage.removeItem(LINKED_KEY);
   outbox.clear();
   if (!auth) return;
