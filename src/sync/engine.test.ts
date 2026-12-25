@@ -10,13 +10,7 @@ import {
 } from '../domain/types';
 import { CALENDAR_SETTINGS_ID } from '../domain/workdays';
 import { createId } from '../lib/id';
-import {
-  SyncEngine,
-  hasUserData,
-  readLocal,
-  type InitialChoice,
-  type SyncPhase,
-} from './engine';
+import { SyncEngine, hasUserData, readLocal, type InitialChoice, type SyncPhase } from './engine';
 import { createSyncMiddleware } from './middleware';
 import { createOutbox, type Outbox } from './outbox';
 import { UnsentError } from './problems';
@@ -420,9 +414,7 @@ describe('うまく送れないとき', () => {
       ...remote,
       // プロジェクトを送っているところで閉じる
       write: (name, records, removeIds) =>
-        name === 'projects'
-          ? new Promise(() => undefined)
-          : remote.write(name, records, removeIds),
+        name === 'projects' ? new Promise(() => undefined) : remote.write(name, records, removeIds),
     };
     const first = setup(closing);
     expect(await first.link()).toBe(true);

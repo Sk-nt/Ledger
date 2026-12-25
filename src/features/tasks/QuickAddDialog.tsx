@@ -267,7 +267,12 @@ function QuickAddForm() {
         {draft === null || statuses.status !== 'ready' || tags.status !== 'ready' ? (
           <LoadingState />
         ) : (
-          <TaskProperties task={draft} statuses={statuses.data} tags={tags.data} onChange={change} />
+          <TaskProperties
+            task={draft}
+            statuses={statuses.data}
+            tags={tags.data}
+            onChange={change}
+          />
         )}
 
         {/* 項目 → サブタスク → 関連ノート → メモの順（2026-12-21 の依頼。タスクの編集と同じ） */}

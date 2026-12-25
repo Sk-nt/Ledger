@@ -42,9 +42,7 @@ test.beforeEach(async ({ page }) => {
   await expect(page.getByRole('heading', { level: 1, name: 'すべてのノート' })).toBeVisible();
 });
 
-test('タイトルで Enter を押すと本文へ移り、書いた直後に読み込み直しても残る', async ({
-  page,
-}) => {
+test('タイトルで Enter を押すと本文へ移り、書いた直後に読み込み直しても残る', async ({ page }) => {
   await page.getByRole('main').getByRole('button', { name: '新しいノート' }).first().click();
   const titleBox = page.getByRole('textbox', { name: 'ノートのタイトル' });
   await expect(titleBox).toHaveValue('');
