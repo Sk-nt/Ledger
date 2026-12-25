@@ -120,12 +120,12 @@ export function NotePages({
   const selectedPages = pages.filter((page) => selected.has(page.id));
 
   // 置いた直後のクリックでページを開かないようにする（リンクなので、ブラウザの移動を止める。NoteBoard と同じ）
-  const ignoreClickUntilRef = useRef(0);
+  const ignoreClickRef = useRef(false);
   useEffect(() => {
     const blockClick = (event: globalThis.MouseEvent) => {
       const onPage =
         event.target instanceof Element && sectionRef.current?.contains(event.target) === true;
-      if (onPage && Date.now() < ignoreClickUntilRef.current) event.preventDefault();
+      if (onPage && ignoreClickRef.current) event.preventDefault();
     };
     window.addEventListener('click', blockClick, true);
     return () => {
@@ -133,7 +133,10 @@ export function NotePages({
     };
   }, []);
   const ignoreNextClick = () => {
-    ignoreClickUntilRef.current = Date.now() + 400;
+    ignoreClickRef.current = true;
+    window.setTimeout(() => {
+      ignoreClickRef.current = false;
+    }, 400);
   };
 
   /** この順に並べる。先頭（メインページ）が変わるときは、先に確かめる */
@@ -389,7 +392,7 @@ export function NotePages({
           sensors={sensors}
           collisionDetection={closestCenter}
           onDragStart={() => {
-            ignoreClickUntilRef.current = Number.POSITIVE_INFINITY;
+            ignoreClickRef.current = true;
           }}
           onDragEnd={handleDragEnd}
           onDragCancel={ignoreNextClick}
