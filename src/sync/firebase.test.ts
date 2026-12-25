@@ -14,7 +14,8 @@ vi.mock('firebase/app', () => ({}));
 vi.mock('firebase/auth', () => ({}));
 vi.mock('firebase/firestore', () => firestore);
 
-const remote = createFirestoreRemote({} as Firestore, 'u1');
+/** 部品を差し替えているので、接続先の中身は使われない */
+const remote = createFirestoreRemote(null as unknown as Firestore, 'u1');
 
 beforeEach(() => {
   vi.resetAllMocks();
