@@ -350,7 +350,7 @@ test('Inbox は、古い順に 6 件（狭い画面では 3 件）だけ出し�
   await expect(page.getByRole('button', { name: 'ほか 4 件を見る' })).toBeVisible();
 });
 
-test('整理のボタンは、いちばん古い 1 件と、マウスを乗せた・選んだカードにだけ出る', async ({
+test('整理のボタンは、マウスを乗せているカードにだけ出る（キーボードで入ったときも出る）', async ({
   page,
 }) => {
   await logo(page).click();
@@ -369,21 +369,21 @@ test('整理のボタンは、いちばん古い 1 件と、マウスを乗せ�
       }),
     );
   await title(page).hover();
-  await expect.poll(open).toEqual([0]);
+  await expect.poll(open).toEqual([]);
   await asking(page).nth(1).hover();
-  await expect.poll(open).toEqual([0, 1]);
+  await expect.poll(open).toEqual([1]);
+  // 押して選んでも、マウスを離せば隠れる
   await item(page, '三').click();
-  await title(page).hover();
   await expect.poll(open).toEqual([2]);
-  // カードの外を押すと、選択が外れて元に戻る
+  await title(page).hover();
+  await expect.poll(open).toEqual([]);
   await title(page).click();
-  await expect.poll(open).toEqual([0]);
 
   // キーボードで入っても出る
   await item(page, '二').focus();
   await page.keyboard.press('Tab');
   await expect(pick(page, '二', '今日')).toBeFocused();
-  await expect.poll(open).toEqual([0, 1]);
+  await expect.poll(open).toEqual([1]);
 });
 
 test('「明日」が土日になるときは、月曜にするかを聞く', async ({ page }) => {

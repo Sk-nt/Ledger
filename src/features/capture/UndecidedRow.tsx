@@ -220,20 +220,12 @@ function RowFrame({
 }
 
 /**
- * Inbox の 1 件（2026-12-25 の依頼）。ふだんは書いた日だけを出し、マウスを乗せた・選んだ・キーボードで入ったときに、
- * 同じ場所をボタンに入れ替える（場所は先に取ってあるので、出てもカードは動かない）
+ * Inbox の 1 件（2026-12-25 の依頼）。ふだんは書いた日だけを出し、マウスを乗せている間だけ、同じ場所を
+ * ボタンに入れ替える（場所は先に取ってあるので、出てもカードは動かない）。キーボードで入ったときも出す。
+ * 指の操作では「乗せる」がないので、押して選んだカードに出す
  */
-export function AskingRow({
-  today,
-  onDone,
-  lead,
-  ...frame
-}: RowProps & {
-  /** 触らなくても、ボタンを出しておくか */
-  lead: boolean;
-}) {
+export function AskingRow({ today, onDone, ...frame }: RowProps) {
   const { task, selected } = frame;
-  const open = lead || selected;
   return (
     <RowFrame
       {...frame}
@@ -248,10 +240,8 @@ export function AskingRow({
       <div className="grid basis-full items-center *:col-start-1 *:row-start-1">
         <p
           className={cx(
-            'text-xs text-ink-muted',
-            open
-              ? 'opacity-0'
-              : 'group-hover/card:opacity-0 group-has-focus-visible/card:opacity-0 group-has-data-[state=open]/card:opacity-0',
+            'text-xs text-ink-muted group-hover/card:opacity-0 group-has-focus-visible/card:opacity-0 group-has-data-[state=open]/card:opacity-0',
+            selected && 'pointer-coarse:opacity-0',
           )}
         >
           <span className="sr-only">書いた日：</span>
@@ -259,10 +249,9 @@ export function AskingRow({
         </p>
         <div
           className={cx(
-            'relative z-10 transition-opacity motion-reduce:transition-none',
-            // 指の操作では「乗せる」がないので、見えないボタンを押してしまわないようにする（押すと選ばれて、出てくる）
-            !open &&
-              'opacity-0 group-hover/card:opacity-100 group-has-focus-visible/card:opacity-100 has-data-[state=open]:opacity-100 pointer-coarse:pointer-events-none',
+            'relative z-10 opacity-0 transition-opacity group-hover/card:opacity-100 group-has-focus-visible/card:opacity-100 has-data-[state=open]:opacity-100 motion-reduce:transition-none',
+            // 指の操作で、見えないボタンを押してしまわないようにする
+            selected ? 'pointer-coarse:opacity-100' : 'pointer-coarse:pointer-events-none',
           )}
         >
           <Picks

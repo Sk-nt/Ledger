@@ -187,13 +187,8 @@ export function UndecidedList({
           </p>
         ) : (
           <ul aria-label="Inbox" className={CARDS_CLASS}>
-            {shown.map((task, index) => (
-              // 次に決めるもの（いちばん古い 1 件）だけは、触らなくてもボタンを出しておく
-              <AskingRow
-                key={task.id}
-                {...rowProps(task)}
-                lead={index === 0 && selected.length === 0}
-              />
+            {shown.map((task) => (
+              <AskingRow key={task.id} {...rowProps(task)} />
             ))}
           </ul>
         )}
