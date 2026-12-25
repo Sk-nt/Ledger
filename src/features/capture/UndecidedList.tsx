@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type MouseEvent } from 'react';
 import { RotateCwClockIcon as Later } from '../../components/icons';
 import { splitUndecided } from '../../domain/capture';
 import type { DateOnly, ID, Task } from '../../domain/types';
+import { cx } from '../../lib/cx';
 import { isTextEntryTarget } from '../../lib/keyboard';
 import { blockKeyboardContextMenu } from '../../lib/keyboardContextMenu';
 import { useMediaQuery } from '../../state/media';
@@ -16,10 +17,12 @@ import { SmallButton } from './SmallButton';
 import { AskingRow, WaitingRow } from './UndecidedRow';
 
 /** はじめに見せる件数（古いものから。一度にたくさん聞かない） */
-const LIMIT = 3;
+const LIMIT = 4;
+/** 1 件ずつのカード。欄の幅に合わせて 1〜2 列で伸び縮みする（2026-12-25 の依頼） */
+const CARDS_CLASS = 'grid grid-cols-1 gap-3 @min-[680px]:grid-cols-2';
 
 /**
- * まだ決めていないものと、あとで聞くもの（2026-12-25 の依頼）。クリック（Ctrl・Shift で複数）で選び、
+ * Inbox（まだ決めていないもの）と、あとで聞くもの（2026-12-25 の依頼）。クリック（Ctrl・Shift で複数）で選び、
  * Delete キーでまとめてゴミ箱へ入れる。右クリックでは、マウスの位置に整理する面を出す
  */
 export function UndecidedList({
@@ -169,22 +172,25 @@ export function UndecidedList({
   return (
     // min-w-0：長い題名があっても、列を画面より広げない。
     // relative：読み上げ専用の文字（下の sr-only）が、スクロールする枠の外にはみ出して余白を作らないようにする
-    <div className="relative min-w-0">
+    <div className="@container relative min-w-0">
       <InboxSection
-        title="まだ決めていないもの"
+        bare
+        title="Inbox"
         note={`${String(asking.length)} 件${rest > 0 && !showAll ? `・古い順に ${String(LIMIT)} 件` : ''}`}
       >
         {asking.length === 0 ? (
-          <p className="py-2 text-sm text-ink-muted">ありません。</p>
+          <p className="rounded-xl bg-paper-raised px-4 py-3.5 text-sm text-ink-muted ring-1 ring-line">
+            ありません。
+          </p>
         ) : (
-          <ul aria-label="まだ決めていないもの" className="divide-y divide-line">
+          <ul aria-label="Inbox" className={CARDS_CLASS}>
             {shown.map((task) => (
               <AskingRow key={task.id} {...rowProps(task)} />
             ))}
           </ul>
         )}
         {rest > 0 && (
-          <div className="border-t border-line py-2">
+          <div className="mt-3">
             <SmallButton
               data-capture-more
               aria-expanded={showAll}
@@ -213,10 +219,7 @@ export function UndecidedList({
             {`あとで聞く ${String(waiting.length)} 件`}
           </SmallButton>
           {waitingOpen && (
-            <ul
-              aria-label="あとで聞くもの"
-              className="mt-1 divide-y divide-line rounded-xl bg-paper-raised px-4 py-0.5 ring-1 ring-line"
-            >
+            <ul aria-label="あとで聞くもの" className={cx(CARDS_CLASS, 'mt-1')}>
               {waiting.map((task) => (
                 <WaitingRow
                   key={task.id}

@@ -75,8 +75,8 @@ export function showLanding(landing: HTMLElement, text: string, from: DOMRect | 
   const goal = landing.getBoundingClientRect();
   const bottom = landing.closest('main')?.getBoundingClientRect().bottom ?? window.innerHeight;
   if (row) {
-    // 1 件目のときは「ありません。」の 1 行分から開き、面が一度縮んで見えないようにする
-    const start = row.parentElement?.childElementCount === 1 ? 36 : 0;
+    // 1 件目のときは「ありません。」のカードの高さから開き、面が一度縮んで見えないようにする
+    const start = row.parentElement?.childElementCount === 1 ? 48 : 0;
     row.animate(
       [
         { height: `${String(start)}px`, minHeight: 0, paddingBlock: 0, overflow: 'hidden' },

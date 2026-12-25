@@ -39,7 +39,7 @@ export const SHORTCUT_GROUPS: ShortcutGroup[] = [
     entries: [
       { keys: [[MOD_KEY, 'K']], description: 'コマンドパレットを開く（検索・移動・追加）' },
       { keys: [['Q']], description: 'タスクを追加する（入力欄の外で）' },
-      { keys: [['W']], description: 'Inbox を開く（入力欄の外で）' },
+      { keys: [['W']], description: 'Drop を開く（入力欄の外で）' },
       { keys: [[MOD_KEY, '/'], ['?']], description: 'この一覧を開く（? は入力欄の外で）' },
       { keys: [[MOD_KEY, ',']], description: '設定を開く' },
       {
@@ -51,12 +51,12 @@ export const SHORTCUT_GROUPS: ShortcutGroup[] = [
     ],
   },
   {
-    title: 'Inbox',
+    title: 'Drop',
     entries: [
       { keys: [['Enter']], description: '書いたものを入れる' },
       { keys: [['Tab']], description: 'メモを開く（タイトルを書いたあとで）' },
       { keys: [['Shift', 'Enter']], description: 'メモの中で改行する' },
-      { keys: [[MOUSE_CLICK]], description: 'まだ決めていないものを選ぶ' },
+      { keys: [[MOUSE_CLICK]], description: 'Inbox のカードを選ぶ' },
       { keys: [[MOD_KEY, MOUSE_CLICK]], description: '1 件ずつ選ぶ・外す' },
       { keys: [['Shift', MOUSE_CLICK]], description: '前に選んだものからの範囲を選ぶ' },
       { keys: [[MOD_KEY, 'A']], description: '見えているものをすべて選ぶ（入力欄の外で）' },

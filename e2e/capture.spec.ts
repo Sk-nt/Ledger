@@ -1,13 +1,13 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Locator, type Page } from '@playwright/test';
 import { cards, openTask } from './taskBoard';
 
 test.use({ viewport: { width: 1280, height: 800 } });
 
 const title = (page: Page) => page.getByRole('textbox', { name: 'タイトル', exact: true });
 const memo = (page: Page) => page.getByRole('textbox', { name: 'メモ', exact: true });
-/** まだ決めていないもの（古い順に、はじめは 3 件まで） */
-const asking = (page: Page) =>
-  page.getByRole('list', { name: 'まだ決めていないもの' }).getByRole('listitem');
+/** Inbox：まだ決めていないもの（古い順に、はじめは 4 件まで） */
+const inbox = (page: Page) => page.getByRole('list', { name: 'Inbox', exact: true });
+const asking = (page: Page) => inbox(page).getByRole('listitem');
 /** あとで聞くもの（開いているときだけ） */
 const waiting = (page: Page) =>
   page.getByRole('list', { name: 'あとで聞くもの' }).getByRole('listitem');
@@ -22,7 +22,7 @@ const more = (page: Page, name: string) =>
 const undo = (page: Page) => page.getByRole('button', { name: '元に戻す' });
 const editor = (page: Page) => page.getByRole('dialog', { name: 'Inbox を編集' });
 const logo = (page: Page) =>
-  page.getByRole('navigation', { name: 'メインメニュー' }).getByRole('link', { name: /^Inbox/ });
+  page.getByRole('navigation', { name: 'メインメニュー' }).getByRole('link', { name: /^Drop/ });
 const dot = (page: Page) => page.getByTestId('capture-dot').filter({ visible: true });
 
 async function write(page: Page, text: string) {
@@ -62,9 +62,9 @@ test.beforeEach(async ({ page }) => {
   await expect(page.getByRole('heading', { level: 1, name: 'すべてのタスク' })).toBeVisible();
 });
 
-test('アプリを開くと Inbox から始まり、#/ を開くとすべてのタスクが出る', async ({ page }) => {
+test('アプリを開くと Drop から始まり、#/ を開くとすべてのタスクが出る', async ({ page }) => {
   await page.goto('./');
-  await expect(page.getByRole('heading', { level: 1, name: 'Inbox' })).toBeVisible();
+  await expect(page.getByRole('heading', { level: 1, name: 'Drop' })).toBeVisible();
   await expect(page).toHaveURL(/#\/inbox$/);
   await expect(title(page)).toBeFocused();
   await expect(page.getByText('今日までのものはありません。')).toBeVisible();
@@ -73,7 +73,7 @@ test('アプリを開くと Inbox から始まり、#/ を開くとすべての�
   await expect(page.getByRole('heading', { level: 1, name: 'すべてのタスク' })).toBeVisible();
 });
 
-test('書いたものは、日付があればタスクに、なければ「まだ決めていないもの」に入る', async ({
+test('書いたものは、日付があればタスクに、なければ Inbox に入る', async ({
   page,
 }) => {
   await expect(dot(page)).toHaveCount(0);
@@ -127,21 +127,21 @@ test('書いた文字が札になって、入った所まで飛ぶ（動きを�
     page.evaluate(() => (window as unknown as { seenChips: string[] }).seenChips);
   await page.clock.setFixedTime(new Date(2026, 11, 25, 10, 0));
   await page.goto('./');
-  await writeAll(page, ['一', '二', '三', '四']);
-  // 4 件目は畳まれているので、「ほか 1 件を見る」へ飛ぶ
-  await expect.poll(seenChips).toEqual(['一', '二', '三', '四']);
+  await writeAll(page, ['一', '二', '三', '四', '五']);
+  // 5 件目は畳まれているので、「ほか 1 件を見る」へ飛ぶ
+  await expect.poll(seenChips).toEqual(['一', '二', '三', '四', '五']);
   await write(page, '日報 今日');
-  await expect.poll(seenChips).toHaveLength(5);
+  await expect.poll(seenChips).toHaveLength(6);
   // この画面にないものは飛ばない
   await write(page, '面談 12/31');
   await expect(page.getByText('「面談 12/31」を12月31日(木)のタスクにしました')).toBeVisible();
-  expect(await seenChips()).toHaveLength(5);
+  expect(await seenChips()).toHaveLength(6);
   await expect(page.locator('[data-capture-chip]')).toHaveCount(0);
 
   await page.emulateMedia({ reducedMotion: 'reduce' });
-  await write(page, '五');
-  await expect(page.getByText('「五」を Inbox に入れました（全部で 5 件）')).toBeVisible();
-  expect(await seenChips()).toHaveLength(5);
+  await write(page, '六');
+  await expect(page.getByText('「六」を Inbox に入れました（全部で 6 件）')).toBeVisible();
+  expect(await seenChips()).toHaveLength(6);
 });
 
 test('メモは Tab で開き、タスクのメモにもノートの本文にもなる', async ({ page }) => {
@@ -253,7 +253,7 @@ test('複数行を貼ると 1 行が 1 件になり、編集で日付を書く�
   await expect(due(page)).toHaveCount(2);
   // 編集していた行は一覧から消えるので、書く欄へ戻る
   await expect(title(page)).toBeFocused();
-  // 元に戻すと、書き直す前の「まだ決めていないもの」に戻る
+  // 元に戻すと、書き直す前の Inbox に戻る
   await undo(page).click();
   await expect(item(page, '備品を頼む')).toBeVisible();
   await expect(due(page)).toHaveCount(1);
@@ -286,7 +286,7 @@ test('ボタンで期日を決めると、すべてのタスクへ移る', async
   await pick(page, '電話する', '明日').click();
   await expect(asking(page)).toHaveCount(1);
   await expect(title(page)).toBeFocused();
-  // 元に戻すと、まだ決めていないものに戻る
+  // 元に戻すと、Inbox に戻る
   await undo(page).click();
   await expect(asking(page)).toHaveCount(2);
 
@@ -323,7 +323,7 @@ test('1 週間後に聞くものは畳んでおき、「いま決める」でそ
   await expect(waiting(page)).toHaveCount(1);
   await expect(due(page)).toHaveCount(1);
 
-  // その日が来たら、また「まだ決めていないもの」に出る
+  // その日が来たら、また Inbox に出る
   await page.clock.setFixedTime(new Date(2027, 0, 1, 10, 0));
   await page.reload();
   await expect(asking(page)).toHaveCount(1);
@@ -331,16 +331,16 @@ test('1 週間後に聞くものは畳んでおき、「いま決める」でそ
   await expect(page.getByRole('button', { name: /^あとで聞く/ })).toHaveCount(0);
 });
 
-test('まだ決めていないものは、古い順に 3 件だけ出し、残りは押すと出る', async ({ page }) => {
+test('Inbox は、古い順に 4 件だけ出し、残りは押すと出る', async ({ page }) => {
   await logo(page).click();
-  await writeAll(page, ['一', '二', '三', '四']);
-  await expect(asking(page)).toHaveCount(3);
-  await expect(item(page, '一')).toBeVisible();
-  await expect(item(page, '四')).toHaveCount(0);
-  await page.getByRole('button', { name: 'ほか 1 件を見る' }).click();
+  await writeAll(page, ['一', '二', '三', '四', '五']);
   await expect(asking(page)).toHaveCount(4);
-  await page.getByRole('button', { name: '3 件だけにする' }).click();
-  await expect(asking(page)).toHaveCount(3);
+  await expect(item(page, '一')).toBeVisible();
+  await expect(item(page, '五')).toHaveCount(0);
+  await page.getByRole('button', { name: 'ほか 1 件を見る' }).click();
+  await expect(asking(page)).toHaveCount(5);
+  await page.getByRole('button', { name: '4 件だけにする' }).click();
+  await expect(asking(page)).toHaveCount(4);
 });
 
 test('「明日」が土日になるときは、月曜にするかを聞く', async ({ page }) => {
@@ -539,11 +539,8 @@ test('クリックで選び、Delete キーでゴミ箱に入れて元に戻せ�
 test('Ctrl・Shift＋クリックで複数選び、Delete キーでまとめて消して戻せる', async ({ page }) => {
   await logo(page).click();
   await writeAll(page, ['一', '二', '三', '四']);
-  await page.getByRole('button', { name: 'ほか 1 件を見る' }).click();
   await expect(asking(page)).toHaveCount(4);
-  const pressed = page
-    .getByRole('list', { name: 'まだ決めていないもの' })
-    .locator('[aria-pressed="true"]');
+  const pressed = inbox(page).locator('[aria-pressed="true"]');
 
   await item(page, '一').click();
   await item(page, '三').click({ modifiers: ['ControlOrMeta'] });
@@ -570,6 +567,33 @@ test('Ctrl・Shift＋クリックで複数選び、Delete キーでまとめて�
   await expect(asking(page)).toHaveCount(0);
 });
 
+test('左に Inbox、右に今日やることを並べ、Inbox は幅に合わせて 1〜2 列になる', async ({ page }) => {
+  await logo(page).click();
+  await writeAll(page, ['一', '二', '三']);
+  const boxOf = async (target: Locator) => {
+    const box = await target.boundingBox();
+    if (box === null) throw new Error('位置がわかりません');
+    return box;
+  };
+  const left = page.getByRole('region', { name: 'Inbox', exact: true });
+  const right = page.getByRole('region', { name: '今日やること' });
+  const [a, b] = [await boxOf(left), await boxOf(right)];
+  expect(b.x).toBeGreaterThan(a.x + a.width);
+  // 3 分の 2 と 3 分の 1
+  expect(a.width / b.width).toBeGreaterThan(1.9);
+  expect(a.width / b.width).toBeLessThan(2.1);
+  /** 1 件目と 2 件目が横に並んでいるか */
+  const sideBySide = async () =>
+    (await boxOf(asking(page).nth(0))).y === (await boxOf(asking(page).nth(1))).y;
+  expect(await sideBySide()).toBe(true);
+  await page.setViewportSize({ width: 1100, height: 800 });
+  await expect.poll(sideBySide).toBe(false);
+  await page.setViewportSize({ width: 900, height: 800 });
+  await expect.poll(sideBySide).toBe(true);
+  await page.setViewportSize({ width: 600, height: 800 });
+  await expect.poll(sideBySide).toBe(false);
+});
+
 test('狭い画面では 1 列に並び、横にはみ出さない', async ({ page }) => {
   await logo(page).click();
   await write(page, 'とても長い名前のもの'.repeat(8));
@@ -579,7 +603,7 @@ test('狭い画面では 1 列に並び、横にはみ出さない', async ({ pa
   await write(page, '片付ける 今日');
   await expect(due(page)).toHaveCount(1);
   const todo = page.getByRole('region', { name: '今日やること' });
-  const undecided = page.getByRole('region', { name: 'まだ決めていないもの' });
+  const undecided = page.getByRole('region', { name: 'Inbox', exact: true });
   const tops = async () => [(await todo.boundingBox())?.y, (await undecided.boundingBox())?.y];
   const [wideTodo, wideUndecided] = await tops();
   expect(wideUndecided).toBe(wideTodo);
@@ -588,7 +612,7 @@ test('狭い画面では 1 列に並び、横にはみ出さない', async ({ pa
   await expect
     .poll(async () => {
       const [a = 0, b = 0] = await tops();
-      return b > a;
+      return a > b;
     })
     .toBe(true);
   // 横に送れるのは main の中なので、そこで測る
@@ -607,9 +631,9 @@ test('狭い画面では 1 列に並び、横にはみ出さない', async ({ pa
     .toBe(0);
 });
 
-test('Inbox の前のアドレスを開いたあとも、すべてのタスクを開ける', async ({ page }) => {
+test('Drop の前のアドレスを開いたあとも、すべてのタスクを開ける', async ({ page }) => {
   await page.goto('./#/capture');
-  await expect(page.getByRole('heading', { level: 1, name: 'Inbox' })).toBeVisible();
+  await expect(page.getByRole('heading', { level: 1, name: 'Drop' })).toBeVisible();
   await openAllTasks(page);
 
   // 前の版で間違って覚えてしまった端末でも、開き直すと直る
@@ -621,7 +645,7 @@ test('Inbox の前のアドレスを開いたあとも、すべてのタスク�
     );
   });
   await page.reload();
-  await expect(page.getByRole('heading', { level: 1, name: 'Inbox' })).toBeVisible();
+  await expect(page.getByRole('heading', { level: 1, name: 'Drop' })).toBeVisible();
   await openAllTasks(page);
 });
 

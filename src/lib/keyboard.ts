@@ -79,7 +79,7 @@ export function isPaletteShortcut(event: ShortcutKeyEvent & { shiftKey?: boolean
 
 /**
  * Ctrl + Z（Mac は Cmd + Z）で、直前の操作を元に戻してよいか。文字を打っている間は、ブラウザや
- * ノートのふつうの「元に戻す」に任せる。空の入力欄は打っていないとみなす（Inbox は操作のあと、
+ * ノートのふつうの「元に戻す」に任せる。空の入力欄は打っていないとみなす（Drop の画面は操作のあと、
  * 空の「タイトル」の欄へ戻るため）
  */
 export function isUndoShortcut(

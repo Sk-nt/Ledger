@@ -175,8 +175,8 @@ function PaletteBody({ onRun }: { onRun: (run: () => void) => void }) {
       {
         id: 'capture',
         section: '操作',
-        label: 'Inbox を開く',
-        keywords: 'capture dump いんぼっくす かきだし 書き出し',
+        label: 'Drop を開く',
+        keywords: 'capture dump inbox どろっぷ ドロップ いんぼっくす かきだし 書き出し',
         icon: <Pencil />,
         run: go('/inbox'),
       },
@@ -301,7 +301,7 @@ function PaletteBody({ onRun }: { onRun: (run: () => void) => void }) {
         openTask(task.id);
       },
     });
-    // Inbox のものは、ふつうのタスクの窓では整理できないので、Inbox を開いて編集の窓を出す（2026-12-25）
+    // Inbox のものは、ふつうのタスクの窓では整理できないので、Drop の画面で編集の窓を出す（2026-12-25）
     const inboxItem = (task: Task, detail: string | null): PaletteItem => ({
       id: `inbox-${task.id}`,
       section: 'タスク',

@@ -138,7 +138,7 @@ function normalizeTaskFields(fields: TaskEditableFields): TaskEditableFields {
   if (!Number.isFinite(fields.order)) {
     throw new DomainError('validation', '並び順の値が正しくありません');
   }
-  // 期日があれば、いつやるかは決まっている（どの画面で期日を付けても、Inbox の画面に隠れたままにしない）
+  // 期日があれば、いつやるかは決まっている（どの画面で期日を付けても、Drop の画面に隠れたままにしない）
   const undecidedAt = fields.dueDate === null ? (fields.undecidedAt ?? null) : null;
   return {
     ...fields,

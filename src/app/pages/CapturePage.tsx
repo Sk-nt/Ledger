@@ -25,8 +25,8 @@ interface Created {
 const NOTHING: Created = { ids: [], from: null };
 
 /**
- * Inbox の画面。アプリを開くと、最初にここが出る（2026-12-25 の依頼）。
- * 上に書く欄、下の左に「今日やること」と「今日の予定」、右に「まだ決めていないもの」を並べる
+ * Drop の画面（前の名前は Inbox。2026-12-25 の依頼）。アプリを開くと、最初にここが出る。
+ * 上に書く欄、下の左 3 分の 2 に Inbox（まだ決めていないもの）、右 3 分の 1 に「今日やること」と「今日の予定」を並べる
  */
 export function CapturePage() {
   const repositories = useRepositories();
@@ -97,7 +97,7 @@ export function CapturePage() {
   if (undecided.status === 'error' || tasks.status === 'error' || statuses.status === 'error') {
     return (
       <PageContainer>
-        <ErrorState title="Inbox を読み込めませんでした" />
+        <ErrorState title="Drop を読み込めませんでした" />
       </PageContainer>
     );
   }
@@ -108,7 +108,7 @@ export function CapturePage() {
   return (
     <PageContainer>
       <header className="pt-4 pb-5 text-center">
-        <h1 className="text-2xl font-semibold tracking-wide text-ink">Inbox</h1>
+        <h1 className="text-2xl font-semibold tracking-wide text-ink">Drop</h1>
         <p className="mt-1 text-sm text-ink-muted">思いついたことを書き出す</p>
       </header>
       {/* メモが開いても、書いた直後の返事が出ても、下の一覧が動かないよう、1 行分をはじめから空けておく */}
@@ -127,12 +127,8 @@ export function CapturePage() {
           onCancel={backToInput}
         />
       </div>
-      <div className="@container mx-auto max-w-280">
-        <div className="grid items-start gap-5 @min-[820px]:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
-          <div className="grid min-w-0 gap-5">
-            <TodayTodoCard tasks={tasks.data} statuses={statuses.data} today={today} />
-            <TodayEventsCard today={today} />
-          </div>
+      <div className="@container">
+        <div className="grid items-start gap-6 @min-[880px]:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
           <UndecidedList
             tasks={undecided.data}
             today={today}
@@ -143,6 +139,10 @@ export function CapturePage() {
             }}
             onDone={backToInput}
           />
+          <div className="grid min-w-0 gap-5">
+            <TodayTodoCard tasks={tasks.data} statuses={statuses.data} today={today} />
+            <TodayEventsCard today={today} />
+          </div>
         </div>
       </div>
     </PageContainer>

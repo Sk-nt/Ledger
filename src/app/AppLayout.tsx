@@ -143,10 +143,10 @@ export function AppLayout() {
   const wide = useMediaQuery(QUICK_CALENDAR_QUERY);
   const openNoteId = /^\/notes\/(?!folders\/)([^/]+)$/.exec(location.pathname)?.[1];
   const editingNote = openNoteId !== undefined;
-  // 設定・Inbox の画面では、右のクイックカレンダーを出さない
-  const onInbox = location.pathname === '/inbox';
+  // 設定・Drop の画面では、右のクイックカレンダーを出さない
+  const onDrop = location.pathname === '/inbox';
   const quickCalendar =
-    wide && !editingNote && !location.pathname.startsWith('/settings') && !onInbox;
+    wide && !editingNote && !location.pathname.startsWith('/settings') && !onDrop;
   const [slot, setSlot] = useState<HTMLDivElement | null>(null);
   const desktop = useMediaQuery(DESKTOP_QUERY);
   // メニューは、中のリンクやボタンで別の画面へ移るときに閉じる（Sidebar の onNavigate）
@@ -204,13 +204,13 @@ export function AppLayout() {
           }}
           menuToggleRef={menuToggleRef}
         />
-        {/* Inbox は、白い入力欄とカードが浮かんで見えるよう、画面全体を少し暗いグレーにする */}
+        {/* Drop は、白い入力欄とカードが浮かんで見えるよう、画面全体を少し暗いグレーにする */}
         <main
           id="main"
           tabIndex={-1}
           className={cx(
             'min-h-0 flex-1 overflow-y-auto focus:outline-none',
-            onInbox && 'bg-paper-deep',
+            onDrop && 'bg-paper-deep',
           )}
         >
           <HeaderSlotProvider slot={slot}>

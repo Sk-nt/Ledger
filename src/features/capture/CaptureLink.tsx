@@ -6,8 +6,8 @@ import { useUndecidedTasks } from '../../state/liveData';
 import { LogoMark } from '../sidebar/LogoMark';
 
 /**
- * Inbox の画面の入口（Ledger のロゴ。2026-12-23 の依頼）。
- * まだ決めていないもの（あとで聞くものは除く）があるときは、ロゴの右上に灰色の点だけを付ける。
+ * Drop の画面の入口（Ledger のロゴ。2026-12-23 の依頼）。
+ * Inbox にまだ決めていないもの（あとで聞くものは除く）があるときは、ロゴの右上に灰色の点だけを付ける。
  * 作業中に気にならないよう、数字・目立つ色・動きは使わない（件数はマウスを乗せると分かる）
  */
 export function CaptureLink({
@@ -26,8 +26,8 @@ export function CaptureLink({
   return (
     <Link
       to="/inbox"
-      aria-label={count > 0 ? 'Inbox（まだ決めていないものがあります）' : 'Inbox'}
-      title={count > 0 ? `Inbox（W）：まだ決めていないもの ${String(count)} 件` : 'Inbox（W）'}
+      aria-label={count > 0 ? 'Drop（Inbox に、まだ決めていないものがあります）' : 'Drop'}
+      title={count > 0 ? `Drop（W）：Inbox に ${String(count)} 件` : 'Drop（W）'}
       aria-current={current ? 'page' : undefined}
       onClick={onNavigate}
       className={cx(

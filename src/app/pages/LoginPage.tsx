@@ -11,7 +11,7 @@ const PILL_CLASS =
 /**
  * ログインの画面（#/login）。タスク・ノートの画面とは別のページで、サイドバーなどの枠を出さない。
  * ログインしたことも「ログインせずに使う」を選んだこともない端末で開くと、ここへ移る（2026-12-17 の依頼）。
- * ログインしてつながるか、「ログインせずに使う」を選ぶと、Inbox へ移る
+ * ログインしてつながるか、「ログインせずに使う」を選ぶと、Drop の画面へ移る
  */
 export function LoginPage() {
   useApplyTheme();
@@ -19,7 +19,7 @@ export function LoginPage() {
   const { status, user, problem, asking, welcome } = useStore(syncStore);
   const connecting = status === 'connecting';
 
-  // つながったら（どちらのデータを残すかを聞いている間はここで聞く）、Inbox へ
+  // つながったら（どちらのデータを残すかを聞いている間はここで聞く）、Drop の画面へ
   if (user !== null && !asking && !welcome) return <Navigate to="/inbox" replace />;
 
   return (

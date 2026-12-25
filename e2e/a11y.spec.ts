@@ -92,7 +92,7 @@ test.describe('PC', () => {
     await expectAccessible(page, 'タスクの詳細');
   });
 
-  test('Inbox', async ({ page }) => {
+  test('Drop', async ({ page }) => {
     await page.goto('./#/inbox');
     const input = page.getByRole('textbox', { name: 'タイトル', exact: true });
     await input.fill('請求書を送る 今日');
@@ -100,7 +100,7 @@ test.describe('PC', () => {
     await expect(page.getByRole('list', { name: '今日まで' })).toBeVisible();
     await input.fill('コピー用紙が少ない');
     await input.press('Enter');
-    await expect(page.getByRole('list', { name: 'まだ決めていないもの' })).toBeVisible();
+    await expect(page.getByRole('list', { name: 'Inbox', exact: true })).toBeVisible();
     await input.fill('見積もりを頼む');
     await input.press('Enter');
     await page.getByRole('button', { name: '「見積もりを頼む」は 1 週間後に聞く' }).click();
@@ -109,7 +109,7 @@ test.describe('PC', () => {
     await input.fill('書きかけ');
     await input.press('Tab');
     await expect(page.getByRole('textbox', { name: 'メモ', exact: true })).toBeFocused();
-    await expectAccessible(page, 'Inbox');
+    await expectAccessible(page, 'Drop');
     await page.getByRole('button', { name: '「コピー用紙が少ない」のほかの整理' }).click();
     await expect(page.getByRole('button', { name: 'ノートにする' })).toBeVisible();
     await expectAccessible(page, 'ほかの整理');

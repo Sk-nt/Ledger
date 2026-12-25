@@ -4,7 +4,10 @@ import { DatePickerInput } from '../../components/DatePickerInput';
 import {
   CalendarDotsIcon as Calendar,
   EllipsisIcon as Ellipsis,
+  NoteIcon as Note,
+  PencilLineIcon as Pencil,
   RotateCwClockIcon as Later,
+  TrashIcon as Trash,
 } from '../../components/icons';
 import { addedLabel } from '../../domain/capture';
 import { shortDateLabel } from '../../domain/recurrence';
@@ -16,7 +19,7 @@ import { Glow } from './Glow';
 import { captureCardId, organizeActions, quickDates } from './captureActions';
 import { SMALL_BUTTON_CLASS, SmallButton } from './SmallButton';
 
-/** 行の右端の「…」：編集・ノートにする・ゴミ箱 */
+/** カードの「…」：編集・ノートにする・ゴミ箱（アイコンは右クリックの面と同じ） */
 function MoreMenu({
   title,
   onEdit,
@@ -34,9 +37,9 @@ function MoreMenu({
   /** 閉じたあとのフォーカス：入力欄へ（行が消える）・そのまま（編集の窓を開く）・「…」へ（Esc） */
   const afterCloseRef = useRef<'input' | 'keep' | 'trigger'>('trigger');
   const items = [
-    { label: '編集', run: onEdit, after: 'keep' as const },
-    { label: 'ノートにする', run: onNote, after: 'input' as const },
-    { label: 'ゴミ箱', run: onTrash, after: 'input' as const },
+    { label: '編集', Icon: Pencil, run: onEdit, after: 'keep' as const },
+    { label: 'ノートにする', Icon: Note, run: onNote, after: 'input' as const },
+    { label: 'ゴミ箱', Icon: Trash, run: onTrash, after: 'input' as const },
   ];
   return (
     <Popover.Root
@@ -70,7 +73,7 @@ function MoreMenu({
           }}
           className="z-40 min-w-40 rounded-lg bg-paper-raised p-1 shadow-xl ring-1 ring-line focus:outline-none"
         >
-          {items.map(({ label, run, after }) => (
+          {items.map(({ label, Icon, run, after }) => (
             <button
               key={label}
               type="button"
@@ -79,8 +82,9 @@ function MoreMenu({
                 setOpen(false);
                 run();
               }}
-              className="flex min-h-8 w-full items-center rounded px-2 text-left text-sm text-ink hover:bg-paper-sunken"
+              className="flex min-h-8 w-full items-center gap-2 rounded px-2 text-left text-sm text-ink hover:bg-paper-sunken"
             >
+              <Icon aria-hidden="true" className="size-4 shrink-0" />
               {label}
             </button>
           ))}
@@ -166,7 +170,7 @@ interface RowProps {
   onDone: () => void;
 }
 
-/** 行の枠と題名。題名のボタンを見えない面で行全体に広げ、どこを押しても選べるようにする */
+/** カードの枠と題名。題名のボタンを見えない面でカード全体に広げ、どこを押しても選べるようにする */
 function RowFrame({
   task,
   selected,
@@ -189,13 +193,12 @@ function RowFrame({
       onContextMenu={onContextMenu}
       onKeyDown={blockKeyboardContextMenuKey}
       className={cx(
-        'relative isolate flex flex-wrap items-center gap-x-2 gap-y-1.5 py-2 select-none',
-        // 選んだ色は、区切りの線を曲げないよう、行の後ろに少し広げて敷く
-        selected &&
-          'before:absolute before:-inset-x-2 before:inset-y-0.5 before:-z-10 before:rounded-lg before:bg-ai-soft',
+        // 横に並んだカードは高さがそろうので、ボタンは下の端に寄せて並びをそろえる
+        'relative isolate flex min-w-0 flex-wrap content-between items-center gap-x-2 gap-y-2 rounded-xl px-4 py-2.5 ring-1 select-none',
+        selected ? 'bg-ai-soft ring-ai' : 'bg-paper-raised ring-line',
       )}
     >
-      <Glow className="-inset-x-2 inset-y-0.5 rounded-lg" />
+      <Glow className="inset-0 rounded-xl" />
       <div className="min-w-0 flex-1">
         <div className="flex items-center gap-1.5">
           <button
@@ -209,7 +212,7 @@ function RowFrame({
               // 続けて選んでいる途中（Ctrl・Shift）では開かない
               if (!event.ctrlKey && !event.metaKey && !event.shiftKey) onEdit();
             }}
-            className="min-h-6 min-w-0 cursor-default truncate text-left text-sm text-ink after:absolute after:-inset-x-2 after:inset-y-0.5 after:rounded-lg focus-visible:outline-hidden focus-visible:after:ring-2 focus-visible:after:ring-ai"
+            className="min-h-6 min-w-0 cursor-default truncate text-left text-sm text-ink after:absolute after:inset-0 after:rounded-xl focus-visible:outline-hidden focus-visible:after:ring-2 focus-visible:after:ring-ai"
           >
             {task.title}
           </button>
@@ -222,7 +225,7 @@ function RowFrame({
   );
 }
 
-/** まだ決めていないものの 1 行（2026-12-25 の依頼） */
+/** Inbox の 1 件（2026-12-25 の依頼） */
 export function AskingRow({ today, onDone, ...frame }: RowProps) {
   const { task } = frame;
   return (
@@ -247,7 +250,7 @@ export function AskingRow({ today, onDone, ...frame }: RowProps) {
   );
 }
 
-/** あとで聞くものの 1 行。「いま決める」を押すと、その場で選べる（2026-12-25 の依頼） */
+/** あとで聞くものの 1 件。「いま決める」を押すと、その場で選べる（2026-12-25 の依頼） */
 export function WaitingRow({
   today,
   onDone,

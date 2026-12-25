@@ -78,7 +78,7 @@ export function useCalendarMode(): CalendarView {
   return useStore(lastPlacesStore, (state) => state.calendarMode);
 }
 
-/** いまのページを、その種類の「前回のページ」として覚える（設定・Inbox の画面は覚えない） */
+/** いまのページを、その種類の「前回のページ」として覚える（設定・Drop の画面は覚えない） */
 export function useRememberPage(area: PlaceArea | 'settings' | 'capture', pathname: string): void {
   useEffect(() => {
     if (area !== 'settings' && area !== 'capture')
