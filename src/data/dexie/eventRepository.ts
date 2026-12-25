@@ -67,7 +67,8 @@ export function createEventRepository(db: KinariDB, deps: RepositoryDeps): Calen
     update(id, patch) {
       return db.transaction('rw', db.events, async () => {
         const current = await db.events.get(id);
-        if (!current || current.deletedAt != null) throw new DomainError('not-found', '予定が見つかりません');
+        if (!current || current.deletedAt != null)
+          throw new DomainError('not-found', '予定が見つかりません');
         const next = mergeDefined<CalendarEvent>(current, patch);
         if (patch.recurrence) next.recurrence = validateRecurrence(patch.recurrence);
         if (patch.dateRule) next.dateRule = validateDateRule(patch.dateRule);

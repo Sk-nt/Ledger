@@ -51,8 +51,7 @@ export function SnapshotList() {
     }
     const previous = await repositories.backup.exportAll();
     await repositories.backup.replaceAll(data);
-    const lost =
-      lostFiles > 0 ? `（写真・PDF ${String(lostFiles)} 件は残っていませんでした）` : '';
+    const lost = lostFiles > 0 ? `（写真・PDF ${String(lostFiles)} 件は残っていませんでした）` : '';
     showUndoToast(`${takenAtLabel(info)} の時点に戻しました${lost}`, async () => {
       await repositories.backup.replaceAll(previous);
     });

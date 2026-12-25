@@ -14,12 +14,7 @@ import { shortDateLabel } from '../../domain/recurrence';
 import { TRASH_RETENTION_DAYS, daysUntilPurge, groupTrash } from '../../domain/trash';
 import type { CalendarEvent, Note, Task, Timestamp } from '../../domain/types';
 import { useNow } from '../../state/clock';
-import {
-  useDeletedEvents,
-  useDeletedNotes,
-  useDeletedTasks,
-  useNotes,
-} from '../../state/liveData';
+import { useDeletedEvents, useDeletedNotes, useDeletedTasks, useNotes } from '../../state/liveData';
 import { useRepositories } from '../../state/repositoriesContext';
 import { takeSnapshotBefore } from '../../state/snapshots';
 import { showToast } from '../../state/toastStore';
@@ -208,11 +203,7 @@ export function TrashSettings() {
     { name: 'タスク', rows: taskRows(tasks.data, repositories) },
     {
       name: 'ノート',
-      rows: noteRows(
-        notes.data,
-        liveNotes.status === 'ready' ? liveNotes.data : [],
-        repositories,
-      ),
+      rows: noteRows(notes.data, liveNotes.status === 'ready' ? liveNotes.data : [], repositories),
     },
     { name: '予定', rows: eventRows(events.data, repositories) },
   ];

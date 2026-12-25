@@ -159,8 +159,8 @@ export function BackupSettings() {
         <h3 className="text-xs font-semibold text-ink">自動の控え</h3>
         <p className="text-xs text-ink-muted">
           1 日 1 回と、データが大きく入れ替わる操作の前に、自動で控えを取ります。毎日の控えは{' '}
-          {String(DAILY_SNAPSHOTS)} 日分、操作の前の控えは新しいものから {String(OPERATION_SNAPSHOTS)}{' '}
-          つ残ります。
+          {String(DAILY_SNAPSHOTS)} 日分、操作の前の控えは新しいものから{' '}
+          {String(OPERATION_SNAPSHOTS)} つ残ります。
         </p>
         <SnapshotList />
       </section>

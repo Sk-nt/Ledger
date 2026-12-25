@@ -2,12 +2,7 @@ import { useId, useState } from 'react';
 import { ADD_CARD_CLASS, AddCardHeader } from '../../../components/ui/AddCard';
 import { Link, useNavigate } from 'react-router';
 import { NoteIcon as Notebook, PlusIcon as Plus, XIcon as X } from '../../../components/icons';
-import {
-  noteTitle,
-  notesForTask,
-  notesOfPreviousRun,
-  sortNotes,
-} from '../../../domain/notes';
+import { noteTitle, notesForTask, notesOfPreviousRun, sortNotes } from '../../../domain/notes';
 import type { Note, Task } from '../../../domain/types';
 import { cx } from '../../../lib/cx';
 import { useNotes, useTasks } from '../../../state/liveData';

@@ -75,9 +75,11 @@ async function bootstrap(): Promise<AppServices> {
   }, SNAPSHOT_CHECK_MS);
 
   // ほかの端末との同期（Firebase）。設定のないビルドでは何もしない。失敗してもアプリは使える
-  void startSync(db, (side, data) => keepReplaced(repositories, side, data)).catch((error: unknown) => {
-    console.error('同期を始められませんでした', error);
-  });
+  void startSync(db, (side, data) => keepReplaced(repositories, side, data)).catch(
+    (error: unknown) => {
+      console.error('同期を始められませんでした', error);
+    },
+  );
 
   return { repositories };
 }

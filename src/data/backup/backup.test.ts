@@ -3,12 +3,7 @@ import { MAX_SUBTASK_DEPTH, depthOf } from '../../domain/hierarchy';
 import type { StatusDef, Task } from '../../domain/types';
 import { SCHEMA_VERSION } from '../dexie/migrations';
 import type { BackupData } from '../repositories';
-import {
-  backupFileName,
-  createBackupFile,
-  parseBackup,
-  serializeBackup,
-} from './backup';
+import { backupFileName, createBackupFile, parseBackup, serializeBackup } from './backup';
 import { repairBackupData } from './repair';
 
 const T = '2026-12-01T09:00:00.000Z';
