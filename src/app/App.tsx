@@ -2,6 +2,7 @@ import { lazy, Suspense, use, type ReactNode } from 'react';
 import { HashRouter, Navigate, Route, Routes } from 'react-router';
 import { Button } from '../components/ui/Button';
 import { ErrorState, LoadingState } from '../components/ui/States';
+import { loadOrReload } from '../lib/loadOrReload';
 import { AppErrorBoundary } from './AppErrorBoundary';
 import { AppLayout } from './AppLayout';
 import { LoginPage } from './pages/LoginPage';
@@ -15,14 +16,18 @@ import { RepositoriesProvider } from './RepositoriesProvider';
 
 // 設定（バックアップの読み書きを含む）は開いたときに読み込む
 const SettingsPage = lazy(() =>
-  import('./pages/SettingsPage').then((m) => ({ default: m.SettingsPage })),
+  loadOrReload(() => import('./pages/SettingsPage')).then((m) => ({ default: m.SettingsPage })),
 );
 // ノートの画面も開いたときに読み込む
-const NotesPage = lazy(() => import('./pages/NotesPage').then((m) => ({ default: m.NotesPage })));
-const CalendarPage = lazy(() =>
-  import('./pages/CalendarPage').then((m) => ({ default: m.CalendarPage })),
+const NotesPage = lazy(() =>
+  loadOrReload(() => import('./pages/NotesPage')).then((m) => ({ default: m.NotesPage })),
 );
-const NotePage = lazy(() => import('./pages/NotePage').then((m) => ({ default: m.NotePage })));
+const CalendarPage = lazy(() =>
+  loadOrReload(() => import('./pages/CalendarPage')).then((m) => ({ default: m.CalendarPage })),
+);
+const NotePage = lazy(() =>
+  loadOrReload(() => import('./pages/NotePage')).then((m) => ({ default: m.NotePage })),
+);
 
 /** 遅れて読み込む画面を、読み込み中の表示で包む */
 function Lazy({ children }: { children: ReactNode }) {

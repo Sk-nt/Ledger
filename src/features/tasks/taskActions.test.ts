@@ -65,6 +65,8 @@ describe('completeTaskWithUndo', () => {
     expect(await repos.tasks.list()).toHaveLength(4);
 
     await toast?.action?.onAction();
+    // 取り消した次回分の知らせは、一緒に消す
+    expect(toastStore.getState().toasts.map(({ id }) => id)).not.toContain(next?.id);
     expect(await repos.tasks.list()).toHaveLength(2);
     expect(await doneTitles()).toEqual([]);
     expect((await repos.tasks.get(parent.id))?.recurrence).not.toBeNull();

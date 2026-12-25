@@ -7,7 +7,8 @@ import { shortDateLabel } from '../../domain/recurrence';
 import { isTaskDone, type TaskPatch } from '../../domain/task';
 import type { DateOnly, StatusDef, Task } from '../../domain/types';
 import { takeSnapshotBefore } from '../../state/snapshots';
-import { showToast, showUndoToast } from '../../state/toastStore';
+import type { ID } from '../../lib/id';
+import { dismissToast, showToast, showUndoToast } from '../../state/toastStore';
 
 function displayTitle(task: Task): string {
   return task.title === '' ? '無題' : task.title;
@@ -70,21 +71,26 @@ export async function deleteDoneTasksWithUndo(
   });
 }
 
-/** 繰り返しタスクを完了にして次回分ができたら、その日付と、写した手順（サブタスク）の数を知らせる */
+/**
+ * 繰り返しタスクを完了にして次回分ができたら、その日付と、写した手順（サブタスク）の数を知らせる。
+ * 出した知らせの ID を返す（出さなければ null）
+ */
 export async function announceNextOccurrence(
   repositories: Repositories,
   updated: Task,
-): Promise<void> {
-  if (updated.completedAt === null) return;
+): Promise<ID | null> {
+  if (updated.completedAt === null) return null;
   const completedAt = updated.completedAt;
   const tasks = await repositories.tasks.list();
   const following = tasks.find(
     (task) => task.recurrenceSourceId === updated.id && task.createdAt >= completedAt,
   );
-  if (following?.dueDate == null) return;
+  if (following?.dueDate == null) return null;
   const steps = descendantIds(following.id, tasks).length;
   const suffix = steps > 0 ? `・手順 ${String(steps)} 件` : '';
-  showToast({ message: `次回分を作りました（${shortDateLabel(following.dueDate)}${suffix}）` });
+  return showToast({
+    message: `次回分を作りました（${shortDateLabel(following.dueDate)}${suffix}）`,
+  });
 }
 
 /**
@@ -114,9 +120,9 @@ export function saveTaskPatch(
 ): void {
   repositories.tasks
     .update(id, patch)
-    .then((updated) =>
-      patch.statusId === undefined ? undefined : announceNextOccurrence(repositories, updated),
-    )
+    .then(async (updated) => {
+      if (patch.statusId !== undefined) await announceNextOccurrence(repositories, updated);
+    })
     .catch((error: unknown) => {
       reportActionError(error, fallback);
     });
@@ -137,10 +143,17 @@ export async function completeTaskWithUndo(
     const updated = await repositories.tasks.update(task.id, {
       statusId: statusIdForCompletion(statuses, true),
     });
+    // 次回分のお知らせは、出せなくても完了はできているので、記録だけ残す
+    const announced = announceNextOccurrence(repositories, updated).catch((error: unknown) => {
+      console.error(error);
+      return null;
+    });
     const suffix = together.length > 0 ? `（サブタスク ${String(together.length)} 件も含む）` : '';
     showUndoToast(
       `「${displayTitle(task)}」を完了にしました${suffix}。「完了」で見られます`,
       async () => {
+        const next = await announced;
+        if (next !== null) dismissToast(next);
         for (const before of [task, ...together]) {
           // 知らせが出ている間に、消したり自分で戻したりしたものには触らない
           const current = await repositories.tasks.get(before.id);
@@ -149,7 +162,7 @@ export async function completeTaskWithUndo(
         }
       },
     );
-    await announceNextOccurrence(repositories, updated);
+    await announced;
   } catch (error: unknown) {
     reportActionError(error, '更新できませんでした。もう一度お試しください');
   }

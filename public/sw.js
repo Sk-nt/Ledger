@@ -3,7 +3,8 @@
  *
  * - 画面（HTML）：まずネットから取り、取れなければ保存しておいたものを使う。
  *   いつも最新の画面が届くので、更新のお知らせは要らない
- * - assets/ のファイル：名前に内容のハッシュが入っていて中身が変わらないので、保存したものを優先する
+ * - assets/ のファイル：名前に内容のハッシュが入っていて中身が変わらないので、保存したものを優先する。
+ *   まだ開いていない画面の部品も、一覧（assets.json。ビルドのときに作る）を見てすべて保存しておく
  * - データは IndexedDB にあり、ここでは扱わない
  */
 const CACHE = 'kinari-v1';
@@ -22,17 +23,40 @@ function assetUrls(html) {
   return [...urls];
 }
 
-/** 最新の画面と、その画面が使うファイルを保存する。使わなくなった古いファイルは消す */
+/** 部品の一覧から、すべての画面の assets/ のファイルを集める */
+async function allAssetUrls() {
+  const response = await fetch(new URL('assets.json', scopeUrl).href, { cache: 'no-cache' });
+  if (!response.ok) throw new Error('部品の一覧を読めませんでした');
+  const urls = new Set();
+  for (const { file, css = [], assets = [] } of Object.values(await response.json())) {
+    for (const path of [file, ...css, ...assets]) urls.add(new URL(path, scopeUrl).href);
+  }
+  return urls;
+}
+
+/**
+ * 最新の画面と、すべての部品を保存する。使わなくなった古い部品は消す。
+ * 途中で失敗したら古い部品を残し、次に開いたときにやり直す
+ */
 async function storeShell(response) {
   const cache = await caches.open(CACHE);
   const html = await response.clone().text();
   await cache.put(scopeUrl.href, response);
-  const keep = new Set(assetUrls(html));
-  await Promise.all(
-    [...keep].map(async (url) => {
-      if (!(await cache.match(url, MATCH))) await cache.add(url);
-    }),
-  );
+  const store = (urls) =>
+    Promise.all(
+      [...urls].map(async (url) => {
+        if (!(await cache.match(url, MATCH))) await cache.add(url);
+      }),
+    );
+  const first = assetUrls(html);
+  await store(first);
+  const keep = await allAssetUrls();
+  // 公開の途中で、画面と一覧の版が違うことがある。次に開いたときにやり直す
+  if (first.some((url) => !keep.has(url))) return;
+  await store(keep);
+  // 前の版の画面がまだ開いているかもしれない間は、古い部品を消さない（その画面から移れるように）
+  const windows = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
+  if (windows.length > 1) return;
   for (const request of await cache.keys()) {
     if (request.url.includes('/assets/') && !keep.has(request.url)) await cache.delete(request);
   }
@@ -43,7 +67,10 @@ self.addEventListener('install', (event) => {
     (async () => {
       const cache = await caches.open(CACHE);
       await cache.addAll(SHELL.slice(1).map((path) => new URL(path, scopeUrl).href));
-      await storeShell(await fetch(scopeUrl.href, { cache: 'no-cache' }));
+      // 部品をすべて保存できなくても、使い始める（残りは次に開いたとき）
+      await storeShell(await fetch(scopeUrl.href, { cache: 'no-cache' })).catch((error) => {
+        console.error('オフライン用の保存が終わりませんでした', error);
+      });
       await self.skipWaiting();
     })(),
   );
@@ -71,7 +98,7 @@ self.addEventListener('fetch', (event) => {
       (async () => {
         try {
           const response = await fetch(request);
-          if (response.ok) event.waitUntil(storeShell(response.clone()));
+          if (response.ok) event.waitUntil(storeShell(response.clone()).catch(() => undefined));
           return response;
         } catch {
           const cached = await caches.match(scopeUrl.href, MATCH);

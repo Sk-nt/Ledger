@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, test, type Page } from '@playwright/test';
 
 // このファイルだけ Service Worker を動かす
 test.use({ serviceWorkers: 'allow', viewport: { width: 1280, height: 800 } });
@@ -29,10 +29,10 @@ test('マニフェストとアイコンが読み込め、ホーム画面に追�
   }
 });
 
-test('一度開いたあとは、オフラインでも開けてタスクを追加できる', async ({ page, context }) => {
+/** すべてのタスクを開き、Service Worker が準備できて、このページを受け持つまで待つ */
+async function openWithServiceWorker(page: Page) {
   await page.goto('./#/');
   await expect(page.getByRole('heading', { level: 1, name: 'すべてのタスク' })).toBeVisible();
-  // Service Worker が準備できて、このページを受け持つまで待つ
   await page.evaluate(async () => {
     await navigator.serviceWorker.ready;
     if (!navigator.serviceWorker.controller) {
@@ -43,6 +43,23 @@ test('一度開いたあとは、オフラインでも開けてタスクを追�
       });
     }
   });
+}
+
+test('まだ開いていない画面も、オフラインで開ける', async ({ page, context }) => {
+  await openWithServiceWorker(page);
+  // 開き直しても、保存した部品が消えない
+  await page.reload();
+  await expect(page.getByRole('heading', { level: 1, name: 'すべてのタスク' })).toBeVisible();
+  await context.setOffline(true);
+  await page.goto('./#/settings');
+  await expect(page.getByRole('heading', { level: 1, name: '設定' })).toBeVisible();
+  await page.goto('./#/calendar');
+  await expect(page.getByRole('button', { name: '予定を作成' }).first()).toBeVisible();
+  await context.setOffline(false);
+});
+
+test('一度開いたあとは、オフラインでも開けてタスクを追加できる', async ({ page, context }) => {
+  await openWithServiceWorker(page);
 
   await context.setOffline(true);
   await page.reload();

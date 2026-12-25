@@ -10,6 +10,8 @@ export default defineConfig({
   base: BASE_PATH,
   plugins: [react(), tailwindcss()],
   build: {
+    // すべての部品の一覧。オフライン用に保存するとき、Service Worker（public/sw.js）が読む
+    manifest: 'assets.json',
     rolldownOptions: {
       output: {
         // よく変わらないライブラリを別のファイルに分ける（2026-12-21）。アプリを更新しても、
