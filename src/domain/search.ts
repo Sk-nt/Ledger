@@ -63,7 +63,7 @@ export function highlightParts(
   terms: readonly string[],
 ): { text: string; hit: boolean }[] {
   // そろえると文字の数が変わることがあるので、1 文字ずつそろえて、元の位置を覚えておく
-  const chars = [...text];
+  const chars = Array.from(text);
   let normalized = '';
   const origin: number[] = [];
   chars.forEach((char, index) => {
